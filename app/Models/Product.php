@@ -9,7 +9,7 @@ class Product extends Model
     protected $table = "products";
     protected $fillable = [
         'shop_id',
-        'category_id',
+        'subcategory_id',
         'name',
         'price',
         'short_description',
@@ -36,5 +36,8 @@ class Product extends Model
         return $this->belongsTo(SubCategory::class);
     }
 
-    
+    public function optionGroups()
+    {
+        return $this->hasMany(ProductOptionGroup::class);
+    }
 }

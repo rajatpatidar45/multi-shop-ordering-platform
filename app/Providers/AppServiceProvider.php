@@ -3,7 +3,25 @@
 namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use App\Interfaces\ShopRepositoryInterface;
+use App\Interfaces\DomainRepositoryInterface;
+use App\Interfaces\CategoryRepositoryInterface;
+use App\Interfaces\ProductOptionGroupRepositoryInterface;
+use App\Interfaces\ProductOptionValueRepositoryInterface;
+use App\Interfaces\OrderRepositoryInterface;
+use App\Interfaces\OrderItemRepositoryInterface;
+use App\Interfaces\ProductRepositoryInterface;
+use App\Interfaces\SubCategoryRepositoryInterface;
 
+use App\Repositories\ShopRepository;
+use App\Repositories\ProductRepository;
+use App\Repositories\DomainRepository;
+use App\Repositories\CategoryRepository;
+use App\Repositories\ProductOptionGroupRepository;
+use App\Repositories\ProductOptionValueRepository;
+use App\Repositories\OrderRepository;
+use App\Repositories\OrderItemRepository;
+use App\Repositories\SubCategoryRepository;
 class AppServiceProvider extends ServiceProvider
 {
     /**
@@ -11,7 +29,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(ShopRepositoryInterface::class,ShopRepository::class);
+        $this->app->bind(DomainRepositoryInterface::class,DomainRepository::class);
+        $this->app->bind(CategoryRepositoryInterface::class,CategoryRepository::class);
+        $this->app->bind(ProductRepositoryInterface::class,ProductRepository::class);
+        $this->app->bind(ProductOptionGroupRepositoryInterface::class,ProductOptionGroupRepository::class);
+        $this->app->bind(ProductOptionValueRepositoryInterface::class,ProductOptionValueRepository::class);
+        $this->app->bind(OrderRepositoryInterface::class,OrderRepository::class);
+        $this->app->bind(OrderItemRepositoryInterface::class,OrderItemRepository::class);
+        $this->app->bind(SubCategoryRepositoryInterface::class,SubCategoryRepository::class);
     }
 
     /**

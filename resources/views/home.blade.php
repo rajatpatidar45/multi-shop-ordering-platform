@@ -10,6 +10,9 @@
         @vite(['resources/css/app.css', 'resources/js/index.tsx'])
     </head>
     <body>
+        <script>
+            window.shop_data = @json($shop);
+        </script>
         <div id="root"></div>
     </body>
 </html>

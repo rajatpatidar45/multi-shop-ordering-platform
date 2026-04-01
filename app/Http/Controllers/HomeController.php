@@ -1,8 +1,9 @@
 <?php
 
 namespace App\Http\Controllers;
+use App\Http\Resources\ShopResource;
 
-use Illuminate\Http\Request;
+use App\Models\Shop;
 
 class HomeController extends Controller
 {
@@ -13,7 +14,7 @@ class HomeController extends Controller
      */
     public function __construct()
     {
-        $this->middleware('auth');
+        // $this->middleware('auth');
     }
 
     /**
@@ -23,6 +24,11 @@ class HomeController extends Controller
      */
     public function index()
     {
-        return view('home');
+        $shop = Shop::query()
+            ->with([
+                'categories' => fn ($query) => $query->orderBy('sort_order'),
+            ])
+            ->findOrFail(1);
+        return view('home', ['shop' => ShopResource::make($shop)->resolve()]);
     }
 }

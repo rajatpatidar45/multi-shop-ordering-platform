@@ -20,18 +20,8 @@ class Category extends Model
         return $this->belongsTo(Shop::class); 
     }
     
-    public function category() 
-    { 
-        return $this->belongsTo(Category::class); 
-    }
-
-    public function Subcategory() 
-    { 
-        return $this->belongsTo(SubCategory::class); 
-    }
-
-    public function products() 
-    { 
-        return $this->hasMany(Product::class);
+    public function subcategories()
+    {
+        return $this->hasMany(SubCategory::class);
     }
 }

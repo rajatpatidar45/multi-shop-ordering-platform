@@ -25,4 +25,9 @@ class SubCategory extends Model
         return $this->belongsTo(Shop::class);
     }
 
+    public function products()
+    {
+        return $this->hasMany(Product::class, 'subcategory_id');
+    }
+
 }
