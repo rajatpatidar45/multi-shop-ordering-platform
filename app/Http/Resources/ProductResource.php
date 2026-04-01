@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\ApiId;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -15,9 +16,9 @@ class ProductResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id' => encrypt($this->id),
+            'id' => ApiId::encode($this->id),
             'name' => $this->name,
-            'price' => '€'.$this->price,
+            'price' => 'EUR ' . $this->price,
             'short_description' => $this->short_description,
             'content' => $this->content,
             'image' => $this->image,

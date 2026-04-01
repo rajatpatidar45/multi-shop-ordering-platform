@@ -28,7 +28,7 @@ class HomeController extends Controller
             ->with([
                 'categories' => fn ($query) => $query->orderBy('sort_order'),
             ])
-            ->findOrFail(1);
-        return view('home', ['shop' => ShopResource::make($shop)->resolve()]);
+            ->first();
+        return view('home', ['shop' => $shop ? ShopResource::make($shop)->resolve() : null,]);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\ApiId;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -15,7 +16,7 @@ class ShopResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id' => encrypt($this->id),
+            'id' => ApiId::encode($this->id),
             'name' => $this->name,
             'hero_banner' => $this->hero_banner,
             'hero_heading' => $this->hero_heading,

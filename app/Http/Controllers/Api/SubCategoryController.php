@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\ApiId;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\SubCategoryResource;
 use App\Http\Traits\ApiResponserTrait;
@@ -22,13 +23,17 @@ class SubCategoryController extends Controller
 
     public function indexAction(Request $request)
     {
+        $idRule = config('api.encrypt_ids') ? 'required|string' : 'required|integer|exists:categories,id';
+
         $validator = Validator::make($request->all(), [
-            'category_id' => 'required|string',
+            'category_id' => $idRule,
         ]);
         if ($validator->fails()) {
             return $this->errorResponse("Request Failed", $validator->errors()->toArray(), Response::HTTP_UNPROCESSABLE_ENTITY);
         }
-        $subCategories = $this->subCategoryRepository->getSubCategoriesByCategoryId(decrypt($request->category_id));
+        $subCategories = $this->subCategoryRepository->getSubCategoriesByCategoryId(
+            ApiId::decode($request->category_id, 'Invalid category id.')
+        );
         if($subCategories->isEmpty()){
             return $this->errorResponse("Subcategories not found", null, Response::HTTP_UNPROCESSABLE_ENTITY);
         }

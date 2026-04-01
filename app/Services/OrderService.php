@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\ApiId;
 use App\Interfaces\OrderItemRepositoryInterface;
 use App\Interfaces\OrderRepositoryInterface;
 use App\Models\Order;
@@ -24,7 +25,11 @@ class OrderService
     {
         return DB::transaction(function () use ($payload) {
             $shopId = $this->decryptId($payload['shop_id'], 'Invalid shop id.');
-            $shop = Shop::query()->findOrFail($shopId);
+            $shop = Shop::query()->find($shopId);
+
+            if (! $shop) {
+                throw new RuntimeException('Shop not found.');
+            }
 
             $order = $this->orderRepository->create([
                 'shop_id' => $shop->id,
@@ -138,43 +143,39 @@ class OrderService
     private function formatOrderResponse(Order $order): array
     {
         return [
-            // 'id' => encrypt($order->id),
+            'id' => ApiId::encode($order->id),
             'order_number' => $order->order_number,
-            // 'status' => $order->status,
-            // 'total_price' => $order->total_price,
-            // 'customer_name' => $order->customer_name,
-            // 'customer_email' => $order->customer_email,
-            // 'customer_phone' => $order->customer_phone,
-            // 'pickup_info' => $order->pickup_info,
-            // 'notes' => $order->notes,
-            // 'items' => $order->items->map(function ($item) {
-            //     return [
-            //         'id' => encrypt($item->id),
-            //         'product_name' => $item->product_name_snapshot,
-            //         'base_price' => $item->base_price,
-            //         'quantity' => $item->quantity,
-            //         'line_total' => $item->line_total,
-            //         'options' => $item->options->map(function ($option) {
-            //             return [
-            //                 'id' => encrypt($option->id),
-            //                 'option_group_name' => $option->option_group_name_snapshot,
-            //                 'option_value_name' => $option->option_value_name_snapshot,
-            //                 'text_value' => $option->text_value,
-            //                 'price_impact' => $option->price_impact,
-            //             ];
-            //         })->values(),
-            //     ];
-            // })->values(),
+            'status' => $order->status,
+            'total_price' => $order->total_price,
+            'customer_name' => $order->customer_name,
+            'customer_email' => $order->customer_email,
+            'customer_phone' => $order->customer_phone,
+            'pickup_info' => $order->pickup_info,
+            'notes' => $order->notes,
+            'items' => $order->items->map(function ($item) {
+                return [
+                    'id' => ApiId::encode($item->id),
+                    'product_name' => $item->product_name_snapshot,
+                    'base_price' => $item->base_price,
+                    'quantity' => $item->quantity,
+                    'line_total' => $item->line_total,
+                    'options' => $item->options->map(function ($option) {
+                        return [
+                            'id' => ApiId::encode($option->id),
+                            'option_group_name' => $option->option_group_name_snapshot,
+                            'option_value_name' => $option->option_value_name_snapshot,
+                            'text_value' => $option->text_value,
+                            'price_impact' => $option->price_impact,
+                        ];
+                    })->values(),
+                ];
+            })->values(),
         ];
     }
 
     private function decryptId(?string $value, string $message): int
     {
-        try {
-            return (int) decrypt($value);
-        } catch (\Throwable) {
-            throw new RuntimeException($message);
-        }
+        return ApiId::decode($value, $message);
     }
 
     private function generateOrderNumber(): string
