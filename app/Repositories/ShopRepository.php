@@ -12,8 +12,17 @@ class ShopRepository implements ShopRepositoryInterface {
     {
         return Shop::query()
             ->with('shopAdmin')
+            ->withCount(['categories', 'products', 'orders'])
             ->latest()
             ->get();
+    }
+
+    public function findForDashboard(int $shopId): ?Shop
+    {
+        return Shop::query()
+            ->with('shopAdmin')
+            ->withCount(['categories', 'products', 'orders'])
+            ->find($shopId);
     }
 
     public function create(array $attributes): Shop

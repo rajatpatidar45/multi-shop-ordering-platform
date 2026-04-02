@@ -1,0 +1,56 @@
+<li class="nav-item">
+    <a href="{{ $dashboardRoute }}"
+        class="nav-link nav-tab {{ substr($currentRouteName, 0, 9) === 'dashboard' ? 'active' : '' }}">
+        <i class="nav-icon fa fa-dashboard"></i>
+        <p class="brand-text font-weight-light">Dashboard</p>
+    </a>
+</li>
+
+@if(! $selectedShopId)
+    <li class="nav-item">
+        <a href="{{ route('auth-user.index') }}"
+            class="nav-link nav-tab {{ substr($currentRouteName, 0, 9) === 'auth-user' ? 'active' : '' }}">
+            <i class="nav-icon fa fa-users" style="font-size: 0.8rem;"></i>
+            <p class="brand-text font-weight-light">Admins</p>
+        </a>
+    </li>
+
+    <li class="nav-item">
+        <a href="{{ route('shop.index') }}"
+            class="nav-link nav-tab {{ substr($currentRouteName, 0, 4) === 'shop' ? 'active' : '' }}">
+            <i class="nav-icon fa fa-store" style="font-size: 0.8rem;"></i>
+            <p class="brand-text font-weight-light">Shops</p>
+        </a>
+    </li>
+@else
+    <li class="nav-item">
+        <a href="{{ $categoryRoute }}"
+            class="nav-link nav-tab {{ substr($currentRouteName, 0, 8) === 'category' ? 'active' : '' }}">
+            <i class="nav-icon fa fa-list" style="font-size: 0.8rem;"></i>
+            <p class="brand-text font-weight-light">Categories</p>
+        </a>
+    </li>
+
+    <li class="nav-item">
+        <a href="{{ $subCategoryRoute }}"
+            class="nav-link nav-tab {{ substr($currentRouteName, 0, 11) === 'subcategory' ? 'active' : '' }}">
+            <i class="nav-icon fa fa-sitemap" style="font-size: 0.8rem;"></i>
+            <p class="brand-text font-weight-light">Subcategories</p>
+        </a>
+    </li>
+
+    <li class="nav-item">
+        <a href="{{ $productRoute }}"
+            class="nav-link nav-tab {{ substr($currentRouteName, 0, 7) === 'product' ? 'active' : '' }}">
+            <i class="nav-icon fa fa-cubes" style="font-size: 0.8rem;"></i>
+            <p class="brand-text font-weight-light">Products</p>
+        </a>
+    </li>
+
+    <li class="nav-item">
+        <span class="nav-link text-muted">
+            <i class="nav-icon fa fa-shopping-bag" style="font-size: 0.8rem;"></i>
+            <p class="brand-text font-weight-light">Orders</p>
+        </span>
+    </li>
+@endif

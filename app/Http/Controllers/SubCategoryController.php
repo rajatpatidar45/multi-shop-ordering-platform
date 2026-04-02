@@ -1,0 +1,220 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\SubCategory\StoreSubCategoryRequest;
+use App\Http\Requests\SubCategory\UpdateSubCategoryRequest;
+use App\Interfaces\CategoryRepositoryInterface;
+use App\Interfaces\SubCategoryRepositoryInterface;
+use App\Models\Category;
+use App\Models\Shop;
+use App\Models\SubCategory;
+use App\Services\SubCategoryService;
+use App\Utils\Constants;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
+
+class SubCategoryController extends Controller
+{
+    public function __construct(
+        private readonly SubCategoryRepositoryInterface $subCategoryRepository,
+        private readonly CategoryRepositoryInterface $categoryRepository,
+        private readonly SubCategoryService $subCategoryService
+    ) {
+    }
+
+    public function index(Request $request): View
+    {
+        $this->authorize('viewAny', SubCategory::class);
+
+        $user = Auth::user();
+        $selectedShopId = (int) $request->integer('shop_id');
+        $subcategories = $this->subCategoryRepository->forAdminList($user, $selectedShopId ?: null);
+        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $currentShop = null;
+        $isContextShop = false;
+
+        return view('admin.subcategory.index', compact('subcategories', 'shops', 'selectedShopId', 'currentShop', 'isContextShop'));
+    }
+
+    public function indexByShop(Shop $shop): View
+    {
+        $this->authorize('viewAny', SubCategory::class);
+        $this->ensureShopContextAccess($shop);
+
+        $user = Auth::user();
+        $subcategories = $this->subCategoryRepository->forAdminList($user, (int) $shop->id);
+        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $selectedShopId = (int) $shop->id;
+        $currentShop = $shop;
+        $isContextShop = true;
+
+        return view('admin.subcategory.index', compact('subcategories', 'shops', 'selectedShopId', 'currentShop', 'isContextShop'));
+    }
+
+    public function create(): View
+    {
+        $this->authorize('create', SubCategory::class);
+
+        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $categories = $this->categoryRepository->forAdminList(Auth::user());
+        $currentShop = null;
+        $isContextShop = false;
+
+        return view('admin.subcategory.create', compact('shops', 'categories', 'currentShop', 'isContextShop'));
+    }
+
+    public function createForShop(Shop $shop): View
+    {
+        $this->authorize('create', SubCategory::class);
+        $this->ensureShopContextAccess($shop);
+
+        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $categories = Category::query()->where('shop_id', $shop->id)->orderBy('sort_order')->get();
+        $currentShop = $shop;
+        $isContextShop = true;
+
+        return view('admin.subcategory.create', compact('shops', 'categories', 'currentShop', 'isContextShop'));
+    }
+
+    public function store(StoreSubCategoryRequest $request): RedirectResponse
+    {
+        $this->subCategoryService->create($request->validated(), Auth::user());
+
+        return redirect()->route('subcategory.index')->with('success', 'Subcategory created successfully.');
+    }
+
+    public function storeForShop(StoreSubCategoryRequest $request, Shop $shop): RedirectResponse
+    {
+        $this->ensureShopContextAccess($shop);
+
+        $this->subCategoryService->create($request->validated(), Auth::user());
+
+        return redirect()->route('admin.shop.subcategory.index', $shop)->with('success', 'Subcategory created successfully.');
+    }
+
+    public function edit(SubCategory $subcategory): View
+    {
+        $this->authorize('update', $subcategory);
+
+        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $categories = $this->categoryRepository->forAdminList(Auth::user(), $subcategory->shop_id);
+        $currentShop = null;
+        $isContextShop = false;
+
+        return view('admin.subcategory.edit', compact('subcategory', 'shops', 'categories', 'currentShop', 'isContextShop'));
+    }
+
+    public function editForShop(Shop $shop, SubCategory $subcategory): View
+    {
+        $this->authorize('update', $subcategory);
+        $this->ensureShopContextAccess($shop);
+        $this->ensureSubCategoryBelongsToShop($shop, $subcategory);
+
+        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $categories = Category::query()->where('shop_id', $shop->id)->orderBy('sort_order')->get();
+        $currentShop = $shop;
+        $isContextShop = true;
+
+        return view('admin.subcategory.edit', compact('subcategory', 'shops', 'categories', 'currentShop', 'isContextShop'));
+    }
+
+    public function update(UpdateSubCategoryRequest $request, SubCategory $subcategory): RedirectResponse
+    {
+        $this->subCategoryService->update($subcategory, $request->validated(), Auth::user());
+
+        return redirect()->route('subcategory.index')->with('success', 'Subcategory updated successfully.');
+    }
+
+    public function updateForShop(UpdateSubCategoryRequest $request, Shop $shop, SubCategory $subcategory): RedirectResponse
+    {
+        $this->authorize('update', $subcategory);
+        $this->ensureShopContextAccess($shop);
+        $this->ensureSubCategoryBelongsToShop($shop, $subcategory);
+
+        $this->subCategoryService->update($subcategory, $request->validated(), Auth::user());
+
+        return redirect()->route('admin.shop.subcategory.index', $shop)->with('success', 'Subcategory updated successfully.');
+    }
+
+    public function destroy(SubCategory $subcategory): RedirectResponse
+    {
+        $this->authorize('delete', $subcategory);
+
+        $this->subCategoryService->delete($subcategory);
+
+        return redirect()->route('subcategory.index')->with('success', 'Subcategory deleted successfully.');
+    }
+
+    public function destroyForShop(Shop $shop, SubCategory $subcategory): RedirectResponse
+    {
+        $this->authorize('delete', $subcategory);
+        $this->ensureShopContextAccess($shop);
+        $this->ensureSubCategoryBelongsToShop($shop, $subcategory);
+
+        $this->subCategoryService->delete($subcategory);
+
+        return redirect()->route('admin.shop.subcategory.index', $shop)->with('success', 'Subcategory deleted successfully.');
+    }
+
+    public function reorder(Request $request): JsonResponse
+    {
+        $this->authorize('create', SubCategory::class);
+
+        $data = $request->validate([
+            'subcategory_ids' => 'required|array|min:1',
+            'subcategory_ids.*' => 'required|integer|exists:subcategories,id',
+            'shop_id' => 'nullable|integer|exists:shops,id',
+        ]);
+
+        $this->subCategoryService->reorder(
+            $data['subcategory_ids'],
+            Auth::user(),
+            $data['shop_id'] ?? null
+        );
+
+        return response()->json(['message' => 'Subcategory order updated successfully.']);
+    }
+
+    public function reorderForShop(Request $request, Shop $shop): JsonResponse
+    {
+        $this->authorize('create', SubCategory::class);
+        $this->ensureShopContextAccess($shop);
+
+        $data = $request->validate([
+            'subcategory_ids' => 'required|array|min:1',
+            'subcategory_ids.*' => 'required|integer|exists:subcategories,id',
+        ]);
+
+        $this->subCategoryService->reorder(
+            $data['subcategory_ids'],
+            Auth::user(),
+            (int) $shop->id
+        );
+
+        return response()->json(['message' => 'Subcategory order updated successfully.']);
+    }
+
+    private function ensureShopContextAccess(Shop $shop): void
+    {
+        $user = Auth::user();
+
+        if ($user->role === Constants::USER_TYPE_SUPER_ADMIN) {
+            return;
+        }
+
+        abort_unless(
+            $user->role === Constants::USER_TYPE_SHOP_ADMIN && (int) $user->shop_id === (int) $shop->id,
+            403,
+            'You are not allowed to access this shop.'
+        );
+    }
+
+    private function ensureSubCategoryBelongsToShop(Shop $shop, SubCategory $subcategory): void
+    {
+        abort_if((int) $subcategory->shop_id !== (int) $shop->id, 404);
+    }
+}

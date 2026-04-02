@@ -1,11 +1,16 @@
 <?php
 namespace App\Interfaces;
 
+use App\Models\SubCategory;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
+
 interface SubCategoryRepositoryInterface{
-
-
-
-
- // Api for fetching subcategories based on category id
- public function getSubCategoriesByCategoryId($categoryId);
+    public function getSubCategoriesByCategoryId($categoryId);
+    public function forAdminList(User $user, ?int $shopId = null): Collection;
+    public function create(array $attributes): SubCategory;
+    public function update(SubCategory $subCategory, array $attributes): SubCategory;
+    public function delete(SubCategory $subCategory): void;
+    public function nextSortOrder(int $shopId, int $categoryId): int;
+    public function reorderForShop(int $shopId, array $subCategoryIds): void;
 }

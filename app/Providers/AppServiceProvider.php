@@ -3,7 +3,13 @@
 namespace App\Providers;
 
 use App\Models\Shop;
+use App\Models\Category;
+use App\Models\SubCategory;
+use App\Models\Product;
 use App\Policies\ShopPolicy;
+use App\Policies\CategoryPolicy;
+use App\Policies\SubCategoryPolicy;
+use App\Policies\ProductPolicy;
 use Illuminate\Support\ServiceProvider;
 use App\Interfaces\ShopRepositoryInterface;
 use App\Interfaces\DomainRepositoryInterface;
@@ -51,5 +57,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         \Illuminate\Support\Facades\Gate::policy(Shop::class, ShopPolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(Category::class, CategoryPolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(SubCategory::class, SubCategoryPolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(Product::class, ProductPolicy::class);
     }
 }

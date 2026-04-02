@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Http\Requests\Product;
+
+use App\Models\Product;
+use App\Models\Shop;
+use App\Utils\Constants;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
+
+class StoreProductRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user()?->can('create', Product::class) ?? false;
+    }
+
+    public function rules(): array
+    {
+        $shopIdRule = $this->user()?->role === Constants::USER_TYPE_SUPER_ADMIN
+            ? 'required|integer|exists:shops,id'
+            : 'nullable';
+
+        return [
+            'shop_id' => $shopIdRule,
+            'subcategory_id' => 'required|integer|exists:subcategories,id',
+            'name' => 'required|string|max:255',
+            'price' => 'required|numeric|min:0',
+            'short_description' => 'nullable|string|max:255',
+            'content' => 'nullable|string',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:20480',
+            'pickup_start_date' => 'nullable|date',
+            'pickup_end_date' => 'nullable|date|after_or_equal:pickup_start_date',
+            'is_active' => 'required|boolean',
+            'option_groups' => 'nullable|array',
+            'option_groups.*.name' => 'nullable|string|max:255',
+            'option_groups.*.type' => 'nullable|in:radio,checkbox,dropdown,text',
+            'option_groups.*.is_required' => 'nullable|boolean',
+            'option_groups.*.values' => 'nullable|array',
+            'option_groups.*.values.*.name' => 'nullable|string|max:255',
+            'option_groups.*.values.*.price_impact' => 'nullable|numeric|min:0',
+        ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $routeShop = $this->route('shop');
+
+        if ($routeShop instanceof Shop) {
+            $this->merge([
+                'shop_id' => $routeShop->id,
+            ]);
+        }
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            foreach ((array) $this->input('option_groups', []) as $groupIndex => $group) {
+                $hasGroupName = filled($group['name'] ?? null);
+                $hasType = filled($group['type'] ?? null);
+                $namedValues = collect($group['values'] ?? [])
+                    ->filter(fn ($value) => filled($value['name'] ?? null));
+
+                $hasAnyValue = $namedValues->isNotEmpty();
+
+                if (! $hasGroupName && ! $hasAnyValue) {
+                    continue;
+                }
+
+                if (! $hasGroupName) {
+                    $validator->errors()->add("option_groups.$groupIndex.name", 'Option group name is required.');
+                }
+
+                if (! $hasType) {
+                    $validator->errors()->add("option_groups.$groupIndex.type", 'Option group type is required.');
+                    continue;
+                }
+
+                if (($group['type'] ?? null) !== 'text' && ! $hasAnyValue) {
+                    $validator->errors()->add("option_groups.$groupIndex.values", 'At least one option value is required.');
+                }
+            }
+        });
+    }
+}

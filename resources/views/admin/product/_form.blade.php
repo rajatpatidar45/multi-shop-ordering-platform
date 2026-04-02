@@ -1,0 +1,548 @@
+@php
+    $editing = isset($product) && $product;
+    $optionGroups = old('option_groups');
+    $placeholderImageUrl = asset('/assets/images/image_placeholder.png');
+    $currentImagePath = $product->image ?? null;
+    $currentImageUrl = null;
+
+    if (!empty($currentImagePath)) {
+        $currentImageUrl = filter_var($currentImagePath, FILTER_VALIDATE_URL)
+            ? $currentImagePath
+            : asset('storage/' . ltrim($currentImagePath, '/'));
+    }
+
+    if ($optionGroups === null && $editing) {
+        $optionGroups = $product->optionGroups->map(function ($group) {
+            return [
+                'name' => $group->name,
+                'type' => $group->type,
+                'is_required' => (int) $group->is_required,
+                'values' => $group->values->map(function ($value) {
+                    return [
+                        'name' => $value->name,
+                        'price_impact' => $value->price_impact,
+                    ];
+                })->toArray(),
+            ];
+        })->toArray();
+    }
+
+    if (empty($optionGroups)) {
+        $optionGroups = [[
+            'name' => '',
+            'type' => 'radio',
+            'is_required' => 0,
+            'values' => [
+                ['name' => '', 'price_impact' => '0.00'],
+            ],
+        ]];
+    }
+@endphp
+
+<form action="{{ $formAction }}" method="post" enctype="multipart/form-data" class="row" id="productForm">
+    @csrf
+    <div class="col-lg-12 col-md-12">
+        <div class="box-bg">
+            <div class="bg_color row">
+                <div class="col-lg-12 p-0">
+                    <div class="row col-sm-12 col-lg-12 col-md-12">
+                        @if(auth()->user()->role === \App\Utils\Constants::USER_TYPE_SUPER_ADMIN && !($isContextShop ?? false))
+                            <div class="col-sm-12 col-lg-6 col-xl-4">
+                                <div class="form-group">
+                                    <label for="product_shop_id" class="form-label">Shop</label>
+                                    <select class="form-control" id="product_shop_id" name="shop_id">
+                                        <option value="">Select shop</option>
+                                        @foreach($shops as $shop)
+                                            <option value="{{ $shop->id }}" {{ old('shop_id', $product->shop_id ?? '') == $shop->id ? 'selected' : '' }}>
+                                                {{ $shop->name }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                        @endif
+
+                        <div class="col-sm-12 col-lg-6 col-xl-4">
+                            <div class="form-group">
+                                <label for="subcategory_id" class="form-label">Subcategory</label>
+                                <select class="form-control" id="subcategory_id" name="subcategory_id">
+                                    <option value="">Select subcategory</option>
+                                    @foreach($subcategories as $subcategory)
+                                        <option value="{{ $subcategory->id }}"
+                                            data-shop-id="{{ $subcategory->shop_id }}"
+                                            {{ old('subcategory_id', $product->subcategory_id ?? '') == $subcategory->id ? 'selected' : '' }}>
+                                            {{ $subcategory->name }}{{ $subcategory->category ? ' (' . $subcategory->category->name . ')' : '' }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-sm-12 col-lg-6 col-xl-4">
+                            <div class="form-group">
+                                <label for="name" class="form-label">Name</label>
+                                <input type="text" class="form-control" id="name" name="name"
+                                    value="{{ old('name', $product->name ?? '') }}" placeholder="Enter product name">
+                            </div>
+                        </div>
+
+                        <div class="col-sm-12 col-lg-6 col-xl-4">
+                            <div class="form-group">
+                                <label for="price" class="form-label">Price</label>
+                                <input type="number" step="0.01" min="0" class="form-control" id="price" name="price"
+                                    value="{{ old('price', $product->price ?? '') }}" placeholder="Enter price">
+                            </div>
+                        </div>
+
+                        <div class="col-sm-12 col-lg-6 col-xl-4">
+                            <div class="form-group">
+                                <label for="pickup_start_date" class="form-label">Pickup Start Date</label>
+                                <input type="date" class="form-control" id="pickup_start_date" name="pickup_start_date"
+                                    value="{{ old('pickup_start_date', $product->pickup_start_date ?? '') }}">
+                            </div>
+                        </div>
+
+                        <div class="col-sm-12 col-lg-6 col-xl-4">
+                            <div class="form-group">
+                                <label for="pickup_end_date" class="form-label">Pickup End Date</label>
+                                <input type="date" class="form-control" id="pickup_end_date" name="pickup_end_date"
+                                    value="{{ old('pickup_end_date', $product->pickup_end_date ?? '') }}">
+                            </div>
+                        </div>
+
+                        <div class="col-sm-12 col-lg-12 col-md-12">
+                            <div class="form-group">
+                                <label for="short_description" class="form-label">Short Description</label>
+                                <input type="text" class="form-control" id="short_description" name="short_description"
+                                    value="{{ old('short_description', $product->short_description ?? '') }}"
+                                    placeholder="Short description">
+                            </div>
+                        </div>
+
+                        <div class="col-sm-12 col-lg-12 col-md-12">
+                            <div class="form-group">
+                                <label for="content" class="form-label">Content</label>
+                                <textarea class="form-control ckeditor-field" id="content" name="content" rows="6">{{ old('content', $product->content ?? '') }}</textarea>
+                            </div>
+                        </div>
+
+                        <div class="col-sm-12 col-lg-12 col-md-12">
+                            <div class="form-group">
+                                <label for="image" class="form-label">Image</label>
+                                <div id="image-preview-grid" class="product-image-preview-grid mt-3"
+                                    data-placeholder-image="{{ $placeholderImageUrl }}"
+                                    data-current-image="{{ $currentImageUrl ?? '' }}"></div>
+                                <input type="file" class="form-control mt-3" id="image" name="image" accept="image/*">
+                            </div>
+                        </div>
+
+                        <div class="col-sm-12 col-md-12 col-lg-12 mt-2">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <div class="d-flex align-items-center">
+                                    <h5 class="mb-0 mr-2">Option Groups</h5>
+                                    <button type="button" class="btn btn-primary btn-sm option-icon-button" id="add-option-group" title="Add option group">+</button>
+                                </div>
+                            </div>
+
+                            <div id="option-groups-wrapper">
+                                @foreach($optionGroups as $groupIndex => $group)
+                                    <div class="card option-group-card mb-5" data-group-index="{{ $groupIndex }}">
+                                        <div class="card-header d-flex justify-content-between align-items-center">
+                                            <div class="d-flex align-items-center">
+                                                <strong class="mr-2">Option Group</strong>
+                                                <button type="button" class="btn btn-danger btn-sm option-icon-button remove-option-group" title="Remove option group">-</button>
+                                            </div>
+                                        </div>
+                                        <div class="card-body">
+                                            <div class="row">
+                                                <div class="col-sm-12 col-md-5">
+                                                    <div class="form-group">
+                                                        <label>Group Name</label>
+                                                        <input type="text" class="form-control"
+                                                            name="option_groups[{{ $groupIndex }}][name]"
+                                                            value="{{ $group['name'] ?? '' }}"
+                                                            placeholder="Example: Size">
+                                                    </div>
+                                                </div>
+                                                <div class="col-sm-12 col-md-4">
+                                                    <div class="form-group">
+                                                        <label>Type</label>
+                                                        <select class="form-control" name="option_groups[{{ $groupIndex }}][type]">
+                                                            <option value="radio" {{ ($group['type'] ?? '') === 'radio' ? 'selected' : '' }}>Radio</option>
+                                                            <option value="checkbox" {{ ($group['type'] ?? '') === 'checkbox' ? 'selected' : '' }}>Checkbox</option>
+                                                            <option value="dropdown" {{ ($group['type'] ?? '') === 'dropdown' ? 'selected' : '' }}>Dropdown</option>
+                                                            <option value="text" {{ ($group['type'] ?? '') === 'text' ? 'selected' : '' }}>Text</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                                <div class="col-sm-12 col-md-3">
+                                                    <div class="form-group d-flex justify-content-center align-items-center h-100 pt-4">
+                                                        <label class="mb-0 mr-2">Required</label>
+                                                        <div class="custom-control custom-switch">
+                                                            <input type="hidden" name="option_groups[{{ $groupIndex }}][is_required]" value="0">
+                                                            <input type="checkbox"
+                                                                class="custom-control-input"
+                                                                id="groupRequired{{ $groupIndex }}"
+                                                                name="option_groups[{{ $groupIndex }}][is_required]"
+                                                                value="1"
+                                                                {{ !empty($group['is_required']) ? 'checked' : '' }}>
+                                                            <label class="custom-control-label" for="groupRequired{{ $groupIndex }}"></label>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                                <div class="d-flex align-items-center">
+                                                    <h6 class="mb-0 mr-2">Option Values</h6>
+                                                    <button type="button" class="btn btn-secondary btn-sm option-icon-button add-option-value" title="Add option value">+</button>
+                                                </div>
+                                            </div>
+
+                                            <div class="option-values-wrapper">
+                                                @foreach(($group['values'] ?? []) as $valueIndex => $value)
+                                                    <div class="row option-value-row mb-2" data-value-index="{{ $valueIndex }}">
+                                                        <div class="col-sm-12 col-md-6">
+                                                            <input type="text" class="form-control"
+                                                                name="option_groups[{{ $groupIndex }}][values][{{ $valueIndex }}][name]"
+                                                                value="{{ $value['name'] ?? '' }}"
+                                                                placeholder="Value name">
+                                                        </div>
+                                                        <div class="col-sm-12 col-md-4">
+                                                            <input type="number" step="0.01" class="form-control"
+                                                                name="option_groups[{{ $groupIndex }}][values][{{ $valueIndex }}][price_impact]"
+                                                                value="{{ $value['price_impact'] ?? '0.00' }}"
+                                                                placeholder="Price impact">
+                                                        </div>
+                                                        <div class="col-sm-12 col-md-2 d-flex align-items-center justify-content-end">
+                                                            <button type="button" class="btn btn-danger btn-sm option-icon-button remove-option-value" title="Remove option value">-</button>
+                                                        </div>
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        <div class="col-sm-12 col-md-12 col-lg-12 mt-2">
+                            <div class="form-group d-flex justify-content-center align-items-center">
+                                <label class="mb-0 mr-2" for="productActiveSwitch">Active</label>
+                                <div class="custom-control custom-switch">
+                                    <input type="hidden" name="is_active" value="0">
+                                    <input type="checkbox" class="custom-control-input" id="productActiveSwitch" name="is_active" value="1"
+                                        {{ old('is_active', $product->is_active ?? 0) ? 'checked' : '' }}>
+                                    <label class="custom-control-label" for="productActiveSwitch"></label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-12 col-md-6 col-sm-6 mt-2">
+                            <div class="form-group text-center">
+                                <a href="{{ $backRoute }}" class="btn btn-secondary">Go Back</a>
+                                <button type="submit" class="btn btn-primary mx-2">Save Product</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+@push('page-scripts')
+    <script src="https://cdn.ckeditor.com/ckeditor5/41.4.2/classic/ckeditor.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const editors = [];
+
+            document.querySelectorAll('.ckeditor-field').forEach(function (element) {
+                if (window.ClassicEditor) {
+                    ClassicEditor.create(element)
+                        .then(function (editor) {
+                            editors.push(editor);
+                        })
+                        .catch(function () {});
+                }
+            });
+
+            const shopSelect = document.getElementById('product_shop_id');
+            const subCategorySelect = document.getElementById('subcategory_id');
+            const optionGroupsWrapper = document.getElementById('option-groups-wrapper');
+            const addGroupButton = document.getElementById('add-option-group');
+            const productForm = document.getElementById('productForm');
+            const imageInput = document.getElementById('image');
+            const imagePreviewGrid = document.getElementById('image-preview-grid');
+
+            function createImageCard(src, labelText, isPlaceholder = false) {
+                const previewCard = document.createElement('div');
+                previewCard.className = `product-image-preview-card${isPlaceholder ? ' is-placeholder' : ''}`;
+
+                const image = document.createElement('img');
+                image.className = 'product-image-preview';
+                image.alt = labelText;
+                image.src = src;
+
+                if (!isPlaceholder) {
+                    image.onerror = function () {
+                        image.src = imagePreviewGrid.dataset.placeholderImage;
+                    };
+                }
+
+                const label = document.createElement('span');
+                label.className = 'product-image-preview-name';
+                label.textContent = labelText;
+
+                previewCard.appendChild(image);
+                previewCard.appendChild(label);
+
+                return previewCard;
+            }
+
+            function renderInitialImageState() {
+                if (!imagePreviewGrid) {
+                    return;
+                }
+
+                imagePreviewGrid.innerHTML = '';
+
+                if (imagePreviewGrid.dataset.currentImage) {
+                    imagePreviewGrid.appendChild(createImageCard(imagePreviewGrid.dataset.currentImage, 'Current image'));
+                    return;
+                }
+
+                imagePreviewGrid.appendChild(createImageCard(imagePreviewGrid.dataset.placeholderImage, 'No image selected', true));
+            }
+
+            function renderImagePreviews() {
+                if (!imageInput || !imagePreviewGrid) {
+                    return;
+                }
+
+                imagePreviewGrid.innerHTML = '';
+
+                const file = imageInput.files && imageInput.files[0];
+
+                if (!file) {
+                    renderInitialImageState();
+                    return;
+                }
+
+                const image = createImageCard(URL.createObjectURL(file), file.name);
+                const imageTag = image.querySelector('.product-image-preview');
+                imageTag.onload = function () {
+                    URL.revokeObjectURL(imageTag.src);
+                };
+                imagePreviewGrid.appendChild(image);
+            }
+
+            function filterSubcategories() {
+                if (!shopSelect || !subCategorySelect) {
+                    return;
+                }
+
+                const selectedShopId = shopSelect.value;
+
+                Array.from(subCategorySelect.options).forEach(function (option) {
+                    if (!option.value) {
+                        option.hidden = false;
+                        return;
+                    }
+
+                    option.hidden = selectedShopId && option.dataset.shopId !== selectedShopId;
+                });
+
+                if (subCategorySelect.selectedOptions[0] && subCategorySelect.selectedOptions[0].hidden) {
+                    subCategorySelect.value = '';
+                }
+            }
+
+            function valueTemplate(groupIndex, valueIndex) {
+                return `
+                    <div class="row option-value-row mb-2" data-value-index="${valueIndex}">
+                        <div class="col-sm-12 col-md-6">
+                            <input type="text" class="form-control" name="option_groups[${groupIndex}][values][${valueIndex}][name]" placeholder="Value name">
+                        </div>
+                        <div class="col-sm-12 col-md-4">
+                            <input type="number" step="0.01" class="form-control" name="option_groups[${groupIndex}][values][${valueIndex}][price_impact]" value="0.00" placeholder="Price impact">
+                        </div>
+                        <div class="col-sm-12 col-md-2 d-flex align-items-center justify-content-end">
+                            <button type="button" class="btn btn-danger btn-sm option-icon-button remove-option-value" title="Remove option value">-</button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            function groupTemplate(groupIndex) {
+                return `
+                    <div class="card option-group-card mb-5" data-group-index="${groupIndex}">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center">
+                                <strong class="mr-2">Option Group</strong>
+                                <button type="button" class="btn btn-danger btn-sm option-icon-button remove-option-group" title="Remove option group">-</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-sm-12 col-md-5">
+                                    <div class="form-group">
+                                        <label>Group Name</label>
+                                        <input type="text" class="form-control" name="option_groups[${groupIndex}][name]" placeholder="Example: Size">
+                                    </div>
+                                </div>
+                                <div class="col-sm-12 col-md-4">
+                                    <div class="form-group">
+                                        <label>Type</label>
+                                        <select class="form-control" name="option_groups[${groupIndex}][type]">
+                                            <option value="radio">Radio</option>
+                                            <option value="checkbox">Checkbox</option>
+                                            <option value="dropdown">Dropdown</option>
+                                            <option value="text">Text</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-sm-12 col-md-3">
+                                    <div class="form-group d-flex justify-content-center align-items-center h-100 pt-4">
+                                        <label class="mb-0 mr-2">Required</label>
+                                        <div class="custom-control custom-switch">
+                                            <input type="hidden" name="option_groups[${groupIndex}][is_required]" value="0">
+                                            <input type="checkbox" class="custom-control-input" id="groupRequired${groupIndex}" name="option_groups[${groupIndex}][is_required]" value="1">
+                                            <label class="custom-control-label" for="groupRequired${groupIndex}"></label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <div class="d-flex align-items-center">
+                                    <h6 class="mb-0 mr-2">Option Values</h6>
+                                    <button type="button" class="btn btn-secondary btn-sm option-icon-button add-option-value" title="Add option value">+</button>
+                                </div>
+                            </div>
+                            <div class="option-values-wrapper">
+                                ${valueTemplate(groupIndex, 0)}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (shopSelect) {
+                shopSelect.addEventListener('change', filterSubcategories);
+                filterSubcategories();
+            }
+
+            if (imageInput) {
+                imageInput.addEventListener('change', renderImagePreviews);
+            }
+
+            renderInitialImageState();
+
+            if (addGroupButton) {
+                addGroupButton.addEventListener('click', function () {
+                    const groupIndex = optionGroupsWrapper.querySelectorAll('.option-group-card').length;
+                    optionGroupsWrapper.insertAdjacentHTML('beforeend', groupTemplate(groupIndex));
+                });
+            }
+
+            optionGroupsWrapper.addEventListener('click', function (event) {
+                if (event.target.classList.contains('remove-option-group')) {
+                    event.target.closest('.option-group-card').remove();
+                }
+
+                if (event.target.classList.contains('add-option-value')) {
+                    const card = event.target.closest('.option-group-card');
+                    const groupIndex = card.dataset.groupIndex;
+                    const wrapper = card.querySelector('.option-values-wrapper');
+                    const valueIndex = wrapper.querySelectorAll('.option-value-row').length;
+                    wrapper.insertAdjacentHTML('beforeend', valueTemplate(groupIndex, valueIndex));
+                }
+
+                if (event.target.classList.contains('remove-option-value')) {
+                    const wrapper = event.target.closest('.option-values-wrapper');
+                    if (wrapper.querySelectorAll('.option-value-row').length > 1) {
+                        event.target.closest('.option-value-row').remove();
+                    }
+                }
+            });
+
+            if (productForm) {
+                productForm.addEventListener('submit', function () {
+                    editors.forEach(function (editor) {
+                        editor.updateSourceElement();
+                    });
+                });
+            }
+        });
+    </script>
+    <style>
+        .option-icon-button {
+            min-width: 42px;
+            min-height: 42px;
+            font-weight: 700;
+            font-size: 1.25rem;
+            padding: 0.45rem 0.75rem;
+            border-radius: 999px;
+            line-height: 1;
+        }
+
+        .product-image-preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 12px;
+        }
+
+        .product-image-preview-card {
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 10px;
+            background: #fff;
+        }
+
+        .product-image-preview-card.is-placeholder {
+            border-style: dashed;
+            border-color: #9ca3af;
+            background: #f9fafb;
+        }
+
+        .product-image-preview {
+            width: 100%;
+            height: 110px;
+            object-fit: cover;
+            border-radius: 8px;
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        .product-image-preview-name {
+            display: block;
+            font-size: 0.85rem;
+            color: #6b7280;
+            overflow-wrap: anywhere;
+        }
+
+        .product-form-container {
+            max-width: none;
+            width: 100%;
+        }
+
+        .card.option-group-card {
+            border-width: 2px !important;
+            border-style: solid !important;
+            border-color: #1f2937 !important;
+            border-radius: 14px;
+            box-shadow: none !important;
+            background: #fff;
+            overflow: hidden;
+        }
+
+        .card.option-group-card .card-header {
+            background: #fff;
+            border-bottom: 1px solid #374151 !important;
+        }
+
+        .card.option-group-card .card-body {
+            background: #fff;
+        }
+    </style>
+@endpush

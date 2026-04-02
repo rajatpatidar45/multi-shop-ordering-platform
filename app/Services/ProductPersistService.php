@@ -1,0 +1,163 @@
+<?php
+
+namespace App\Services;
+
+use App\Interfaces\ProductRepositoryInterface;
+use App\Models\Product;
+use App\Models\ProductOptionGroup;
+use App\Models\SubCategory;
+use App\Models\User;
+use App\Utils\Constants;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+
+class ProductPersistService
+{
+    public function __construct(
+        private readonly ProductRepositoryInterface $productRepository
+    ) {
+    }
+
+    public function create(array $data, User $actor): Product
+    {
+        return DB::transaction(function () use ($data, $actor) {
+            $attributes = $this->resolveAttributes($data, $actor);
+            $optionGroups = $this->normalizeOptionGroups($attributes['option_groups'] ?? []);
+            unset($attributes['option_groups']);
+
+            $attributes['sort_order'] = $this->productRepository->nextSortOrder((int) $attributes['shop_id']);
+            $product = $this->productRepository->create($attributes);
+
+            $this->syncOptionGroups($product, $optionGroups);
+
+            return $product->load('optionGroups.values', 'subCategory.category', 'shop');
+        });
+    }
+
+    public function update(Product $product, array $data, User $actor): Product
+    {
+        return DB::transaction(function () use ($product, $data, $actor) {
+            $attributes = $this->resolveAttributes($data, $actor, $product);
+            $optionGroups = $this->normalizeOptionGroups($attributes['option_groups'] ?? []);
+            unset($attributes['option_groups']);
+
+            if ((int) $product->shop_id !== (int) $attributes['shop_id']) {
+                $attributes['sort_order'] = $this->productRepository->nextSortOrder((int) $attributes['shop_id']);
+            }
+
+            $product = $this->productRepository->update($product, $attributes);
+            $this->syncOptionGroups($product, $optionGroups);
+
+            return $product->load('optionGroups.values', 'subCategory.category', 'shop');
+        });
+    }
+
+    public function delete(Product $product): void
+    {
+        DB::transaction(function () use ($product) {
+            if ($product->image && Storage::disk('public')->exists($product->image)) {
+                Storage::disk('public')->delete($product->image);
+            }
+
+            $this->productRepository->delete($product);
+        });
+    }
+
+    private function resolveAttributes(array $data, User $actor, ?Product $product = null): array
+    {
+        $subcategory = SubCategory::query()->with('category')->findOrFail($data['subcategory_id'] ?? $product?->subcategory_id);
+
+        if ($actor->role === Constants::USER_TYPE_SHOP_ADMIN) {
+            if (! $actor->shop_id || (int) $actor->shop_id !== (int) $subcategory->shop_id) {
+                throw new RuntimeException('Selected subcategory does not belong to your shop.');
+            }
+
+            $data['shop_id'] = (int) $actor->shop_id;
+        } else {
+            $data['shop_id'] = (int) ($data['shop_id'] ?? $product?->shop_id ?? $subcategory->shop_id);
+        }
+
+        if ((int) $subcategory->shop_id !== (int) $data['shop_id']) {
+            throw new RuntimeException('Selected subcategory does not belong to the selected shop.');
+        }
+
+        if (isset($data['image']) && $data['image'] instanceof UploadedFile) {
+            if ($product?->image && Storage::disk('public')->exists($product->image)) {
+                Storage::disk('public')->delete($product->image);
+            }
+
+            $data['image'] = $data['image']->store('products', 'public');
+        } else {
+            unset($data['image']);
+        }
+
+        return $data;
+    }
+
+    private function normalizeOptionGroups(array $groups): array
+    {
+        return collect($groups)
+            ->map(function ($group) {
+                $name = trim((string) ($group['name'] ?? ''));
+                $type = $group['type'] ?? null;
+                $values = collect($group['values'] ?? [])
+                    ->map(function ($value) {
+                        $name = trim((string) ($value['name'] ?? ''));
+                        $priceImpact = $value['price_impact'] ?? 0;
+
+                        if ($name === '') {
+                            return null;
+                        }
+
+                        return [
+                            'name' => $name,
+                            'price_impact' => (float) $priceImpact,
+                        ];
+                    })
+                    ->filter()
+                    ->values()
+                    ->all();
+
+                if ($name === '' && empty($type) && empty($values)) {
+                    return null;
+                }
+
+                return [
+                    'name' => $name,
+                    'type' => $type,
+                    'is_required' => ! empty($group['is_required']),
+                    'values' => $values,
+                ];
+            })
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    private function syncOptionGroups(Product $product, array $groups): void
+    {
+        $product->optionGroups()->delete();
+
+        foreach (array_values($groups) as $groupIndex => $groupData) {
+            $group = ProductOptionGroup::query()->create([
+                'shop_id' => $product->shop_id,
+                'product_id' => $product->id,
+                'name' => $groupData['name'],
+                'type' => $groupData['type'],
+                'is_required' => (bool) $groupData['is_required'],
+                'sort_order' => $groupIndex + 1,
+            ]);
+
+            foreach (array_values($groupData['values']) as $valueIndex => $valueData) {
+                $group->values()->create([
+                    'shop_id' => $product->shop_id,
+                    'name' => $valueData['name'],
+                    'price_impact' => $valueData['price_impact'],
+                    'sort_order' => $valueIndex + 1,
+                ]);
+            }
+        }
+    }
+}

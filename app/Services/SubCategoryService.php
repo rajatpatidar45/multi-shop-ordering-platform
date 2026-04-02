@@ -1,0 +1,84 @@
+<?php
+
+namespace App\Services;
+
+use App\Interfaces\SubCategoryRepositoryInterface;
+use App\Models\Category;
+use App\Models\SubCategory;
+use App\Models\User;
+use App\Utils\Constants;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+
+class SubCategoryService
+{
+    public function __construct(
+        private readonly SubCategoryRepositoryInterface $subCategoryRepository
+    ) {
+    }
+
+    public function create(array $data, User $actor): SubCategory
+    {
+        return DB::transaction(function () use ($data, $actor) {
+            $attributes = $this->resolveAttributes($data, $actor);
+            $attributes['sort_order'] = $this->subCategoryRepository->nextSortOrder(
+                (int) $attributes['shop_id'],
+                (int) $attributes['category_id']
+            );
+
+            return $this->subCategoryRepository->create($attributes);
+        });
+    }
+
+    public function update(SubCategory $subCategory, array $data, User $actor): SubCategory
+    {
+        return DB::transaction(function () use ($subCategory, $data, $actor) {
+            $attributes = $this->resolveAttributes($data, $actor, $subCategory);
+
+            return $this->subCategoryRepository->update($subCategory, $attributes);
+        });
+    }
+
+    public function delete(SubCategory $subCategory): void
+    {
+        DB::transaction(function () use ($subCategory) {
+            $this->subCategoryRepository->delete($subCategory);
+        });
+    }
+
+    public function reorder(array $subCategoryIds, User $actor, ?int $shopId = null): void
+    {
+        DB::transaction(function () use ($subCategoryIds, $actor, $shopId) {
+            $resolvedShopId = $actor->role === Constants::USER_TYPE_SHOP_ADMIN
+                ? (int) $actor->shop_id
+                : (int) $shopId;
+
+            if (! $resolvedShopId) {
+                throw new RuntimeException('Shop is required for subcategory reorder.');
+            }
+
+            $this->subCategoryRepository->reorderForShop($resolvedShopId, $subCategoryIds);
+        });
+    }
+
+    private function resolveAttributes(array $data, User $actor, ?SubCategory $subCategory = null): array
+    {
+        $category = Category::query()->findOrFail($data['category_id'] ?? $subCategory?->category_id);
+
+        if ($actor->role === Constants::USER_TYPE_SHOP_ADMIN) {
+            if (! $actor->shop_id || (int) $actor->shop_id !== (int) $category->shop_id) {
+                throw new RuntimeException('Selected subcategory does not belong to your shop.');
+            }
+
+            $data['shop_id'] = (int) $actor->shop_id;
+        } else {
+            $data['shop_id'] = (int) ($data['shop_id'] ?? $subCategory?->shop_id ?? $category->shop_id);
+        }
+
+        if ((int) $category->shop_id !== (int) $data['shop_id']) {
+            throw new RuntimeException('Selected subcategory does not belong to the selected shop.');
+        }
+
+        return $data;
+    }
+}
