@@ -23,10 +23,10 @@
                             <th>Name</th>
                             <th>Email</th>
                             <th>User Type</th>
-                            @if($user->user_type == Constants::USER_TYPE_SUPER_ADMIN)
-                              <th>Active/Inactive</th>
+                            @if($user->role == Constants::USER_TYPE_SUPER_ADMIN)
+                              {{-- <th>Active/Inactive</th> --}}
                             @endif
-                            @if($user->user_type == Constants::USER_TYPE_SUPER_ADMIN)
+                            @if($user->role == Constants::USER_TYPE_SUPER_ADMIN)
                               <th>Actions</th>
                             @endif
                            
@@ -39,21 +39,21 @@
                                     <td>{{ $value->name }}</td>
                                     <td>{{ $value->email }}</td>
                                     <td>
-                                        @if($value->user_type == Constants::USER_TYPE_SUPER_ADMIN)
+                                        @if($value->role == Constants::USER_TYPE_SUPER_ADMIN)
                                             <span class="badge bg-primary">Super Admin</span>
                                         @else
-                                            <span class="badge bg-info text-dark">Admin</span>
+                                            <span class="badge bg-info text-dark">Shop Admin</span>
                                         @endif
                                     </td>
-                                    <td>
+                                    {{-- <td>
                                         <span class="{{ $value->is_active == 0 ? 'badge bg-danger' : 'badge bg-success' }}">
                                             {{ $value->is_active == 0 ? 'Inactive' : 'Active' }}
                                         </span>
-                                    </td>
-                                       @if($user->user_type == Constants::USER_TYPE_SUPER_ADMIN)
+                                    </td> --}}
+                                       @if($user->role == Constants::USER_TYPE_SUPER_ADMIN)
                                          <td>
 
-                                            @if($value->id != Auth::user()->id)
+                                            @if($value->id != Auth::user()->id && $value->role == Constants::USER_TYPE_SUPER_ADMIN)
                                             <form action="{{route('auth-user.delete',['id'=>$value->id])}}" method="post">
                                                 @method('DELETE')
                                                 @csrf

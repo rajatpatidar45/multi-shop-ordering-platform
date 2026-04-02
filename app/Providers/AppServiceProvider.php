@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Models\Shop;
+use App\Policies\ShopPolicy;
 use Illuminate\Support\ServiceProvider;
 use App\Interfaces\ShopRepositoryInterface;
 use App\Interfaces\DomainRepositoryInterface;
@@ -12,7 +14,9 @@ use App\Interfaces\OrderRepositoryInterface;
 use App\Interfaces\OrderItemRepositoryInterface;
 use App\Interfaces\ProductRepositoryInterface;
 use App\Interfaces\SubCategoryRepositoryInterface;
+use App\Interfaces\AdminRepositoryInterface;
 
+use App\Repositories\AdminRepository;
 use App\Repositories\ShopRepository;
 use App\Repositories\ProductRepository;
 use App\Repositories\DomainRepository;
@@ -29,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(AdminRepositoryInterface::class,AdminRepository::class);
         $this->app->bind(ShopRepositoryInterface::class,ShopRepository::class);
         $this->app->bind(DomainRepositoryInterface::class,DomainRepository::class);
         $this->app->bind(CategoryRepositoryInterface::class,CategoryRepository::class);
@@ -45,6 +50,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        \Illuminate\Support\Facades\Gate::policy(Shop::class, ShopPolicy::class);
     }
 }

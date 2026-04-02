@@ -99,7 +99,7 @@
     </style>
     <script>
         window.is_super_admin = "{{ App\Utils\Constants::USER_TYPE_SUPER_ADMIN }}";
-        window.current_user_type = "{{ Auth::user()->user_type }}";
+        window.current_user_type = "{{ Auth::user()->role }}";
     </script>
 </head>
 
@@ -160,7 +160,7 @@
             <section class="content">
                 @yield('content')
             </section>
-            <div class="feedback-wrapper">
+            {{-- <div class="feedback-wrapper">
                 <!-- Feedback Vertical Button -->
                 <button id="feedbackButton" class="feedback-button" onclick="openSidebar()">Feedback</button>
                 <!-- Sidebar -->
@@ -195,7 +195,7 @@
                         </div>
                     </div>
                 </div>
-            </div>
+            </div> --}}
         </div>
     </div>
     <!-- Jquery -->

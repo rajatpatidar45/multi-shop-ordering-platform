@@ -1,0 +1,25 @@
+<?php
+
+namespace App\Http\Requests\Shop;
+
+use App\Models\Shop;
+use Illuminate\Foundation\Http\FormRequest;
+
+class StoreShopRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user()?->can('create', Shop::class) ?? false;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'name' => 'required|string|max:255',
+            'hero_banner' => 'required|image|mimes:jpg,jpeg,png,webp|max:20480',
+            'hero_heading' => 'required|string|max:255',
+            'hero_description' => 'required|string',
+            'is_active' => 'required|boolean',
+        ];
+    }
+}

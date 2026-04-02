@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\ResolveShop;
+use App\Http\Middleware\XssSanitization;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -13,7 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'resolve.shop' => \App\Http\Middleware\ResolveShop::class,
+            'resolve.shop' => ResolveShop::class,
+             'XssSanitizer' => XssSanitization::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
