@@ -8,6 +8,14 @@ use App\Utils\Constants;
 use Illuminate\Database\Eloquent\Collection;
 
 class ShopRepository implements ShopRepositoryInterface {
+    public function active(): Collection
+    {
+        return Shop::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+    }
+
     public function forAdminList(User $user): Collection
     {
         return Shop::query()

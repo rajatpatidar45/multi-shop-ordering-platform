@@ -18,7 +18,13 @@ class XssSanitization
      */
     public function handle(Request $request, Closure $next)
     {
-        if ($request->routeIs('event.update.builder')){
+        if ($request->routeIs([
+            'event.update.builder',
+            'product.store',
+            'product.update',
+            'admin.shop.product.store',
+            'admin.shop.product.update',
+        ])) {
             return $next($request);
         }
         $input = $request->all();

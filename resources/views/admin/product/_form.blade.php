@@ -50,7 +50,7 @@
                             <div class="col-sm-12 col-lg-6 col-xl-4">
                                 <div class="form-group">
                                     <label for="product_shop_id" class="form-label">Shop</label>
-                                    <select class="form-control" id="product_shop_id" name="shop_id">
+                                    <select class="form-control @error('shop_id') is-invalid @enderror" id="product_shop_id" name="shop_id">
                                         <option value="">Select shop</option>
                                         @foreach($shops as $shop)
                                             <option value="{{ $shop->id }}" {{ old('shop_id', $product->shop_id ?? '') == $shop->id ? 'selected' : '' }}>
@@ -58,6 +58,7 @@
                                             </option>
                                         @endforeach
                                     </select>
+                                    @error('shop_id')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                                 </div>
                             </div>
                         @endif
@@ -65,7 +66,7 @@
                         <div class="col-sm-12 col-lg-6 col-xl-4">
                             <div class="form-group">
                                 <label for="subcategory_id" class="form-label">Subcategory</label>
-                                <select class="form-control" id="subcategory_id" name="subcategory_id">
+                                <select class="form-control @error('subcategory_id') is-invalid @enderror" id="subcategory_id" name="subcategory_id">
                                     <option value="">Select subcategory</option>
                                     @foreach($subcategories as $subcategory)
                                         <option value="{{ $subcategory->id }}"
@@ -75,54 +76,61 @@
                                         </option>
                                     @endforeach
                                 </select>
+                                @error('subcategory_id')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
                         </div>
 
                         <div class="col-sm-12 col-lg-6 col-xl-4">
                             <div class="form-group">
                                 <label for="name" class="form-label">Name</label>
-                                <input type="text" class="form-control" id="name" name="name"
+                                <input type="text" class="form-control @error('name') is-invalid @enderror" id="name" name="name"
                                     value="{{ old('name', $product->name ?? '') }}" placeholder="Enter product name">
+                                @error('name')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
                         </div>
 
                         <div class="col-sm-12 col-lg-6 col-xl-4">
                             <div class="form-group">
                                 <label for="price" class="form-label">Price</label>
-                                <input type="number" step="0.01" min="0" class="form-control" id="price" name="price"
+                                <input type="number" step="0.01" min="0" class="form-control @error('price') is-invalid @enderror" id="price" name="price"
                                     value="{{ old('price', $product->price ?? '') }}" placeholder="Enter price">
+                                @error('price')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
                         </div>
 
                         <div class="col-sm-12 col-lg-6 col-xl-4">
                             <div class="form-group">
                                 <label for="pickup_start_date" class="form-label">Pickup Start Date</label>
-                                <input type="date" class="form-control" id="pickup_start_date" name="pickup_start_date"
+                                <input type="date" class="form-control @error('pickup_start_date') is-invalid @enderror" id="pickup_start_date" name="pickup_start_date"
                                     value="{{ old('pickup_start_date', $product->pickup_start_date ?? '') }}">
+                                @error('pickup_start_date')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
                         </div>
 
                         <div class="col-sm-12 col-lg-6 col-xl-4">
                             <div class="form-group">
                                 <label for="pickup_end_date" class="form-label">Pickup End Date</label>
-                                <input type="date" class="form-control" id="pickup_end_date" name="pickup_end_date"
+                                <input type="date" class="form-control @error('pickup_end_date') is-invalid @enderror" id="pickup_end_date" name="pickup_end_date"
                                     value="{{ old('pickup_end_date', $product->pickup_end_date ?? '') }}">
+                                @error('pickup_end_date')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
                         </div>
 
                         <div class="col-sm-12 col-lg-12 col-md-12">
                             <div class="form-group">
                                 <label for="short_description" class="form-label">Short Description</label>
-                                <input type="text" class="form-control" id="short_description" name="short_description"
+                                <input type="text" class="form-control @error('short_description') is-invalid @enderror" id="short_description" name="short_description"
                                     value="{{ old('short_description', $product->short_description ?? '') }}"
                                     placeholder="Short description">
+                                @error('short_description')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
                         </div>
 
                         <div class="col-sm-12 col-lg-12 col-md-12">
                             <div class="form-group">
                                 <label for="content" class="form-label">Content</label>
-                                <textarea class="form-control ckeditor-field" id="content" name="content" rows="6">{{ old('content', $product->content ?? '') }}</textarea>
+                                <textarea class="form-control ckeditor-field @error('content') is-invalid @enderror" id="content" name="content" rows="6">{{ old('content', $product->content ?? '') }}</textarea>
+                                @error('content')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
                         </div>
 
@@ -132,7 +140,8 @@
                                 <div id="image-preview-grid" class="product-image-preview-grid mt-3"
                                     data-placeholder-image="{{ $placeholderImageUrl }}"
                                     data-current-image="{{ $currentImageUrl ?? '' }}"></div>
-                                <input type="file" class="form-control mt-3" id="image" name="image" accept="image/*">
+                                <input type="file" class="form-control mt-3 @error('image') is-invalid @enderror" id="image" name="image" accept="image/*">
+                                @error('image')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
                         </div>
 
@@ -158,21 +167,24 @@
                                                 <div class="col-sm-12 col-md-5">
                                                     <div class="form-group">
                                                         <label>Group Name</label>
-                                                        <input type="text" class="form-control"
+                                                        <input type="text" class="form-control @error("option_groups.$groupIndex.name") is-invalid @enderror"
                                                             name="option_groups[{{ $groupIndex }}][name]"
                                                             value="{{ $group['name'] ?? '' }}"
                                                             placeholder="Example: Size">
+                                                        @error("option_groups.$groupIndex.name")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                                                     </div>
                                                 </div>
                                                 <div class="col-sm-12 col-md-4">
                                                     <div class="form-group">
                                                         <label>Type</label>
-                                                        <select class="form-control" name="option_groups[{{ $groupIndex }}][type]">
+                                                        <select class="form-control @error("option_groups.$groupIndex.type") is-invalid @enderror" name="option_groups[{{ $groupIndex }}][type]">
                                                             <option value="radio" {{ ($group['type'] ?? '') === 'radio' ? 'selected' : '' }}>Radio</option>
                                                             <option value="checkbox" {{ ($group['type'] ?? '') === 'checkbox' ? 'selected' : '' }}>Checkbox</option>
                                                             <option value="dropdown" {{ ($group['type'] ?? '') === 'dropdown' ? 'selected' : '' }}>Dropdown</option>
                                                             <option value="text" {{ ($group['type'] ?? '') === 'text' ? 'selected' : '' }}>Text</option>
                                                         </select>
+                                                        @error("option_groups.$groupIndex.type")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                                                        @error("option_groups.$groupIndex.values")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                                                     </div>
                                                 </div>
                                                 <div class="col-sm-12 col-md-3">
@@ -203,16 +215,18 @@
                                                 @foreach(($group['values'] ?? []) as $valueIndex => $value)
                                                     <div class="row option-value-row mb-2" data-value-index="{{ $valueIndex }}">
                                                         <div class="col-sm-12 col-md-6">
-                                                            <input type="text" class="form-control"
+                                                            <input type="text" class="form-control @error("option_groups.$groupIndex.values.$valueIndex.name") is-invalid @enderror"
                                                                 name="option_groups[{{ $groupIndex }}][values][{{ $valueIndex }}][name]"
                                                                 value="{{ $value['name'] ?? '' }}"
                                                                 placeholder="Value name">
+                                                            @error("option_groups.$groupIndex.values.$valueIndex.name")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                                                         </div>
                                                         <div class="col-sm-12 col-md-4">
-                                                            <input type="number" step="0.01" class="form-control"
+                                                            <input type="number" step="0.01" class="form-control @error("option_groups.$groupIndex.values.$valueIndex.price_impact") is-invalid @enderror"
                                                                 name="option_groups[{{ $groupIndex }}][values][{{ $valueIndex }}][price_impact]"
                                                                 value="{{ $value['price_impact'] ?? '0.00' }}"
                                                                 placeholder="Price impact">
+                                                            @error("option_groups.$groupIndex.values.$valueIndex.price_impact")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                                                         </div>
                                                         <div class="col-sm-12 col-md-2 d-flex align-items-center justify-content-end">
                                                             <button type="button" class="btn btn-danger btn-sm option-icon-button remove-option-value" title="Remove option value">-</button>

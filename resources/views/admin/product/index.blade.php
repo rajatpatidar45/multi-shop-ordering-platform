@@ -71,6 +71,12 @@
                                             </thead>
                                             <tbody>
                                                 @forelse($products as $product)
+                                                    @php
+                                                        $pickupWindow = collect([
+                                                            $product->pickup_start_date ? \Illuminate\Support\Carbon::parse($product->pickup_start_date)->format('d M Y') : null,
+                                                            $product->pickup_end_date ? \Illuminate\Support\Carbon::parse($product->pickup_end_date)->format('d M Y') : null,
+                                                        ])->filter()->implode(' - ');
+                                                    @endphp
                                                     <tr data-id="{{ $product->id }}" data-shop-id="{{ $product->shop_id }}">
                                                         <td class="text-center align-middle">
                                                             <span class="drag-handle" title="Drag to reorder">
@@ -84,7 +90,7 @@
                                                         <td>{{ $product->subCategory?->name ?: '' }}</td>
                                                         <td>{{ $product->name }}</td>
                                                         <td>{{ number_format((float) $product->price, 2) }}</td>
-                                                        <td>{{ $product->pickup_start_date ?: '' }} to {{ $product->pickup_end_date ?: '-' }}</td>
+                                                        <td>{{ $pickupWindow }}</td>
                                                         <td>
                                                             <span class="{{ $product->is_active ? 'badge bg-success' : 'badge bg-danger' }}">
                                                                 {{ $product->is_active ? 'Active' : 'Inactive' }}

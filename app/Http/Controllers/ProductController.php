@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Product\StoreProductRequest;
 use App\Http\Requests\Product\UpdateProductRequest;
 use App\Interfaces\ProductRepositoryInterface;
+use App\Interfaces\ShopRepositoryInterface;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\SubCategory;
@@ -21,6 +22,7 @@ class ProductController extends Controller
 {
     public function __construct(
         private readonly ProductRepositoryInterface $productRepository,
+        private readonly ShopRepositoryInterface $shopRepository,
         private readonly ProductService $productService,
         private readonly ProductPersistService $productPersistService
     ) {
@@ -33,7 +35,7 @@ class ProductController extends Controller
         $user = Auth::user();
         $selectedShopId = (int) $request->integer('shop_id');
         $products = $this->productRepository->forAdminList($user, $selectedShopId ?: null);
-        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $shops = $this->shopRepository->active();
         $currentShop = null;
         $isContextShop = false;
         $isPreviewOnly = true;
@@ -48,7 +50,7 @@ class ProductController extends Controller
 
         $user = Auth::user();
         $products = $this->productRepository->forAdminList($user, (int) $shop->id);
-        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $shops = $this->shopRepository->active();
         $selectedShopId = (int) $shop->id;
         $currentShop = $shop;
         $isContextShop = true;
@@ -61,7 +63,7 @@ class ProductController extends Controller
     {
         $this->authorize('create', Product::class);
 
-        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $shops = $this->shopRepository->active();
         $subcategories = $this->subcategoriesForUser(Auth::user());
         $currentShop = null;
         $isContextShop = false;
@@ -77,7 +79,7 @@ class ProductController extends Controller
         $this->authorize('create', Product::class);
         $this->ensureShopContextAccess($shop);
 
-        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $shops = $this->shopRepository->active();
         $subcategories = SubCategory::query()->where('shop_id', $shop->id)->with('category')->orderBy('sort_order')->get();
         $currentShop = $shop;
         $isContextShop = true;
@@ -92,7 +94,7 @@ class ProductController extends Controller
     {
         $this->authorize('update', $product);
 
-        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $shops = $this->shopRepository->active();
         $subcategories = SubCategory::query()->where('shop_id', $product->shop_id)->with('category')->orderBy('sort_order')->get();
         $product->load('optionGroups.values');
         $currentShop = null;
@@ -109,7 +111,7 @@ class ProductController extends Controller
         $this->ensureShopContextAccess($shop);
         abort_if((int) $product->shop_id !== (int) $shop->id, 404);
 
-        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $shops = $this->shopRepository->active();
         $subcategories = SubCategory::query()->where('shop_id', $shop->id)->with('category')->orderBy('sort_order')->get();
         $product->load('optionGroups.values');
         $currentShop = $shop;
