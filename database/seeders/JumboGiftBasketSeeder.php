@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\ProductOptionGroup;
 use App\Models\ProductOptionValue;
 use App\Models\Shop;
+use App\Models\ShopLegalPage;
 use App\Models\SubCategory;
 use Illuminate\Database\Seeder;
 
@@ -23,6 +24,94 @@ class JumboGiftBasketSeeder extends Seeder
             ['name' => 'Jumbo Balen', 'email' => 'balen@jumbo.local'],
             ['name' => 'Jumbo Rumst', 'email' => 'rumst@jumbo.local'],
             ['name' => 'Jumbo Rijkevorsel', 'email' => 'rijkevorsel@jumbo.local'],
+        ];
+
+        $defaultLegalPages = [
+            [
+                'type' => ShopLegalPage::TYPE_PRIVACY,
+                'title' => 'Privacybeleid',
+                'content' => implode("\n\n", [
+                    implode("\n", [
+                        '1. Wie zijn wij?',
+                        'Dit privacybeleid is van toepassing op de website en diensten van Jumbo Dilsen-Stokkem, gevestigd aan de Rijksweg 525, Dilsen-Stokkem. Wij zijn verantwoordelijk voor de verwerking van persoonsgegevens zoals beschreven in dit privacybeleid.',
+                    ]),
+                    implode("\n", [
+                        '2. Welke gegevens verzamelen wij?',
+                        'Bij het plaatsen van een bestelling verzamelen wij de volgende persoonsgegevens:',
+                        '- Volledige naam',
+                        '- E-mailadres',
+                        '- Telefoonnummer (optioneel)',
+                        '- Bestelgegevens (gekozen producten, opties, afhaalmoment)',
+                        '- Betalingsstatus (via Stripe – wij slaan geen betaalkaartgegevens op)',
+                    ]),
+                    implode("\n", [
+                        '3. Waarvoor gebruiken wij uw gegevens?',
+                        '- Het verwerken en beheren van uw bestelling',
+                        '- Het verzenden van een bevestigingsmail',
+                        '- Contact opnemen bij vragen over uw bestelling',
+                        '- Het verbeteren van onze dienstverlening',
+                    ]),
+                    implode("\n", [
+                        '4. Hoe lang bewaren wij uw gegevens?',
+                        'Wij bewaren uw persoonsgegevens niet langer dan strikt noodzakelijk is voor de doeleinden waarvoor ze zijn verzameld. Bestelgegevens worden maximaal 12 maanden na de ophaaldatum bewaard, tenzij een langere bewaartermijn wettelijk vereist is (bijv. voor boekhoudkundige doeleinden).',
+                    ]),
+                    implode("\n", [
+                        '5. Delen wij uw gegevens met derden?',
+                        'Wij delen uw gegevens enkel met derden wanneer dit noodzakelijk is voor de uitvoering van onze dienstverlening, zoals met Stripe voor de verwerking van betalingen. Wij verkopen uw gegevens nooit aan derden.',
+                    ]),
+                    implode("\n", [
+                        '6. Uw rechten',
+                        'U heeft het recht om uw persoonsgegevens in te kijken, te corrigeren of te laten verwijderen. U kunt ook bezwaar maken tegen het gebruik van uw gegevens of een beperking van de verwerking vragen.',
+                    ]),
+                    implode("\n", [
+                        '7. Contact',
+                        'Voor vragen over dit privacybeleid of over de verwerking van uw persoonsgegevens kunt u contact opnemen met de winkel.',
+                    ]),
+                ]),
+            ],
+            [
+                'type' => ShopLegalPage::TYPE_TERMS,
+                'title' => 'Algemene Voorwaarden',
+                'content' => implode("\n\n", [
+                    implode("\n", [
+                        '1. Toepasselijkheid',
+                        'Deze algemene voorwaarden zijn van toepassing op alle bestellingen die worden geplaatst via de website van Jumbo Dilsen-Stokkem, gevestigd aan de Rijksweg 525, Dilsen-Stokkem. Door het plaatsen van een bestelling gaat u akkoord met deze voorwaarden.',
+                    ]),
+                    implode("\n", [
+                        '2. Aanbod en producten',
+                        '- Ons aanbod omvat cadeaumanden en donutboxen die online besteld en in de winkel opgehaald kunnen worden.',
+                        '- De inhoud van cadeaumanden kan licht variëren afhankelijk van beschikbaarheid. In dat geval wordt een gelijkwaardig alternatief aangeboden.',
+                        '- Afbeeldingen op de website zijn indicatief en kunnen afwijken van het uiteindelijke product.',
+                        '- Prijzen zijn inclusief BTW, tenzij anders vermeld.',
+                    ]),
+                    implode("\n", [
+                        '3. Bestellen en betalen',
+                        '- Een bestelling is definitief na ontvangst van de betaling via Stripe of na bevestiging van betaling in de winkel.',
+                        '- Na succesvolle betaling ontvangt u een bevestigingsmail met de details van uw bestelling.',
+                        '- Betaling geschiedt online via een beveiligde betaalomgeving (Stripe) of rechtstreeks in de winkel.',
+                        '- Wij slaan geen betaalkaartgegevens op. Alle betalingen worden veilig verwerkt door Stripe.',
+                    ]),
+                    implode("\n", [
+                        '4. Ophalen van bestellingen',
+                        '- Bestellingen dienen opgehaald te worden op het gekozen moment of binnen het aangegeven afhaalvenster.',
+                        '- Bij laattijdige ophaling kan de kwaliteit van verse producten niet worden gegarandeerd.',
+                        '- Indien u verhinderd bent, vragen wij om zo snel mogelijk contact op te nemen met de winkel.',
+                    ]),
+                    implode("\n", [
+                        '5. Annulatie en wijzigingen',
+                        '- Bestellingen kunnen enkel gewijzigd of geannuleerd worden zolang de winkel de bestelling nog niet in verwerking heeft genomen.',
+                        '- Voor maatwerk of verse producten kan annulatie worden geweigerd zodra de voorbereiding gestart is.',
+                    ]),
+                    implode("\n", [
+                        '6. Aansprakelijkheid',
+                        'Jumbo Dilsen-Stokkem is niet aansprakelijk voor indirecte schade, gevolgschade of schade die voortvloeit uit foutief gebruik van de website. Onze aansprakelijkheid blijft in elk geval beperkt tot het bedrag van de betreffende bestelling.',
+                    ]),
+                    implode("\n", [
+                        '7. Contact',
+                        'Voor vragen over uw bestelling of over deze algemene voorwaarden kunt u contact opnemen met de winkel.',
+                    ]),
+                ]),
+            ],
         ];
 
         $catalog = [
@@ -193,6 +282,20 @@ class JumboGiftBasketSeeder extends Seeder
                     'is_active' => true,
                 ]
             );
+
+            foreach ($defaultLegalPages as $legalPageData) {
+                ShopLegalPage::query()->updateOrCreate(
+                    [
+                        'shop_id' => $shop->id,
+                        'type' => $legalPageData['type'],
+                    ],
+                    [
+                        'title' => $legalPageData['title'],
+                        'content' => $legalPageData['content'],
+                        'is_active' => true,
+                    ]
+                );
+            }
 
             foreach ($catalog as $categoryData) {
                 $category = Category::query()->updateOrCreate(

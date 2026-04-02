@@ -12,6 +12,7 @@ use App\Models\ProductOptionValue;
 use App\Models\Shop;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class OrderService
 {
@@ -28,7 +29,7 @@ class OrderService
             $shop = Shop::query()->find($shopId);
 
             if (! $shop) {
-                throw new RuntimeException('Shop not found.');
+                throw new NotFoundHttpException('Shop not found.');
             }
 
             $order = $this->orderRepository->create([

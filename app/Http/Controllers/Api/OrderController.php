@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Validator;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class OrderController extends Controller
 {
@@ -49,6 +50,8 @@ class OrderController extends Controller
 
         try {
             $order = $this->orderService->createOrder($validator->validated());
+        } catch (NotFoundHttpException $exception) {
+            return $this->errorResponse($exception->getMessage(), null, Response::HTTP_NOT_FOUND);
         } catch (RuntimeException $exception) {
             return $this->errorResponse($exception->getMessage(), null, Response::HTTP_UNPROCESSABLE_ENTITY);
         } catch (\Throwable $exception) {
