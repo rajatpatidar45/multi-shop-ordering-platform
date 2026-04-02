@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeftIcon, ChevronDownIcon } from "./icons";
+import APIClient from "../api/ApiClient";
+import { LOCAL_SHOP_ID } from "../helper/Constant";
 
 type LegalPageType = "privacy_policy" | "terms_and_conditions";
 
@@ -39,12 +41,21 @@ type LegalSection = {
   bullets: string[];
 };
 
-function splitSections(content: string | null): string[] {
+function normalizeContent(content: string | null): string {
   if (!content) {
+    return "";
+  }
+
+  return content.replace(/\r\n/g, "\n").replace(/\\n/g, "\n").trim();
+}
+
+function splitSections(content: string | null): string[] {
+  const normalizedContent = normalizeContent(content);
+  if (!normalizedContent) {
     return [];
   }
 
-  return content
+  return normalizedContent
     .split(/\n\s*\n/)
     .map((section) => section.trim())
     .filter(Boolean);
@@ -52,12 +63,12 @@ function splitSections(content: string | null): string[] {
 
 function formatDate(value?: string | null): string {
   if (!value) {
-    return "26 maart 2026";
+    return "";
   }
 
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    return "26 maart 2026";
+    return "";
   }
 
   return new Intl.DateTimeFormat("nl-BE", {
@@ -95,21 +106,21 @@ function parseSection(section: string, fallbackTitle: string, index: number): Le
 }
 
 export default function LegalPageView({ pageType, fallbackTitle, documentTitle }: LegalPageViewProps) {
-  const [page, setPage] = useState<LegalPagePayload | null>(null);
+  const [legalApiResponse, setLegalApiResponse] = useState<LegalPagePayload | null>(null);
   const [openSections, setOpenSections] = useState<number[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const sections = useMemo(() => splitSections(page?.content ?? null), [page?.content]);
+  const sections = useMemo(() => splitSections(legalApiResponse?.content ?? null), [legalApiResponse?.content]);
 
   useEffect(() => {
     document.title = documentTitle;
   }, [documentTitle]);
 
   useEffect(() => {
-    const shopId = window.shop_data?.id;
+    const shopId = window.shop_data?.id ?? LOCAL_SHOP_ID;
 
-    if (!shopId) {
+     if (shopId === null || shopId === undefined) {
       setErrorMessage("Shop information is not available.");
       setIsLoading(false);
       return;
@@ -122,34 +133,29 @@ export default function LegalPageView({ pageType, fallbackTitle, documentTitle }
         setIsLoading(true);
         setErrorMessage(null);
 
-        const params = new URLSearchParams({
-          shop_id: String(shopId),
-          type: pageType,
-        });
+        const legalApi = APIClient.getLegalApi;
+        const response = await legalApi(String(shopId), pageType, controller.signal);
+        const result: LegalPageResponse = response;
 
-        const response = await fetch(`/api/legal-page?${params.toString()}`, {
-          signal: controller.signal,
-          headers: {
-            Accept: "application/json",
-          },
-        });
-
-        const result: LegalPageResponse = await response.json();
-
-        if (!response.ok || !result.success || !result.data) {
-          setPage(null);
+        if (!result || !result.success || !result.data) {
+          setLegalApiResponse(null);
           setErrorMessage(result.message || "Unable to load this page.");
           return;
         }
 
-        setPage(result.data);
-        setOpenSections(Array.from({ length: splitSections(result.data.content).length }, (_, index) => index));
+        setLegalApiResponse(result.data);
+        setOpenSections([]);
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
           return;
         }
 
-        setPage(null);
+        if ((error as { code?: string })?.code === "ERR_CANCELED") {
+          return;
+        }
+
+        setLegalApiResponse(null);
+        setOpenSections([]);
         setErrorMessage("Unable to load this page.");
       } finally {
         setIsLoading(false);
@@ -168,8 +174,8 @@ export default function LegalPageView({ pageType, fallbackTitle, documentTitle }
   };
 
   const parsedSections = useMemo(
-    () => sections.map((section, index) => parseSection(section, page?.title ?? fallbackTitle, index)),
-    [sections, page?.title, fallbackTitle]
+    () => sections.map((section, index) => parseSection(section, legalApiResponse?.title ?? fallbackTitle, index)),
+    [sections, legalApiResponse?.title, fallbackTitle]
   );
 
   return (
@@ -183,8 +189,8 @@ export default function LegalPageView({ pageType, fallbackTitle, documentTitle }
           Terug naar de website
         </Link>
 
-        <h1 className="text-3xl font-bold mb-2">{page?.title ?? fallbackTitle}</h1>
-        <p className="text-muted-foreground mb-8">Laatst bijgewerkt: {formatDate(page?.updated_at)}</p>
+        <h1 className="text-3xl font-bold mb-2">{legalApiResponse?.title ?? fallbackTitle}</h1>
+        <p className="text-muted-foreground mb-8">Laatst bijgewerkt: {formatDate(legalApiResponse?.updated_at) || "-"}</p>
 
         {isLoading ? (
           <p className="text-muted-foreground mb-8">Pagina laden...</p>
