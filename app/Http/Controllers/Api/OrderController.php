@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponserTrait;
+use App\Models\Shop;
 use App\Services\OrderService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -23,13 +24,11 @@ class OrderController extends Controller
 
     public function indexAction(Request $request)
     {
-        $idRule = config('api.encrypt_ids') ? 'required|string' : 'required|integer|exists:shops,id';
         $productIdRule = config('api.encrypt_ids') ? 'required|string' : 'required|integer|exists:products,id';
         $optionGroupIdRule = config('api.encrypt_ids') ? 'required_with:items.*.options|string' : 'required_with:items.*.options|integer|exists:product_option_groups,id';
         $nullableIdRule = config('api.encrypt_ids') ? 'nullable|string' : 'nullable|integer|exists:product_option_values,id';
 
         $validator = Validator::make($request->all(), [
-            'shop_id' => $idRule,
             'customer_name' => 'required|string|max:255',
             'customer_email' => 'required|email|max:255',
             'customer_phone' => 'required|string|max:50',
@@ -49,7 +48,9 @@ class OrderController extends Controller
         }
 
         try {
-            $order = $this->orderService->createOrder($validator->validated());
+            /** @var Shop $shop */
+            $shop = $request->attributes->get('shop');
+            $order = $this->orderService->createOrder($shop, $validator->validated());
         } catch (NotFoundHttpException $exception) {
             return $this->errorResponse($exception->getMessage(), null, Response::HTTP_NOT_FOUND);
         } catch (RuntimeException $exception) {

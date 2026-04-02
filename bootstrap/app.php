@@ -12,7 +12,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->alias([
+            'resolve.shop' => \App\Http\Middleware\ResolveShop::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

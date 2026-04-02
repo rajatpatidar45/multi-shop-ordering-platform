@@ -1,0 +1,40 @@
+<div class="modal fade" id="createShopModal">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title">Create Shop</h4>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <form id="createShopForm" method="post">
+                    @csrf
+                    <div class="card-body">
+                        <div class="form-group">
+                            <label for="name">Shop Name</label>
+                            <input type="text" class="form-control" id="name" placeholder="Enter shop name"
+                                name="name">
+                            <span class="error"></span>
+                        </div>
+                        {{-- <div class="form-group">
+                            <label for="number">Shop Number</label>
+                            <input type="number" class="form-control" id="number" placeholder="Enter shop number"
+                                name="number" min="0" step="1">
+                            <span class="error"></span>
+                        </div> --}}
+                        <div class="form-group text-center">
+                            <label class="form-check-label" for="status"><b>Active</b></label>
+                            <input class="form-check-input ml-2" type="checkbox" id="status" name="is_active">
+                            <span class="error d-block"></span>
+                        </div>
+                    </div>
+                    <div class="form-group text-center">
+                        <button type="button" class="btn btn-primary createShopBtn">Save</button>
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

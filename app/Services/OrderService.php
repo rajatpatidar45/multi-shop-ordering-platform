@@ -22,16 +22,9 @@ class OrderService
     ) {
     }
 
-    public function createOrder(array $payload): array
+    public function createOrder(Shop $shop, array $payload): array
     {
-        return DB::transaction(function () use ($payload) {
-            $shopId = $this->decryptId($payload['shop_id'], 'Invalid shop id.');
-            $shop = Shop::query()->find($shopId);
-
-            if (! $shop) {
-                throw new NotFoundHttpException('Shop not found.');
-            }
-
+        return DB::transaction(function () use ($shop, $payload) {
             $order = $this->orderRepository->create([
                 'shop_id' => $shop->id,
                 'order_number' => $this->generateOrderNumber(),
