@@ -1,12 +1,5 @@
 @import url("https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800&display=swap");
 
-@font-face {
-  font-family: "IntroHeadR Base";
-  src: url("../assets/fonts/IntroHeadR-Base.otf") format("opentype");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
 
 @tailwind base;
 @tailwind components;
@@ -14,7 +7,7 @@
 
 @layer base {
   #root {
-    font-family: "IntroHeadR Base", "Nunito Sans", sans-serif;
+    font-family: "Nunito Sans", sans-serif;
   }
 
   #root input,
