@@ -67,6 +67,9 @@ const DEFAULT_EXTRA_OPTIONS = [
   { name: "4 plakjes zalm", price: 2.0 },
 ];
 
+const DEFAULT_HERO_DESCRIPTION =
+  "Ontdek ons heerlijk assortiment voor elk moment. Bestel eenvoudig online en wij zorgen dat jouw bestelling vers en met zorg voor je klaarstaat.";
+
 function parseExtraCount(extraOptionsLabel) {
   const match = extraOptionsLabel?.match(/(\d+)/);
   return match ? Number.parseInt(match[1], 10) : 0;
@@ -99,6 +102,13 @@ function getCartItemLineTotal(item) {
 }
 
 const HomePage = () => {
+  const shopData = (window as any)?.shop_data ?? {};
+  const shopName = shopData?.name || "Jumbo Dilsen-Stokkem";
+  const heroBanner = shopData?.hero_banner || heroImage;
+  const heroHeading = shopData?.hero_heading || `Welkom bij ${shopName}!`;
+  const heroDescription = shopData?.hero_description || DEFAULT_HERO_DESCRIPTION;
+  const heroButtonText = shopData?.hero_button_text || "Bestel nu";
+
   const [activeTab, setActiveTab] = useState("bestel");
   const [currentSlide, setCurrentSlide] = useState(1);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -260,22 +270,19 @@ const HomePage = () => {
     <main>
       <section className="relative min-h-[35vh] flex items-center overflow-hidden">
         <div className="absolute inset-0">
-          <img src={heroImage} alt="Jumbo Dilsen-Stokkem" className="w-full h-full object-cover" loading="lazy" />
+          <img src={heroBanner} alt={shopName} className="w-full h-full object-cover" loading="lazy" />
           <div className="absolute inset-0 bg-foreground/60" />
         </div>
         <div className="relative z-10 container mx-auto px-6 py-16">
           <div className="max-w-lg">
-            <h1 className="text-3xl md:text-5xl font-extrabold text-white mb-3">Welkom bij Jumbo Dilsen-Stokkem!</h1>
-            <p className="text-white/80 mb-6 max-w-md">
-              Ontdek ons heerlijk assortiment voor elk moment. Bestel eenvoudig online en wij zorgen dat jouw bestelling
-              vers en met zorg voor je klaarstaat.
-            </p>
+            <h1 className="text-3xl md:text-5xl font-extrabold text-white mb-3">{heroHeading}</h1>
+            <p className="text-white/80 mb-6 max-w-md">{heroDescription}</p>
             <button
               type="button"
               onClick={handleScrollToOrder}
               className="bg-primary hover:bg-accent text-primary-foreground font-bold px-6 py-3 rounded-lg transition"
             >
-              Bestel nu
+              {heroButtonText}
             </button>
           </div>
         </div>
