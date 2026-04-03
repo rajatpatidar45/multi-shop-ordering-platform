@@ -1,5 +1,6 @@
 <aside class="main-sidebar sidebar-dark-primary elevation-4">
     @php
+        use App\AdminShopRouteId;
         use App\Utils\Constants;
 
         $currentRouteName = request()->route()?->getName() ?? '';
@@ -9,18 +10,22 @@
             ? $routeShop
             : ($currentUser?->role === Constants::USER_TYPE_SHOP_ADMIN ? $currentUser?->shop : null);
         $selectedShopId = $currentShop?->id;
+        $shopRouteValue = $currentShop ? AdminShopRouteId::encode($currentShop, $currentUser) : null;
         $dashboardRoute = $currentShop
-            ? route('admin.shop.dashboard', $currentShop)
+            ? route('admin.shop.dashboard', $shopRouteValue)
             : route('dashboard.index');
         $categoryRoute = $currentShop
-            ? route('admin.shop.category.index', $currentShop)
+            ? route('admin.shop.category.index', $shopRouteValue)
             : route('category.index');
         $subCategoryRoute = $currentShop
-            ? route('admin.shop.subcategory.index', $currentShop)
+            ? route('admin.shop.subcategory.index', $shopRouteValue)
             : route('subcategory.index');
         $productRoute = $currentShop
-            ? route('admin.shop.product.index', $currentShop)
+            ? route('admin.shop.product.index', $shopRouteValue)
             : route('product.index');
+        $legalPageRoute = $currentShop
+            ? route('admin.shop.legal-page.index', $shopRouteValue)
+            : '#';
     @endphp
 
     <a href="{{ $dashboardRoute }}" class="brand-link" style="text-decoration: none;">
@@ -38,6 +43,7 @@
                         'categoryRoute' => $categoryRoute,
                         'subCategoryRoute' => $subCategoryRoute,
                         'productRoute' => $productRoute,
+                        'legalPageRoute' => $legalPageRoute,
                         'selectedShopId' => $selectedShopId,
                     ])
                 @elseif($currentUser?->role === Constants::USER_TYPE_SHOP_ADMIN)
@@ -47,6 +53,7 @@
                         'categoryRoute' => $categoryRoute,
                         'subCategoryRoute' => $subCategoryRoute,
                         'productRoute' => $productRoute,
+                        'legalPageRoute' => $legalPageRoute,
                     ])
                 @endif
         </ul>

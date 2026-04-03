@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\AdminShopRouteId;
 use App\Http\Requests\Product\StoreProductRequest;
 use App\Http\Requests\Product\UpdateProductRequest;
 use App\Interfaces\ProductRepositoryInterface;
+use App\Interfaces\ShopRepositoryInterface;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\SubCategory;
@@ -21,6 +23,7 @@ class ProductController extends Controller
 {
     public function __construct(
         private readonly ProductRepositoryInterface $productRepository,
+        private readonly ShopRepositoryInterface $shopRepository,
         private readonly ProductService $productService,
         private readonly ProductPersistService $productPersistService
     ) {
@@ -33,7 +36,7 @@ class ProductController extends Controller
         $user = Auth::user();
         $selectedShopId = (int) $request->integer('shop_id');
         $products = $this->productRepository->forAdminList($user, $selectedShopId ?: null);
-        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $shops = $this->shopRepository->active();
         $currentShop = null;
         $isContextShop = false;
         $isPreviewOnly = true;
@@ -48,7 +51,7 @@ class ProductController extends Controller
 
         $user = Auth::user();
         $products = $this->productRepository->forAdminList($user, (int) $shop->id);
-        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $shops = $this->shopRepository->active();
         $selectedShopId = (int) $shop->id;
         $currentShop = $shop;
         $isContextShop = true;
@@ -61,7 +64,7 @@ class ProductController extends Controller
     {
         $this->authorize('create', Product::class);
 
-        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $shops = $this->shopRepository->active();
         $subcategories = $this->subcategoriesForUser(Auth::user());
         $currentShop = null;
         $isContextShop = false;
@@ -77,13 +80,13 @@ class ProductController extends Controller
         $this->authorize('create', Product::class);
         $this->ensureShopContextAccess($shop);
 
-        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $shops = $this->shopRepository->active();
         $subcategories = SubCategory::query()->where('shop_id', $shop->id)->with('category')->orderBy('sort_order')->get();
         $currentShop = $shop;
         $isContextShop = true;
         $isPreviewOnly = true;
         $product = null;
-        $formAction = route('admin.shop.product.store', $shop);
+        $formAction = route('admin.shop.product.store', AdminShopRouteId::encode($shop, Auth::user()));
 
         return view('admin.product.create', compact('shops', 'subcategories', 'currentShop', 'isContextShop', 'isPreviewOnly', 'product', 'formAction'));
     }
@@ -92,7 +95,7 @@ class ProductController extends Controller
     {
         $this->authorize('update', $product);
 
-        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $shops = $this->shopRepository->active();
         $subcategories = SubCategory::query()->where('shop_id', $product->shop_id)->with('category')->orderBy('sort_order')->get();
         $product->load('optionGroups.values');
         $currentShop = null;
@@ -103,21 +106,45 @@ class ProductController extends Controller
         return view('admin.product.edit', compact('shops', 'subcategories', 'currentShop', 'isContextShop', 'isPreviewOnly', 'product', 'formAction'));
     }
 
+    public function show(Product $product): View
+    {
+        $this->authorize('view', $product);
+
+        $product->load('shop', 'subCategory.category', 'optionGroups.values');
+        $currentShop = null;
+        $isContextShop = false;
+
+        return view('admin.product.show', compact('product', 'currentShop', 'isContextShop'));
+    }
+
     public function editForShop(Shop $shop, Product $product): View
     {
         $this->authorize('update', $product);
         $this->ensureShopContextAccess($shop);
         abort_if((int) $product->shop_id !== (int) $shop->id, 404);
 
-        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $shops = $this->shopRepository->active();
         $subcategories = SubCategory::query()->where('shop_id', $shop->id)->with('category')->orderBy('sort_order')->get();
         $product->load('optionGroups.values');
         $currentShop = $shop;
         $isContextShop = true;
         $isPreviewOnly = true;
-        $formAction = route('admin.shop.product.update', [$shop, $product]);
+        $formAction = route('admin.shop.product.update', [AdminShopRouteId::encode($shop, Auth::user()), $product]);
 
         return view('admin.product.edit', compact('shops', 'subcategories', 'currentShop', 'isContextShop', 'isPreviewOnly', 'product', 'formAction'));
+    }
+
+    public function showForShop(Shop $shop, Product $product): View
+    {
+        $this->authorize('view', $product);
+        $this->ensureShopContextAccess($shop);
+        abort_if((int) $product->shop_id !== (int) $shop->id, 404);
+
+        $product->load('shop', 'subCategory.category', 'optionGroups.values');
+        $currentShop = $shop;
+        $isContextShop = true;
+
+        return view('admin.product.show', compact('product', 'currentShop', 'isContextShop'));
     }
 
     public function store(StoreProductRequest $request): RedirectResponse
@@ -133,7 +160,7 @@ class ProductController extends Controller
 
         $this->productPersistService->create($request->validated(), Auth::user());
 
-        return redirect()->route('admin.shop.product.index', $shop)->with('success', 'Product created successfully.');
+        return redirect()->route('admin.shop.product.index', AdminShopRouteId::encode($shop, Auth::user()))->with('success', 'Product created successfully.');
     }
 
     public function update(UpdateProductRequest $request, Product $product): RedirectResponse
@@ -150,7 +177,7 @@ class ProductController extends Controller
 
         $this->productPersistService->update($product, $request->validated(), Auth::user());
 
-        return redirect()->route('admin.shop.product.index', $shop)->with('success', 'Product updated successfully.');
+        return redirect()->route('admin.shop.product.index', AdminShopRouteId::encode($shop, Auth::user()))->with('success', 'Product updated successfully.');
     }
 
     public function destroy(Product $product): RedirectResponse
@@ -162,6 +189,19 @@ class ProductController extends Controller
         return redirect()->route('product.index')->with('success', 'Product deleted successfully.');
     }
 
+    public function toggleStatus(Product $product): JsonResponse
+    {
+        $this->authorize('update', $product);
+
+        $product = $this->productPersistService->toggleStatus($product, Auth::user());
+
+        return response()->json([
+            'message' => 'Product status updated successfully.',
+            'is_active' => (bool) $product->is_active,
+            'label' => $product->is_active ? 'Active' : 'Inactive',
+        ]);
+    }
+
     public function destroyForShop(Shop $shop, Product $product): RedirectResponse
     {
         $this->authorize('delete', $product);
@@ -170,7 +210,22 @@ class ProductController extends Controller
 
         $this->productPersistService->delete($product);
 
-        return redirect()->route('admin.shop.product.index', $shop)->with('success', 'Product deleted successfully.');
+        return redirect()->route('admin.shop.product.index', AdminShopRouteId::encode($shop, Auth::user()))->with('success', 'Product deleted successfully.');
+    }
+
+    public function toggleStatusForShop(Shop $shop, Product $product): JsonResponse
+    {
+        $this->authorize('update', $product);
+        $this->ensureShopContextAccess($shop);
+        abort_if((int) $product->shop_id !== (int) $shop->id, 404);
+
+        $product = $this->productPersistService->toggleStatus($product, Auth::user());
+
+        return response()->json([
+            'message' => 'Product status updated successfully.',
+            'is_active' => (bool) $product->is_active,
+            'label' => $product->is_active ? 'Active' : 'Inactive',
+        ]);
     }
 
     public function reorder(Request $request): JsonResponse

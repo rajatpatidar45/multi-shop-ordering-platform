@@ -2,14 +2,18 @@
 
 namespace App\Providers;
 
+use App\AdminShopRouteId;
 use App\Models\Shop;
 use App\Models\Category;
 use App\Models\SubCategory;
 use App\Models\Product;
+use App\Models\ShopLegalPage;
+use App\Utils\Constants;
 use App\Policies\ShopPolicy;
 use App\Policies\CategoryPolicy;
 use App\Policies\SubCategoryPolicy;
 use App\Policies\ProductPolicy;
+use App\Policies\ShopLegalPagePolicy;
 use Illuminate\Support\ServiceProvider;
 use App\Interfaces\ShopRepositoryInterface;
 use App\Interfaces\DomainRepositoryInterface;
@@ -20,6 +24,7 @@ use App\Interfaces\OrderRepositoryInterface;
 use App\Interfaces\OrderItemRepositoryInterface;
 use App\Interfaces\ProductRepositoryInterface;
 use App\Interfaces\SubCategoryRepositoryInterface;
+use App\Interfaces\ShopLegalPageRepositoryInterface;
 use App\Interfaces\AdminRepositoryInterface;
 
 use App\Repositories\AdminRepository;
@@ -32,6 +37,8 @@ use App\Repositories\ProductOptionValueRepository;
 use App\Repositories\OrderRepository;
 use App\Repositories\OrderItemRepository;
 use App\Repositories\SubCategoryRepository;
+use App\Repositories\ShopLegalPageRepository;
+use Illuminate\Support\Facades\Route;
 class AppServiceProvider extends ServiceProvider
 {
     /**
@@ -49,6 +56,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(OrderRepositoryInterface::class,OrderRepository::class);
         $this->app->bind(OrderItemRepositoryInterface::class,OrderItemRepository::class);
         $this->app->bind(SubCategoryRepositoryInterface::class,SubCategoryRepository::class);
+        $this->app->bind(ShopLegalPageRepositoryInterface::class, ShopLegalPageRepository::class);
     }
 
     /**
@@ -60,5 +68,25 @@ class AppServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Gate::policy(Category::class, CategoryPolicy::class);
         \Illuminate\Support\Facades\Gate::policy(SubCategory::class, SubCategoryPolicy::class);
         \Illuminate\Support\Facades\Gate::policy(Product::class, ProductPolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(ShopLegalPage::class, ShopLegalPagePolicy::class);
+
+        Route::bind('shop', function ($value) {
+            try {
+                $shopId = AdminShopRouteId::decode($value, 'Invalid shop id.');
+            } catch (\Throwable) {
+                $user = auth()->user();
+
+                if ($user && $user->role === Constants::USER_TYPE_SHOP_ADMIN && $user->shop_id) {
+                    request()->attributes->set('invalid_shop_hash', true);
+                    session()->flash('error', 'You are not authorized to access that page.');
+
+                    return Shop::query()->findOrFail((int) $user->shop_id);
+                }
+
+                abort(404, 'Invalid shop id.');
+            }
+
+            return Shop::query()->findOrFail($shopId);
+        });
     }
 }

@@ -51,6 +51,19 @@ class ShopService
         });
     }
 
+    public function toggleStatus(Shop $shop, User $actor): Shop
+    {
+        return DB::transaction(function () use ($shop, $actor) {
+            if ($actor->role !== Constants::USER_TYPE_SUPER_ADMIN) {
+                throw new RuntimeException('You are not allowed to update this shop status.');
+            }
+
+            return $this->shopRepository->update($shop, [
+                'is_active' => ! $shop->is_active,
+            ]);
+        });
+    }
+
     private function prepareAttributes(array $data, ?Shop $shop = null): array
     {
         if (isset($data['hero_banner']) && $data['hero_banner'] instanceof UploadedFile) {

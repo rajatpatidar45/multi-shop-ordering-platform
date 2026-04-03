@@ -2,7 +2,8 @@
 
 @section('content')
     @php
-        $backRoute = $currentShop ? route('admin.shop.product.index', $currentShop) : route('product.index');
+        $shopRouteValue = $currentShop ? \App\AdminShopRouteId::encode($currentShop, auth()->user()) : null;
+        $backRoute = $currentShop ? route('admin.shop.product.index', $shopRouteValue) : route('product.index');
     @endphp
 
     <section class="section">

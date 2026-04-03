@@ -28,6 +28,7 @@ class LegalPageController extends Controller
         $shop = $request->attributes->get('shop');
 
         $legalPage = ShopLegalPage::query()
+            ->with('sections')
             ->where('shop_id', $shop->id)
             ->where('type', $request->type)
             ->where('is_active', true)
@@ -41,6 +42,7 @@ class LegalPageController extends Controller
             'type' => $legalPage->type,
             'title' => $legalPage->title,
             'content' => $legalPage->content,
+            'sections' => $legalPage->resolvedSections(),
             'updated_at' => optional($legalPage->updated_at)?->toDateString(),
         ], Response::HTTP_OK, 'Legal page fetched successfully.');
     }

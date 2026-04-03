@@ -41,6 +41,11 @@ class Shop extends Model
         return $this->hasMany(Category::class); 
     }
 
+    public function legalPages()
+    {
+        return $this->hasMany(ShopLegalPage::class);
+    }
+
     public function products() 
     { 
         return $this->hasMany(Product::class); 

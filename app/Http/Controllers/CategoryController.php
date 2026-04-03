@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\AdminShopRouteId;
 use App\Http\Requests\Category\StoreCategoryRequest;
 use App\Http\Requests\Category\UpdateCategoryRequest;
 use App\Interfaces\CategoryRepositoryInterface;
@@ -122,13 +123,26 @@ class CategoryController extends Controller
         return redirect()->route('category.index')->with('success', 'Category deleted successfully.');
     }
 
+    public function toggleStatus(Category $category): JsonResponse
+    {
+        $this->authorize('update', $category);
+
+        $category = $this->categoryService->toggleStatus($category, Auth::user());
+
+        return response()->json([
+            'message' => 'Category status updated successfully.',
+            'is_active' => (bool) $category->is_active,
+            'label' => $category->is_active ? 'Active' : 'Inactive',
+        ]);
+    }
+
     public function storeForShop(StoreCategoryRequest $request, Shop $shop): RedirectResponse
     {
         $this->ensureShopContextAccess($shop);
 
         $this->categoryService->create($request->validated(), Auth::user());
 
-        return redirect()->route('admin.shop.category.index', $shop)->with('success', 'Category created successfully.');
+        return redirect()->route('admin.shop.category.index', AdminShopRouteId::encode($shop, Auth::user()))->with('success', 'Category created successfully.');
     }
 
     public function updateForShop(UpdateCategoryRequest $request, Shop $shop, Category $category): RedirectResponse
@@ -139,7 +153,7 @@ class CategoryController extends Controller
 
         $this->categoryService->update($category, $request->validated(), Auth::user());
 
-        return redirect()->route('admin.shop.category.index', $shop)->with('success', 'Category updated successfully.');
+        return redirect()->route('admin.shop.category.index', AdminShopRouteId::encode($shop, Auth::user()))->with('success', 'Category updated successfully.');
     }
 
     public function destroyForShop(Shop $shop, Category $category): RedirectResponse
@@ -150,7 +164,22 @@ class CategoryController extends Controller
 
         $this->categoryService->delete($category);
 
-        return redirect()->route('admin.shop.category.index', $shop)->with('success', 'Category deleted successfully.');
+        return redirect()->route('admin.shop.category.index', AdminShopRouteId::encode($shop, Auth::user()))->with('success', 'Category deleted successfully.');
+    }
+
+    public function toggleStatusForShop(Shop $shop, Category $category): JsonResponse
+    {
+        $this->authorize('update', $category);
+        $this->ensureShopContextAccess($shop);
+        $this->ensureCategoryBelongsToShop($shop, $category);
+
+        $category = $this->categoryService->toggleStatus($category, Auth::user());
+
+        return response()->json([
+            'message' => 'Category status updated successfully.',
+            'is_active' => (bool) $category->is_active,
+            'label' => $category->is_active ? 'Active' : 'Inactive',
+        ]);
     }
 
     public function reorder(Request $request): JsonResponse

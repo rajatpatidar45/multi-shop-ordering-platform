@@ -3,11 +3,12 @@
 @section('content')
     @php
         $isContextShop = $isContextShop ?? false;
+        $shopRouteValue = $currentShop ? \App\AdminShopRouteId::encode($currentShop, auth()->user()) : null;
         $formAction = $currentShop
-            ? route('admin.shop.category.store', $currentShop)
+            ? route('admin.shop.category.store', $shopRouteValue)
             : route('category.store');
         $backRoute = $currentShop
-            ? route('admin.shop.category.index', $currentShop)
+            ? route('admin.shop.category.index', $shopRouteValue)
             : route('category.index');
     @endphp
     <section class="section">
@@ -24,9 +25,9 @@
                                 <div class="box-bg">
                                     <div class="bg_color row">
                                         <div class="col-lg-12 p-0">
-                                            <div class="row col-sm-12 col-lg-12 col-md-12">
+                                            <div class="row col-sm-12 col-lg-12 col-md-12 justify-content-center">
                                                 @if(auth()->user()->role === \App\Utils\Constants::USER_TYPE_SUPER_ADMIN && ! $isContextShop)
-                                                    <div class="col-sm-12 col-lg-6 col-md-6">
+                                                    <div class="col-sm-12 col-lg-8 col-md-10">
                                                         <div class="form-group">
                                                             <label for="shop_id" class="form-label">Shop</label>
                                                             <select class="form-control" id="shop_id" name="shop_id">
@@ -42,15 +43,17 @@
                                                     </div>
                                                 @endif
 
-                                                <div class="col-sm-12 col-lg-6 col-md-6">
-                                                    <div class="form-group">
-                                                        <label for="name" class="form-label">Name</label>
-                                                        <input type="text" class="form-control" id="name" name="name" value="{{ old('name') }}" placeholder="Enter category name">
+                                                <div class="col-sm-12 col-lg-8 col-md-10">
+                                                    <div class="form-group row align-items-center justify-content-center mb-0">
+                                                        <label for="name" class="form-label col-sm-12 col-md-3 col-lg-2 mb-md-0 text-md-right">Name</label>
+                                                        <div class="col-sm-12 col-md-9 col-lg-10">
+                                                            <input type="text" class="form-control" id="name" name="name" value="{{ old('name') }}" placeholder="Enter category name">
+                                                        </div>
                                                         @error('name')<span class="error">{{ $message }}</span>@enderror
                                                     </div>
                                                 </div>
 
-                                                <div class="col-sm-12 col-md-12 col-lg-12 mt-2">
+                                                <div class="col-sm-12 mt-4">
                                                     <div class="form-group d-flex justify-content-center align-items-center">
                                                         <label class="mb-0 mr-2" for="customSwitch3">Active</label>
                                                         <div class="custom-control custom-switch">
@@ -61,7 +64,7 @@
                                                     </div>
                                                 </div>
 
-                                                <div class="col-lg-12 col-md-6 col-sm-6 mt-2">
+                                                <div class="col-sm-12 mt-2">
                                                     <div class="form-group text-center">
                                                         <a href="{{ $backRoute }}" class="btn btn-secondary">Go Back</a>
                                                         <button type="submit" class="btn btn-primary mx-2">Submit</button>

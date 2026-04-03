@@ -65,6 +65,19 @@ class ProductPersistService
         });
     }
 
+    public function toggleStatus(Product $product, User $actor): Product
+    {
+        return DB::transaction(function () use ($product, $actor) {
+            if ($actor->role === Constants::USER_TYPE_SHOP_ADMIN && (int) $actor->shop_id !== (int) $product->shop_id) {
+                throw new RuntimeException('You are not allowed to update this product status.');
+            }
+
+            return $this->productRepository->update($product, [
+                'is_active' => ! $product->is_active,
+            ]);
+        });
+    }
+
     private function resolveAttributes(array $data, User $actor, ?Product $product = null): array
     {
         $subcategory = SubCategory::query()->with('category')->findOrFail($data['subcategory_id'] ?? $product?->subcategory_id);
@@ -82,6 +95,11 @@ class ProductPersistService
         if ((int) $subcategory->shop_id !== (int) $data['shop_id']) {
             throw new RuntimeException('Selected subcategory does not belong to the selected shop.');
         }
+
+        $data['name'] = $this->sanitizeText($data['name'] ?? '');
+        $data['short_description'] = $this->sanitizeText($data['short_description'] ?? null);
+        $data['content'] = $this->sanitizeRichText($data['content'] ?? null);
+        $data['option_groups'] = $this->sanitizeOptionGroups($data['option_groups'] ?? []);
 
         if (isset($data['image']) && $data['image'] instanceof UploadedFile) {
             if ($product?->image && Storage::disk('public')->exists($product->image)) {
@@ -134,6 +152,53 @@ class ProductPersistService
             ->filter()
             ->values()
             ->all();
+    }
+
+    private function sanitizeOptionGroups(array $groups): array
+    {
+        return collect($groups)
+            ->map(function ($group) {
+                $group['name'] = $this->sanitizeText($group['name'] ?? null);
+                $group['values'] = collect($group['values'] ?? [])
+                    ->map(function ($value) {
+                        $value['name'] = $this->sanitizeText($value['name'] ?? null);
+
+                        return $value;
+                    })
+                    ->all();
+
+                return $group;
+            })
+            ->all();
+    }
+
+    private function sanitizeText(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        return trim(strip_tags($value));
+    }
+
+    private function sanitizeRichText(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $allowedTags = '<p><br><ul><ol><li><strong><b><em><i><u><a><h1><h2><h3><h4><h5><h6><blockquote>';
+        $cleaned = strip_tags($value, $allowedTags);
+
+        // Drop inline event handlers and javascript/data URLs from links.
+        $cleaned = preg_replace('/\son\w+="[^"]*"/i', '', $cleaned);
+        $cleaned = preg_replace("/\son\w+='[^']*'/i", '', $cleaned);
+        $cleaned = preg_replace('/href\s*=\s*"javascript:[^"]*"/i', 'href="#"', $cleaned);
+        $cleaned = preg_replace("/href\s*=\s*'javascript:[^']*'/i", "href='#'", $cleaned);
+        $cleaned = preg_replace('/href\s*=\s*"data:[^"]*"/i', 'href="#"', $cleaned);
+        $cleaned = preg_replace("/href\s*=\s*'data:[^']*'/i", "href='#'", $cleaned);
+
+        return trim($cleaned);
     }
 
     private function syncOptionGroups(Product $product, array $groups): void

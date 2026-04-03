@@ -114,6 +114,22 @@ class JumboGiftBasketSeeder extends Seeder
             ],
         ];
 
+        $defaultLegalPages = array_map(function (array $legalPageData) {
+            $normalizedContent = str_replace(
+                ['â€“', 'variÃ«ren'],
+                ['-', 'variëren'],
+                (string) $legalPageData['content']
+            );
+
+            $sections = ShopLegalPage::parseContentToSections($normalizedContent);
+
+            return [
+                ...$legalPageData,
+                'content' => ShopLegalPage::compileSectionsToContent($sections),
+                'sections' => $sections,
+            ];
+        }, $defaultLegalPages);
+
         $catalog = [
             [
                 'name' => 'Cadeaumanden',
@@ -284,7 +300,7 @@ class JumboGiftBasketSeeder extends Seeder
             );
 
             foreach ($defaultLegalPages as $legalPageData) {
-                ShopLegalPage::query()->updateOrCreate(
+                $legalPage = ShopLegalPage::query()->updateOrCreate(
                     [
                         'shop_id' => $shop->id,
                         'type' => $legalPageData['type'],
@@ -295,6 +311,16 @@ class JumboGiftBasketSeeder extends Seeder
                         'is_active' => true,
                     ]
                 );
+
+                $legalPage->sections()->delete();
+
+                foreach ($legalPageData['sections'] as $sectionIndex => $sectionData) {
+                    $legalPage->sections()->create([
+                        'heading' => $sectionData['heading'],
+                        'content' => $sectionData['content'],
+                        'sort_order' => $sectionIndex + 1,
+                    ]);
+                }
             }
 
             foreach ($catalog as $categoryData) {

@@ -7,6 +7,7 @@ use App\Http\Requests\Shop\UpdateShopRequest;
 use App\Interfaces\ShopRepositoryInterface;
 use App\Models\Shop;
 use App\Services\ShopService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -67,5 +68,18 @@ class ShopController extends Controller
         $this->shopService->delete($shop);
 
         return redirect()->route('shop.index')->with('success', 'Shop deleted successfully.');
+    }
+
+    public function toggleStatus(Shop $shop): JsonResponse
+    {
+        $this->authorize('update', $shop);
+
+        $shop = $this->shopService->toggleStatus($shop, Auth::user());
+
+        return response()->json([
+            'message' => 'Shop status updated successfully.',
+            'is_active' => (bool) $shop->is_active,
+            'label' => $shop->is_active ? 'Active' : 'Inactive',
+        ]);
     }
 }

@@ -46,6 +46,19 @@ class SubCategoryService
         });
     }
 
+    public function toggleStatus(SubCategory $subCategory, User $actor): SubCategory
+    {
+        return DB::transaction(function () use ($subCategory, $actor) {
+            if ($actor->role === Constants::USER_TYPE_SHOP_ADMIN && (int) $actor->shop_id !== (int) $subCategory->shop_id) {
+                throw new RuntimeException('You are not allowed to update this subcategory status.');
+            }
+
+            return $this->subCategoryRepository->update($subCategory, [
+                'is_active' => ! $subCategory->is_active,
+            ]);
+        });
+    }
+
     public function reorder(array $subCategoryIds, User $actor, ?int $shopId = null): void
     {
         DB::transaction(function () use ($subCategoryIds, $actor, $shopId) {

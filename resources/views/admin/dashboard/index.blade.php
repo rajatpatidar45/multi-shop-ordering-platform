@@ -1,5 +1,8 @@
 @extends('admin.layout.app')
 @section('content')
+    @php
+        $selectedShopRouteValue = $selectedShop ? \App\AdminShopRouteId::encode($selectedShop, auth()->user()) : null;
+    @endphp
     <div class="row">
         <div class="col-12">
             @if($isSuperAdmin && !$selectedShop)
@@ -68,13 +71,15 @@
                         <div class="d-flex justify-content-between align-items-center flex-wrap mb-4">
                             <div>
                                 <h2 class="mb-1">{{ $selectedShop?->name ?: 'Shop Dashboard' }}</h2>
-                                <p class="text-muted mb-0">
-                                    @if($selectedShop?->assigned_shop_admin_email)
-                                        Shop Admin: {{ $selectedShop->assigned_shop_admin_email }}
-                                    @else
-                                        No shop admin assigned
-                                    @endif
-                                </p>
+                                @if($isSuperAdmin)
+                                    <p class="text-muted mb-0">
+                                        @if($selectedShop?->assigned_shop_admin_email)
+                                            Shop Admin: {{ $selectedShop->assigned_shop_admin_email }}
+                                        @else
+                                            No shop admin assigned
+                                        @endif
+                                    </p>
+                                @endif
                             </div>
                             <div class="d-flex flex-wrap">
                                 @if($isSuperAdmin)
@@ -107,19 +112,19 @@
 
                             <div class="row">
                                 <div class="col-sm-12 col-md-6 col-lg-4 mb-3">
-                                    <a href="{{ route('admin.shop.category.index', $selectedShop) }}" class="dashboard-action-card">
+                                    <a href="{{ route('admin.shop.category.index', $selectedShopRouteValue) }}" class="dashboard-action-card">
                                         <span class="dashboard-action-title">Manage Categories</span>
                                         <span class="dashboard-action-text">Open category list and reorder items for this shop.</span>
                                     </a>
                                 </div>
                                 <div class="col-sm-12 col-md-6 col-lg-4 mb-3">
-                                    <a href="{{ route('admin.shop.subcategory.index', $selectedShop) }}" class="dashboard-action-card">
+                                    <a href="{{ route('admin.shop.subcategory.index', $selectedShopRouteValue) }}" class="dashboard-action-card">
                                         <span class="dashboard-action-title">Manage Subcategories</span>
                                         <span class="dashboard-action-text">Open subcategory list for this shop.</span>
                                     </a>
                                 </div>
                                 <div class="col-sm-12 col-md-6 col-lg-4 mb-3">
-                                    <a href="{{ route('admin.shop.product.index', $selectedShop) }}" class="dashboard-action-card">
+                                    <a href="{{ route('admin.shop.product.index', $selectedShopRouteValue) }}" class="dashboard-action-card">
                                         <span class="dashboard-action-title">Manage Products</span>
                                         <span class="dashboard-action-text">Open product list for this shop.</span>
                                     </a>

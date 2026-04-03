@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\AdminShopRouteId;
 use App\Http\Requests\SubCategory\StoreSubCategoryRequest;
 use App\Http\Requests\SubCategory\UpdateSubCategoryRequest;
 use App\Interfaces\CategoryRepositoryInterface;
@@ -93,7 +94,7 @@ class SubCategoryController extends Controller
 
         $this->subCategoryService->create($request->validated(), Auth::user());
 
-        return redirect()->route('admin.shop.subcategory.index', $shop)->with('success', 'Subcategory created successfully.');
+        return redirect()->route('admin.shop.subcategory.index', AdminShopRouteId::encode($shop, Auth::user()))->with('success', 'Subcategory created successfully.');
     }
 
     public function edit(SubCategory $subcategory): View
@@ -137,7 +138,7 @@ class SubCategoryController extends Controller
 
         $this->subCategoryService->update($subcategory, $request->validated(), Auth::user());
 
-        return redirect()->route('admin.shop.subcategory.index', $shop)->with('success', 'Subcategory updated successfully.');
+        return redirect()->route('admin.shop.subcategory.index', AdminShopRouteId::encode($shop, Auth::user()))->with('success', 'Subcategory updated successfully.');
     }
 
     public function destroy(SubCategory $subcategory): RedirectResponse
@@ -149,6 +150,19 @@ class SubCategoryController extends Controller
         return redirect()->route('subcategory.index')->with('success', 'Subcategory deleted successfully.');
     }
 
+    public function toggleStatus(SubCategory $subcategory): JsonResponse
+    {
+        $this->authorize('update', $subcategory);
+
+        $subcategory = $this->subCategoryService->toggleStatus($subcategory, Auth::user());
+
+        return response()->json([
+            'message' => 'Subcategory status updated successfully.',
+            'is_active' => (bool) $subcategory->is_active,
+            'label' => $subcategory->is_active ? 'Active' : 'Inactive',
+        ]);
+    }
+
     public function destroyForShop(Shop $shop, SubCategory $subcategory): RedirectResponse
     {
         $this->authorize('delete', $subcategory);
@@ -157,7 +171,22 @@ class SubCategoryController extends Controller
 
         $this->subCategoryService->delete($subcategory);
 
-        return redirect()->route('admin.shop.subcategory.index', $shop)->with('success', 'Subcategory deleted successfully.');
+        return redirect()->route('admin.shop.subcategory.index', AdminShopRouteId::encode($shop, Auth::user()))->with('success', 'Subcategory deleted successfully.');
+    }
+
+    public function toggleStatusForShop(Shop $shop, SubCategory $subcategory): JsonResponse
+    {
+        $this->authorize('update', $subcategory);
+        $this->ensureShopContextAccess($shop);
+        $this->ensureSubCategoryBelongsToShop($shop, $subcategory);
+
+        $subcategory = $this->subCategoryService->toggleStatus($subcategory, Auth::user());
+
+        return response()->json([
+            'message' => 'Subcategory status updated successfully.',
+            'is_active' => (bool) $subcategory->is_active,
+            'label' => $subcategory->is_active ? 'Active' : 'Inactive',
+        ]);
     }
 
     public function reorder(Request $request): JsonResponse

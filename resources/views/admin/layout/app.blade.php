@@ -107,7 +107,7 @@
         });
 
         $(document).ready(function() {
-            $(".alert").delay(10000).slideUp(300);
+            $(".alert").delay(3000).slideUp(300);
 
             if ($("#winnersTable").length) {
                 $("#winnersTable").DataTable({

@@ -5,15 +5,16 @@
         $isSuperAdmin = auth()->user()->role === \App\Utils\Constants::USER_TYPE_SUPER_ADMIN;
         $isContextShop = $isContextShop ?? false;
         $showShopColumn = $isSuperAdmin && ! $isContextShop;
-        $emptyColumnCount = $showShopColumn ? 7 : 6;
+        $emptyColumnCount = $showShopColumn ? 8 : 7;
+        $shopRouteValue = $currentShop ? \App\AdminShopRouteId::encode($currentShop, auth()->user()) : null;
         $indexRoute = $currentShop
-            ? route('admin.shop.category.index', $currentShop)
+            ? route('admin.shop.category.index', $shopRouteValue)
             : route('category.index');
         $createRoute = $currentShop
-            ? route('admin.shop.category.create', $currentShop)
+            ? route('admin.shop.category.create', $shopRouteValue)
             : route('category.create');
         $reorderRoute = $currentShop
-            ? route('admin.shop.category.reorder', $currentShop)
+            ? route('admin.shop.category.reorder', $shopRouteValue)
             : route('category.reorder');
     @endphp
     <div class="row justify-content-around">
@@ -68,6 +69,7 @@
                                                         <th>Shop</th>
                                                     @endif
                                                     <th>Name</th>
+                                                    <th>Active / Inactive</th>
                                                     <th>Status</th>
                                                     <th>Actions</th>
                                                 </tr>
@@ -86,20 +88,36 @@
                                                         @endif
                                                         <td>{{ $category->name }}</td>
                                                         <td>
-                                                            <span class="{{ $category->is_active ? 'badge bg-success' : 'badge bg-danger' }}">
+                                                            @can('update', $category)
+                                                                <div class="d-inline-flex align-items-center status-switch-wrapper">
+                                                                    <div class="custom-control custom-switch mb-0">
+                                                                        <input type="checkbox"
+                                                                            class="custom-control-input js-status-toggle"
+                                                                            id="categoryStatus{{ $category->id }}"
+                                                                            data-route="{{ $currentShop ? route('admin.shop.category.toggle-status', [$shopRouteValue, $category]) : route('category.toggle-status', $category) }}"
+                                                                            {{ $category->is_active ? 'checked' : '' }}>
+                                                                        <label class="custom-control-label" for="categoryStatus{{ $category->id }}"></label>
+                                                                    </div>
+                                                                </div>
+                                                            @else
+                                                                -
+                                                            @endcan
+                                                        </td>
+                                                        <td>
+                                                            <span class="badge {{ $category->is_active ? 'bg-success' : 'bg-danger' }} status-toggle-text">
                                                                 {{ $category->is_active ? 'Active' : 'Inactive' }}
                                                             </span>
                                                         </td>
                                                         <td>
                                                             <div class="d-flex">
                                                                 @can('update', $category)
-                                                                    <a href="{{ $currentShop ? route('admin.shop.category.edit', [$currentShop, $category]) : route('category.edit', $category) }}" class="btn btn-outline-primary mx-2">
+                                                                    <a href="{{ $currentShop ? route('admin.shop.category.edit', [$shopRouteValue, $category]) : route('category.edit', $category) }}" class="btn btn-outline-primary mx-2">
                                                                         <i class="fa fa-pencil"></i>
                                                                     </a>
                                                                 @endcan
 
                                                                 @can('delete', $category)
-                                                                    <form action="{{ $currentShop ? route('admin.shop.category.destroy', [$currentShop, $category]) : route('category.destroy', $category) }}" method="post">
+                                                                    <form action="{{ $currentShop ? route('admin.shop.category.destroy', [$shopRouteValue, $category]) : route('category.destroy', $category) }}" method="post">
                                                                         @csrf
                                                                         @method('DELETE')
                                                                         <button type="button" class="btn btn-danger btn-sm ml-2 delete-category">
@@ -209,6 +227,36 @@
 
                 $('.sortable-category tbody').disableSelection();
             }
+
+            $(document).on('change', '.js-status-toggle', function() {
+                const checkbox = this;
+                const isActive = checkbox.checked;
+
+                $.ajax({
+                    url: checkbox.dataset.route,
+                    type: 'POST',
+                    data: {
+                        _token: "{{ csrf_token() }}"
+                    },
+                    success: function(response) {
+                        const badge = $(checkbox).closest('tr').find('.status-toggle-text');
+                        badge.text(response.label);
+                        badge.toggleClass('bg-success', response.is_active);
+                        badge.toggleClass('bg-danger', !response.is_active);
+                        Toast.fire({
+                            icon: 'success',
+                            title: response.message
+                        });
+                    },
+                    error: function() {
+                        checkbox.checked = !isActive;
+                        Toast.fire({
+                            icon: 'error',
+                            title: 'Unable to update category status'
+                        });
+                    }
+                });
+            });
         });
     </script>
     <style>
@@ -235,5 +283,6 @@
             border: 1px dashed #0d6efd;
             visibility: visible !important;
         }
+
     </style>
 @endsection

@@ -42,6 +42,19 @@ class CategoryService
         });
     }
 
+    public function toggleStatus(Category $category, User $actor): Category
+    {
+        return DB::transaction(function () use ($category, $actor) {
+            if ($actor->role === Constants::USER_TYPE_SHOP_ADMIN && (int) $actor->shop_id !== (int) $category->shop_id) {
+                throw new RuntimeException('You are not allowed to update this category status.');
+            }
+
+            return $this->categoryRepository->update($category, [
+                'is_active' => ! $category->is_active,
+            ]);
+        });
+    }
+
     public function reorder(array $categoryIds, User $actor, ?int $shopId = null): void
     {
         DB::transaction(function () use ($categoryIds, $actor, $shopId) {

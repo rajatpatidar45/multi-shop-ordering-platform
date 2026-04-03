@@ -3,11 +3,12 @@
 @section('content')
     @php
         $isContextShop = $isContextShop ?? false;
+        $shopRouteValue = $currentShop ? \App\AdminShopRouteId::encode($currentShop, auth()->user()) : null;
         $formAction = $currentShop
-            ? route('admin.shop.subcategory.store', $currentShop)
+            ? route('admin.shop.subcategory.store', $shopRouteValue)
             : route('subcategory.store');
         $backRoute = $currentShop
-            ? route('admin.shop.subcategory.index', $currentShop)
+            ? route('admin.shop.subcategory.index', $shopRouteValue)
             : route('subcategory.index');
     @endphp
 
