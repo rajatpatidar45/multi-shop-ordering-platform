@@ -7,13 +7,6 @@
 </li>
 
 <li class="nav-item">
-    <span class="nav-link text-muted">
-        <i class="nav-icon fa fa-store" style="font-size: 0.8rem;"></i>
-        <p class="brand-text font-weight-light">Shop</p>
-    </span>
-</li>
-
-<li class="nav-item">
     <a href="{{ $categoryRoute }}"
         class="nav-link nav-tab {{ substr($currentRouteName, 0, 8) === 'category' ? 'active' : '' }}">
         <i class="nav-icon fa fa-list" style="font-size: 0.8rem;"></i>

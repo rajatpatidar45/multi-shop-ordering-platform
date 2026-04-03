@@ -27,6 +27,7 @@
                                                     <th>Image</th>
                                                     <th>Heading</th>
                                                     <th>Description</th>
+                                                    <th>Active / Inactive</th>
                                                     <th>Status</th>
                                                     <th>Actions</th>
                                                 </tr>
@@ -52,7 +53,23 @@
                                                         <td>{{ $shop->hero_heading ?: '-' }}</td>
                                                         <td>{{ $shop->hero_description ?: '-' }}</td>
                                                         <td>
-                                                            <span class="{{ $shop->is_active ? 'badge bg-success' : 'badge bg-danger' }}">
+                                                            @can('update', $shop)
+                                                                <div class="d-inline-flex align-items-center status-switch-wrapper">
+                                                                    <div class="custom-control custom-switch mb-0">
+                                                                        <input type="checkbox"
+                                                                            class="custom-control-input js-status-toggle"
+                                                                            id="shopStatus{{ $shop->id }}"
+                                                                            data-route="{{ route('shop.toggle-status', $shop) }}"
+                                                                            {{ $shop->is_active ? 'checked' : '' }}>
+                                                                        <label class="custom-control-label" for="shopStatus{{ $shop->id }}"></label>
+                                                                    </div>
+                                                                </div>
+                                                            @else
+                                                                -
+                                                            @endcan
+                                                        </td>
+                                                        <td>
+                                                            <span class="badge {{ $shop->is_active ? 'bg-success' : 'bg-danger' }} status-toggle-text">
                                                                 {{ $shop->is_active ? 'Active' : 'Inactive' }}
                                                             </span>
                                                         </td>
@@ -99,6 +116,36 @@
                 confirmText: 'Are you sure you want to delete this shop?',
                 adminuserText: 'Only Super Admin can delete this shop.',
                 confirmButtonText: 'Yes, delete shop!'
+            });
+
+            $(document).on('change', '.js-status-toggle', function() {
+                const checkbox = this;
+                const isActive = checkbox.checked;
+
+                $.ajax({
+                    url: checkbox.dataset.route,
+                    type: 'POST',
+                    data: {
+                        _token: "{{ csrf_token() }}"
+                    },
+                    success: function(response) {
+                        const badge = $(checkbox).closest('tr').find('.status-toggle-text');
+                        badge.text(response.label);
+                        badge.toggleClass('bg-success', response.is_active);
+                        badge.toggleClass('bg-danger', !response.is_active);
+                        Toast.fire({
+                            icon: 'success',
+                            title: response.message
+                        });
+                    },
+                    error: function() {
+                        checkbox.checked = !isActive;
+                        Toast.fire({
+                            icon: 'error',
+                            title: 'Unable to update shop status'
+                        });
+                    }
+                });
             });
         });
     </script>

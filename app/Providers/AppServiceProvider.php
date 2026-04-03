@@ -2,10 +2,12 @@
 
 namespace App\Providers;
 
+use App\AdminShopRouteId;
 use App\Models\Shop;
 use App\Models\Category;
 use App\Models\SubCategory;
 use App\Models\Product;
+use App\Utils\Constants;
 use App\Policies\ShopPolicy;
 use App\Policies\CategoryPolicy;
 use App\Policies\SubCategoryPolicy;
@@ -32,6 +34,7 @@ use App\Repositories\ProductOptionValueRepository;
 use App\Repositories\OrderRepository;
 use App\Repositories\OrderItemRepository;
 use App\Repositories\SubCategoryRepository;
+use Illuminate\Support\Facades\Route;
 class AppServiceProvider extends ServiceProvider
 {
     /**
@@ -60,5 +63,24 @@ class AppServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Gate::policy(Category::class, CategoryPolicy::class);
         \Illuminate\Support\Facades\Gate::policy(SubCategory::class, SubCategoryPolicy::class);
         \Illuminate\Support\Facades\Gate::policy(Product::class, ProductPolicy::class);
+
+        Route::bind('shop', function ($value) {
+            try {
+                $shopId = AdminShopRouteId::decode($value, 'Invalid shop id.');
+            } catch (\Throwable) {
+                $user = auth()->user();
+
+                if ($user && $user->role === Constants::USER_TYPE_SHOP_ADMIN && $user->shop_id) {
+                    request()->attributes->set('invalid_shop_hash', true);
+                    session()->flash('error', 'You are not authorized to access that page.');
+
+                    return Shop::query()->findOrFail((int) $user->shop_id);
+                }
+
+                abort(404, 'Invalid shop id.');
+            }
+
+            return Shop::query()->findOrFail($shopId);
+        });
     }
 }

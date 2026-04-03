@@ -1,7 +1,14 @@
 @php
     $editing = isset($product) && $product;
     $optionGroups = old('option_groups');
-    $placeholderImageUrl = asset('/assets/images/image_placeholder.png');
+    $placeholderImageUrl = "data:image/svg+xml;base64," . base64_encode(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" viewBox="0 0 320 220">'
+        . '<rect width="320" height="220" fill="#f3f4f6"/>'
+        . '<path d="M105 145l32-38 24 28 22-18 32 28H105z" fill="#cbd5e1"/>'
+        . '<circle cx="132" cy="86" r="14" fill="#d1d5db"/>'
+        . '<text x="160" y="185" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" fill="#6b7280">No Image</text>'
+        . '</svg>'
+    );
     $currentImagePath = $product->image ?? null;
     $currentImageUrl = null;
 

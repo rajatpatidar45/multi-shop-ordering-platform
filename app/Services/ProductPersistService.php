@@ -65,6 +65,19 @@ class ProductPersistService
         });
     }
 
+    public function toggleStatus(Product $product, User $actor): Product
+    {
+        return DB::transaction(function () use ($product, $actor) {
+            if ($actor->role === Constants::USER_TYPE_SHOP_ADMIN && (int) $actor->shop_id !== (int) $product->shop_id) {
+                throw new RuntimeException('You are not allowed to update this product status.');
+            }
+
+            return $this->productRepository->update($product, [
+                'is_active' => ! $product->is_active,
+            ]);
+        });
+    }
+
     private function resolveAttributes(array $data, User $actor, ?Product $product = null): array
     {
         $subcategory = SubCategory::query()->with('category')->findOrFail($data['subcategory_id'] ?? $product?->subcategory_id);
