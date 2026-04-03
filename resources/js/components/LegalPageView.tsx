@@ -14,6 +14,10 @@ type LegalPagePayload = {
   type: string;
   title: string;
   content: string | null;
+  sections?: Array<{
+    heading: string;
+    content: string;
+  }> | null;
   updated_at?: string | null;
 };
 
@@ -35,20 +39,8 @@ declare global {
 
 type LegalSection = {
   title: string;
-  paragraphs: string[];
-  bullets: string[];
+  content: string;
 };
-
-function splitSections(content: string | null): string[] {
-  if (!content) {
-    return [];
-  }
-
-  return content
-    .split(/\n\s*\n/)
-    .map((section) => section.trim())
-    .filter(Boolean);
-}
 
 function formatDate(value?: string | null): string {
   if (!value) {
@@ -67,7 +59,18 @@ function formatDate(value?: string | null): string {
   }).format(date);
 }
 
-function parseSection(section: string, fallbackTitle: string, index: number): LegalSection {
+function splitSections(content: string | null): string[] {
+  if (!content) {
+    return [];
+  }
+
+  return content
+    .split(/\n\s*\n/)
+    .map((section) => section.trim())
+    .filter(Boolean);
+}
+
+function parseLegacySection(section: string, fallbackTitle: string, index: number): LegalSection {
   const lines = section
     .split("\n")
     .map((line) => line.trim())
@@ -75,22 +78,19 @@ function parseSection(section: string, fallbackTitle: string, index: number): Le
 
   const heading = lines[0] ?? `${fallbackTitle} ${index + 1}`;
   const bodyLines = lines.slice(1);
-  const paragraphs: string[] = [];
-  const bullets: string[] = [];
+  const content = bodyLines
+    .map((line) => {
+      if (line.startsWith("- ")) {
+        return `<ul><li>${line.slice(2).trim()}</li></ul>`;
+      }
 
-  bodyLines.forEach((line) => {
-    if (line.startsWith("- ")) {
-      bullets.push(line.slice(2).trim());
-      return;
-    }
-
-    paragraphs.push(line);
-  });
+      return `<p>${line}</p>`;
+    })
+    .join("");
 
   return {
     title: heading,
-    paragraphs,
-    bullets,
+    content,
   };
 }
 
@@ -100,21 +100,11 @@ export default function LegalPageView({ pageType, fallbackTitle, documentTitle }
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const sections = useMemo(() => splitSections(page?.content ?? null), [page?.content]);
-
   useEffect(() => {
     document.title = documentTitle;
   }, [documentTitle]);
 
   useEffect(() => {
-    const shopId = window.shop_data?.id;
-
-    if (!shopId) {
-      setErrorMessage("Shop information is not available.");
-      setIsLoading(false);
-      return;
-    }
-
     const controller = new AbortController();
 
     async function loadPage() {
@@ -122,10 +112,7 @@ export default function LegalPageView({ pageType, fallbackTitle, documentTitle }
         setIsLoading(true);
         setErrorMessage(null);
 
-        const params = new URLSearchParams({
-          shop_id: String(shopId),
-          type: pageType,
-        });
+        const params = new URLSearchParams({ type: pageType });
 
         const response = await fetch(`/api/legal-page?${params.toString()}`, {
           signal: controller.signal,
@@ -143,7 +130,12 @@ export default function LegalPageView({ pageType, fallbackTitle, documentTitle }
         }
 
         setPage(result.data);
-        setOpenSections(Array.from({ length: splitSections(result.data.content).length }, (_, index) => index));
+        const sectionCount =
+          result.data.sections?.length && result.data.sections.length > 0
+            ? result.data.sections.length
+            : splitSections(result.data.content).length;
+
+        setOpenSections([]);
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
           return;
@@ -167,10 +159,18 @@ export default function LegalPageView({ pageType, fallbackTitle, documentTitle }
     );
   };
 
-  const parsedSections = useMemo(
-    () => sections.map((section, index) => parseSection(section, page?.title ?? fallbackTitle, index)),
-    [sections, page?.title, fallbackTitle]
-  );
+  const parsedSections = useMemo(() => {
+    if (page?.sections && page.sections.length > 0) {
+      return page.sections.map((section, index) => ({
+        title: section.heading || `${page.title ?? fallbackTitle} ${index + 1}`,
+        content: section.content || "",
+      }));
+    }
+
+    return splitSections(page?.content ?? null).map((section, index) =>
+      parseLegacySection(section, page?.title ?? fallbackTitle, index)
+    );
+  }, [page, fallbackTitle]);
 
   return (
     <main className="min-h-screen bg-background">
@@ -214,19 +214,10 @@ export default function LegalPageView({ pageType, fallbackTitle, documentTitle }
                   {isOpen && (
                     <div className="overflow-hidden text-sm md:text-base text-slate-600">
                       <div className="pb-4 md:pb-5 pt-0 space-y-4">
-                        {section.paragraphs.map((paragraph, paragraphIndex) => (
-                          <p key={`${index}-p-${paragraphIndex}`} className="leading-8">
-                            {paragraph}
-                          </p>
-                        ))}
-
-                        {section.bullets.length > 0 && (
-                          <ul className="list-disc pl-5 space-y-2 leading-8">
-                            {section.bullets.map((bullet, bulletIndex) => (
-                              <li key={`${index}-b-${bulletIndex}`}>{bullet}</li>
-                            ))}
-                          </ul>
-                        )}
+                        <div
+                          className="leading-8 legal-page-richtext [&_p]:mb-4 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-2 [&_li]:leading-8"
+                          dangerouslySetInnerHTML={{ __html: section.content }}
+                        />
                       </div>
                     </div>
                   )}

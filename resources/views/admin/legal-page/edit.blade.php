@@ -62,7 +62,7 @@
                                                     </div>
                                                     <div class="form-group mb-0">
                                                         <label>Content</label>
-                                                        <textarea class="form-control @error("sections.$index.content") is-invalid @enderror"
+                                                        <textarea class="form-control ckeditor-field @error("sections.$index.content") is-invalid @enderror"
                                                             name="sections[{{ $index }}][content]" rows="5">{{ old("sections.$index.content", $section['content'] ?? '') }}</textarea>
                                                         @error("sections.$index.content")<div class="invalid-feedback">{{ $message }}</div>@enderror
                                                     </div>
@@ -87,9 +87,50 @@
 @endsection
 
 @section('scripts')
+    <script src="https://cdn.ckeditor.com/ckeditor5/41.4.2/classic/ckeditor.js"></script>
     <script>
         $(document).ready(function () {
             const wrapper = $('#legal-sections-wrapper');
+            const editors = new Map();
+
+            function initEditor(element) {
+                if (!element || editors.has(element)) {
+                    return;
+                }
+
+                ClassicEditor
+                    .create(element, {
+                        toolbar: [
+                            'heading',
+                            '|',
+                            'bold',
+                            'italic',
+                            'bulletedList',
+                            'numberedList',
+                            '|',
+                            'link',
+                            'undo',
+                            'redo',
+                        ],
+                    })
+                    .then(function (editor) {
+                        editors.set(element, editor);
+                    })
+                    .catch(function (error) {
+                        console.error(error);
+                    });
+            }
+
+            function destroyEditor(element) {
+                if (!element || !editors.has(element)) {
+                    return Promise.resolve();
+                }
+
+                const editor = editors.get(element);
+                editors.delete(element);
+
+                return editor.destroy();
+            }
 
             function sectionTemplate(index) {
                 return `
@@ -105,7 +146,7 @@
                             </div>
                             <div class="form-group mb-0">
                                 <label>Content</label>
-                                <textarea class="form-control" name="sections[${index}][content]" rows="5"></textarea>
+                                <textarea class="form-control ckeditor-field" name="sections[${index}][content]" rows="5"></textarea>
                             </div>
                         </div>
                     </div>
@@ -124,7 +165,9 @@
             }
 
             $('#add-legal-section').on('click', function () {
-                wrapper.append(sectionTemplate(wrapper.find('.legal-section-card').length));
+                const sectionHtml = $(sectionTemplate(wrapper.find('.legal-section-card').length));
+                wrapper.append(sectionHtml);
+                initEditor(sectionHtml.find('.ckeditor-field').get(0));
             });
 
             $(document).on('click', '.remove-legal-section', function () {
@@ -132,8 +175,23 @@
                     return;
                 }
 
-                $(this).closest('.legal-section-card').remove();
-                refreshLabels();
+                const card = $(this).closest('.legal-section-card');
+                const textarea = card.find('.ckeditor-field').get(0);
+
+                destroyEditor(textarea).finally(function () {
+                    card.remove();
+                    refreshLabels();
+                });
+            });
+
+            wrapper.find('.ckeditor-field').each(function () {
+                initEditor(this);
+            });
+
+            $('form').on('submit', function () {
+                editors.forEach(function (editor) {
+                    editor.updateSourceElement();
+                });
             });
         });
     </script>

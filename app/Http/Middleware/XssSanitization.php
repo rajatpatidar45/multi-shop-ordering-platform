@@ -24,6 +24,7 @@ class XssSanitization
             'product.update',
             'admin.shop.product.store',
             'admin.shop.product.update',
+            'admin.shop.legal-page.update',
         ])) {
             return $next($request);
         }

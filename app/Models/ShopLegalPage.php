@@ -36,17 +36,13 @@ class ShopLegalPage extends Model
         ];
     }
 
-    public static function labels(): array
-    {
-        return [
-            self::TYPE_PRIVACY => 'Privacy Policy ',
-            self::TYPE_TERMS => 'Terms and Conditons',
-        ];
-    }
-
     public static function labelForType(string $type): string
     {
-        return self::labels()[$type] ?? ucfirst(str_replace('_', ' ', $type));
+        return match ($type) {
+            self::TYPE_PRIVACY => 'Privacybeleid',
+            self::TYPE_TERMS => 'Algemene Voorwaarden',
+            default => ucfirst(str_replace('_', ' ', $type)),
+        };
     }
 
     public function resolvedSections(): array
