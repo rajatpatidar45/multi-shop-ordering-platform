@@ -11,26 +11,31 @@
                 <div class="card">
                     <div class="card-header">
                         <h5 class="card-title">Edit {{ \App\Models\ShopLegalPage::labelForType($legalPage->type) }}</h5>
+                        <div class="justify-content-end d-flex">
+                            <a href="{{ $backRoute }}" class="btn btn-secondary">Go Back</a>
+                        </div>
+
                     </div>
                     <div class="card-body">
                         <form action="{{ $formAction }}" method="post">
                             @csrf
                             <div class="row justify-content-center">
-                                <div class="col-sm-12 col-lg-10">
-                                    <div class="form-group">
-                                        <label for="title">Title</label>
-                                        <input type="text" id="title" name="title" class="form-control @error('title') is-invalid @enderror"
-                                            value="{{ old('title', $legalPage->title) }}">
-                                        @error('title')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                                    </div>
-
-                                    <div class="form-group d-flex justify-content-center align-items-center mb-4">
-                                        <label class="mb-0 mr-2" for="legalPageActiveSwitch">Active</label>
-                                        <div class="custom-control custom-switch">
-                                            <input type="hidden" name="is_active" value="0">
-                                            <input type="checkbox" class="custom-control-input" id="legalPageActiveSwitch" name="is_active" value="1"
-                                                {{ old('is_active', $legalPage->is_active) ? 'checked' : '' }}>
-                                            <label class="custom-control-label" for="legalPageActiveSwitch"></label>
+                                <div class="col-sm-12 col-lg-12">
+                                    <div class="d-flex align-items-end">
+                                        <div class="form-group w-75 mr-4">
+                                            <label for="title">Title</label>
+                                            <input type="text" id="title" name="title" class="form-control @error('title') is-invalid @enderror"
+                                                value="{{ old('title', $legalPage->title) }}">
+                                            @error('title')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                        </div>
+                                        <div class="form-group d-flex justify-content-center align-items-center mb-4">
+                                            <label class="mb-0 mr-2" for="legalPageActiveSwitch">Active</label>
+                                            <div class="custom-control custom-switch">
+                                                <input type="hidden" name="is_active" value="0">
+                                                <input type="checkbox" class="custom-control-input" id="legalPageActiveSwitch" name="is_active" value="1"
+                                                    {{ old('is_active', $legalPage->is_active) ? 'checked' : '' }}>
+                                                <label class="custom-control-label" for="legalPageActiveSwitch"></label>
+                                            </div>
                                         </div>
                                     </div>
 
@@ -42,9 +47,9 @@
                                     <div id="legal-sections-wrapper">
                                         @foreach($sections as $index => $section)
                                             <div class="card mb-3 legal-section-card" data-index="{{ $index }}">
-                                                <div class="card-header d-flex justify-content-between align-items-center">
+                                                <div class="card-header d-flex justify-content-between align-items-center position-relative" >
                                                     <strong>Section {{ $index + 1 }}</strong>
-                                                    <button type="button" class="btn btn-danger btn-sm remove-legal-section">Remove</button>
+                                                    <button type="button" class="btn btn-danger btn-sm remove-legal-section position-absolute" style="right: 22px;">Remove</button>
                                                 </div>
                                                 <div class="card-body">
                                                     <div class="form-group">
@@ -68,7 +73,6 @@
                                     @error('sections')<div class="text-danger mb-3">{{ $message }}</div>@enderror
 
                                     <div class="text-center mt-4">
-                                        <a href="{{ $backRoute }}" class="btn btn-secondary">Go Back</a>
                                         <button type="submit" class="btn btn-primary mx-2">Save Legal Page</button>
                                     </div>
                                 </div>

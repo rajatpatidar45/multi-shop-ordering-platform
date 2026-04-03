@@ -418,7 +418,7 @@ tbody tr:last-child td{
 }
 
 .card-body{
-  padding: 0px 1.25rem !important;
+  padding: 1.25rem !important;
 }
 table.table-bordered.dataTable{
   border-radius: 10px;
