@@ -60,7 +60,7 @@
                             <div class="row">
                                 <div class="col-lg-12 p-0">
                                     <div class="table-responsive">
-                                        <table id="categoryTable" class="table table-striped table-bordered sortable-category">
+                                        <table id="winnersTable" class="table table-striped table-bordered sortable-category">
                                             <thead>
                                                 <tr>
                                                     <th style="width: 40px;"></th>

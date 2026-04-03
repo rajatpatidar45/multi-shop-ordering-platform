@@ -22,7 +22,7 @@ class ResolveShop
         }
 
         if (! $shop && app()->environment('local')) {
-            $localShopId = env('LOCAL_SHOP_ID');
+            $localShopId = config('admin.local_shop_id');
 
             if ($localShopId) {
                 $shop = Shop::query()->find($localShopId);

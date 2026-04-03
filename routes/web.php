@@ -123,4 +123,7 @@ Route::get('/login', function () {
         });
     });
 
-Route::any('{any?}', [HomeController::class, 'index'])->where('any', '.*')->name('home');
+Route::any('{any?}', [HomeController::class, 'index'])
+    ->middleware('resolve.shop')
+    ->where('any', '.*')
+    ->name('home');

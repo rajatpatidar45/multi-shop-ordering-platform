@@ -25,11 +25,6 @@ class Product extends Model
     {
         return $this->belongsTo(Shop::class);
     }
-
-    public function category()
-    {
-        return $this->belongsTo(Category::class);
-    }
  
     public function subCategory()
     {

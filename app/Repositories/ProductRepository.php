@@ -10,7 +10,13 @@ use Illuminate\Database\Eloquent\Collection;
 
 class ProductRepository implements ProductRepositoryInterface
 {
-    public function forAdminList(User $user, ?int $shopId = null): Collection
+    public function forAdminList(
+        User $user,
+        ?int $shopId = null,
+        ?int $categoryId = null,
+        ?int $subCategoryId = null,
+        ?string $search = null
+    ): Collection
     {
         $query = Product::query()
             ->with(['shop', 'subCategory.category'])
@@ -23,16 +29,38 @@ class ProductRepository implements ProductRepositoryInterface
             $query->where('shop_id', $shopId);
         }
 
+        if ($categoryId) {
+            $query->whereHas('subCategory', fn ($subCategoryQuery) => $subCategoryQuery->where('category_id', $categoryId));
+        }
+
+        if ($subCategoryId) {
+            $query->where('subcategory_id', $subCategoryId);
+        }
+
+        if ($search !== null && $search !== '') {
+            $query->where(function ($builder) use ($search) {
+                $builder
+                    ->where('name', 'like', '%' . $search . '%')
+                    ->orWhereHas('subCategory', fn ($subCategoryQuery) => $subCategoryQuery->where('name', 'like', '%' . $search . '%'))
+                    ->orWhereHas('subCategory.category', fn ($categoryQuery) => $categoryQuery->where('name', 'like', '%' . $search . '%'));
+            });
+        }
+
         return $query->get();
     }
 
-    public function reorderForShop(int $shopId, array $productIds): void
+    public function reorderForShop(int $shopId, array $productIds, ?int $subCategoryId = null): void
     {
         foreach (array_values($productIds) as $index => $productId) {
-            Product::query()
+            $query = Product::query()
                 ->where('shop_id', $shopId)
-                ->where('id', $productId)
-                ->update(['sort_order' => $index + 1]);
+                ->where('id', $productId);
+
+            if ($subCategoryId) {
+                $query->where('subcategory_id', $subCategoryId);
+            }
+
+            $query->update(['sort_order' => $index + 1]);
         }
     }
 
