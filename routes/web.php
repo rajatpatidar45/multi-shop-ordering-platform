@@ -82,7 +82,7 @@ Route::get('/login', function () {
             Route::prefix('legal-pages')->group(function () {
                 Route::get('/', [ShopLegalPageController::class, 'indexByShop'])->name('admin.shop.legal-page.index')->can('viewAny', \App\Models\ShopLegalPage::class);
                 Route::get('/{type}/edit', [ShopLegalPageController::class, 'editForShop'])->name('admin.shop.legal-page.edit')->can('viewAny', \App\Models\ShopLegalPage::class);
-                Route::post('/{type}/update', [ShopLegalPageController::class, 'updateForShop'])->name('admin.shop.legal-page.update')->can('viewAny', \App\Models\ShopLegalPage::class);
+                Route::post('/{type}/update', [ShopLegalPageController::class, 'updateForShop'])->name('admin.shop.legal-page.update')->middleware('admin.shop.context')->can('viewAny', \App\Models\ShopLegalPage::class);
             });
 
             Route::prefix('categories')->group(function () {

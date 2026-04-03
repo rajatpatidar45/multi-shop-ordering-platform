@@ -42,8 +42,8 @@ class ShopLegalPageService
             $sections = collect($data['sections'] ?? [])
                 ->map(function ($section) {
                     return [
-                        'heading' => trim((string) ($section['heading'] ?? '')),
-                        'content' => trim((string) ($section['content'] ?? '')),
+                        'heading' => $this->sanitizeText($section['heading'] ?? ''),
+                        'content' => $this->sanitizeRichText($section['content'] ?? ''),
                     ];
                 })
                 ->filter(fn ($section) => $section['heading'] !== '')
@@ -51,7 +51,7 @@ class ShopLegalPageService
                 ->all();
 
             $legalPage = $this->shopLegalPageRepository->update($legalPage, [
-                'title' => trim((string) ($data['title'] ?? $legalPage->title)),
+                'title' => $this->sanitizeText($data['title'] ?? $legalPage->title),
                 'content' => ShopLegalPage::compileSectionsToContent($sections),
                 'is_active' => (bool) ($data['is_active'] ?? false),
             ]);
@@ -79,5 +79,25 @@ class ShopLegalPageService
         if ($actor->role !== Constants::USER_TYPE_SHOP_ADMIN || (int) $actor->shop_id !== (int) $legalPage->shop_id) {
             throw new RuntimeException('You are not allowed to update this legal page.');
         }
+    }
+
+    private function sanitizeText(?string $value): string
+    {
+        return trim(strip_tags((string) $value));
+    }
+
+    private function sanitizeRichText(?string $value): string
+    {
+        $allowedTags = '<p><br><ul><ol><li><strong><b><em><i><u><a><h1><h2><h3><h4><h5><h6><blockquote>';
+        $cleaned = strip_tags((string) $value, $allowedTags);
+
+        $cleaned = preg_replace('/\son\w+="[^"]*"/i', '', $cleaned);
+        $cleaned = preg_replace("/\son\w+='[^']*'/i", '', $cleaned);
+        $cleaned = preg_replace('/href\s*=\s*"javascript:[^"]*"/i', 'href="#"', $cleaned);
+        $cleaned = preg_replace("/href\s*=\s*'javascript:[^']*'/i", "href='#'", $cleaned);
+        $cleaned = preg_replace('/href\s*=\s*"data:[^"]*"/i', 'href="#"', $cleaned);
+        $cleaned = preg_replace("/href\s*=\s*'data:[^']*'/i", "href='#'", $cleaned);
+
+        return trim($cleaned);
     }
 }
