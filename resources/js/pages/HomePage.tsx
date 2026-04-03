@@ -100,7 +100,39 @@ function splitProductContent(content) {
     return [];
   }
 
-  return content
+  const trimmed = content.trim();
+  if (!trimmed) {
+    return [];
+  }
+
+  // Handle markup like <ul><li>item1</li><li>item2</li></ul>
+  if (trimmed.startsWith("<") && trimmed.includes("<li>")) {
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(trimmed, "text/html");
+      const listItems = Array.from(doc.querySelectorAll("li"));
+      if (listItems.length > 0) {
+        return listItems.map((li) => li.textContent?.trim() ?? "").filter(Boolean);
+      }
+    } catch (err) {
+      // fallback to plain newline split if DOMParser isn't available or invalid HTML
+    }
+  }
+
+  // Handle HTML with line breaks or paragraphs as a fallback
+  if (trimmed.includes("<br") || trimmed.includes("<p")) {
+    const stripped = trimmed
+      .replace(/<\/?p>/gi, "\n")
+      .replace(/<br\s*\/?>(\s*)/gi, "\n")
+      .replace(/<[^>]+>/g, "");
+
+    return stripped
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+  }
+
+  return trimmed
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
@@ -141,6 +173,7 @@ function mapSubcategoriesToSections(subcategories) {
   return sourceList
     .map((subcategory) => {
       const sourceProducts = Array.isArray(subcategory?.products) ? subcategory.products : [];
+      console.log(`Mapping products for subcategory "${subcategory?.name}":`, sourceProducts);
       const mappedProducts = sourceProducts.map((product) => {
         const extras = getProductExtrasFromGroups(product?.option_groups);
         const basePrice = parsePriceToNumber(product?.price);
@@ -284,6 +317,7 @@ const HomePage = () => {
 
   const orderTabs = useMemo(() => {
     const categories = Array.isArray(shopData?.categories) ? shopData.categories : [];
+    console.log("Shop categories:", categories);
     if (categories.length === 0) {
       return [];
     }
