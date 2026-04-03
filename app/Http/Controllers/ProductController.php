@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\AdminShopRouteId;
 use App\Http\Requests\Product\StoreProductRequest;
 use App\Http\Requests\Product\UpdateProductRequest;
+use App\Interfaces\CategoryRepositoryInterface;
 use App\Interfaces\ProductRepositoryInterface;
 use App\Interfaces\ShopRepositoryInterface;
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\SubCategory;
@@ -23,6 +25,7 @@ class ProductController extends Controller
 {
     public function __construct(
         private readonly ProductRepositoryInterface $productRepository,
+        private readonly CategoryRepositoryInterface $categoryRepository,
         private readonly ShopRepositoryInterface $shopRepository,
         private readonly ProductService $productService,
         private readonly ProductPersistService $productPersistService
@@ -35,13 +38,36 @@ class ProductController extends Controller
 
         $user = Auth::user();
         $selectedShopId = (int) $request->integer('shop_id');
-        $products = $this->productRepository->forAdminList($user, $selectedShopId ?: null);
+        $selectedCategoryId = (int) $request->integer('category_id');
+        $selectedSubCategoryId = (int) $request->integer('subcategory_id');
+        $search = trim((string) $request->string('search'));
+        $products = $this->productRepository->forAdminList(
+            $user,
+            $selectedShopId ?: null,
+            $selectedCategoryId ?: null,
+            $selectedSubCategoryId ?: null,
+            $search !== '' ? $search : null
+        );
         $shops = $this->shopRepository->active();
+        $categories = $this->categoryRepository->forAdminList($user, $selectedShopId ?: null);
+        $subcategories = $this->subcategoriesForUser($user, $selectedShopId ?: null, $selectedCategoryId ?: null);
         $currentShop = null;
         $isContextShop = false;
         $isPreviewOnly = true;
 
-        return view('admin.product.index', compact('products', 'shops', 'selectedShopId', 'currentShop', 'isContextShop', 'isPreviewOnly'));
+        return view('admin.product.index', compact(
+            'products',
+            'shops',
+            'categories',
+            'subcategories',
+            'selectedShopId',
+            'selectedCategoryId',
+            'selectedSubCategoryId',
+            'search',
+            'currentShop',
+            'isContextShop',
+            'isPreviewOnly'
+        ));
     }
 
     public function indexByShop(Shop $shop): View
@@ -50,14 +76,37 @@ class ProductController extends Controller
         $this->ensureShopContextAccess($shop);
 
         $user = Auth::user();
-        $products = $this->productRepository->forAdminList($user, (int) $shop->id);
+        $selectedCategoryId = (int) request()->integer('category_id');
+        $selectedSubCategoryId = (int) request()->integer('subcategory_id');
+        $search = trim((string) request()->string('search'));
+        $products = $this->productRepository->forAdminList(
+            $user,
+            (int) $shop->id,
+            $selectedCategoryId ?: null,
+            $selectedSubCategoryId ?: null,
+            $search !== '' ? $search : null
+        );
         $shops = $this->shopRepository->active();
+        $categories = Category::query()->where('shop_id', $shop->id)->orderBy('sort_order')->get();
+        $subcategories = $this->subcategoriesForUser($user, (int) $shop->id, $selectedCategoryId ?: null);
         $selectedShopId = (int) $shop->id;
         $currentShop = $shop;
         $isContextShop = true;
         $isPreviewOnly = true;
 
-        return view('admin.product.index', compact('products', 'shops', 'selectedShopId', 'currentShop', 'isContextShop', 'isPreviewOnly'));
+        return view('admin.product.index', compact(
+            'products',
+            'shops',
+            'categories',
+            'subcategories',
+            'selectedShopId',
+            'selectedCategoryId',
+            'selectedSubCategoryId',
+            'search',
+            'currentShop',
+            'isContextShop',
+            'isPreviewOnly'
+        ));
     }
 
     public function create(): View
@@ -236,12 +285,14 @@ class ProductController extends Controller
             'product_ids' => 'required|array|min:1',
             'product_ids.*' => 'required|integer|exists:products,id',
             'shop_id' => 'nullable|integer|exists:shops,id',
+            'subcategory_id' => 'nullable|integer|exists:sub_categories,id',
         ]);
 
         $this->productService->reorder(
             $data['product_ids'],
             Auth::user(),
-            $data['shop_id'] ?? null
+            $data['shop_id'] ?? null,
+            $data['subcategory_id'] ?? null
         );
 
         return response()->json(['message' => 'Product order updated successfully.']);
@@ -255,23 +306,31 @@ class ProductController extends Controller
         $data = $request->validate([
             'product_ids' => 'required|array|min:1',
             'product_ids.*' => 'required|integer|exists:products,id',
+            'subcategory_id' => 'nullable|integer|exists:sub_categories,id',
         ]);
 
         $this->productService->reorder(
             $data['product_ids'],
             Auth::user(),
-            (int) $shop->id
+            (int) $shop->id,
+            $data['subcategory_id'] ?? null
         );
 
         return response()->json(['message' => 'Product order updated successfully.']);
     }
 
-    private function subcategoriesForUser($user)
+    private function subcategoriesForUser($user, ?int $shopId = null, ?int $categoryId = null)
     {
         $query = SubCategory::query()->with('category')->orderBy('sort_order');
 
         if ($user->role === Constants::USER_TYPE_SHOP_ADMIN) {
             $query->where('shop_id', $user->shop_id);
+        } elseif ($shopId) {
+            $query->where('shop_id', $shopId);
+        }
+
+        if ($categoryId) {
+            $query->where('category_id', $categoryId);
         }
 
         return $query->get();

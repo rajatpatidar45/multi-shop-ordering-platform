@@ -33,12 +33,20 @@ class SubCategoryController extends Controller
 
         $user = Auth::user();
         $selectedShopId = (int) $request->integer('shop_id');
-        $subcategories = $this->subCategoryRepository->forAdminList($user, $selectedShopId ?: null);
+        $selectedCategoryId = (int) $request->integer('category_id');
+        $search = trim((string) $request->string('search'));
+        $subcategories = $this->subCategoryRepository->forAdminList(
+            $user,
+            $selectedShopId ?: null,
+            $selectedCategoryId ?: null,
+            $search !== '' ? $search : null
+        );
         $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $categories = $this->categoryRepository->forAdminList($user, $selectedShopId ?: null);
         $currentShop = null;
         $isContextShop = false;
 
-        return view('admin.subcategory.index', compact('subcategories', 'shops', 'selectedShopId', 'currentShop', 'isContextShop'));
+        return view('admin.subcategory.index', compact('subcategories', 'shops', 'categories', 'selectedShopId', 'selectedCategoryId', 'search', 'currentShop', 'isContextShop'));
     }
 
     public function indexByShop(Shop $shop): View
@@ -47,13 +55,21 @@ class SubCategoryController extends Controller
         $this->ensureShopContextAccess($shop);
 
         $user = Auth::user();
-        $subcategories = $this->subCategoryRepository->forAdminList($user, (int) $shop->id);
+        $selectedCategoryId = (int) request()->integer('category_id');
+        $search = trim((string) request()->string('search'));
+        $subcategories = $this->subCategoryRepository->forAdminList(
+            $user,
+            (int) $shop->id,
+            $selectedCategoryId ?: null,
+            $search !== '' ? $search : null
+        );
         $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $categories = Category::query()->where('shop_id', $shop->id)->orderBy('sort_order')->get();
         $selectedShopId = (int) $shop->id;
         $currentShop = $shop;
         $isContextShop = true;
 
-        return view('admin.subcategory.index', compact('subcategories', 'shops', 'selectedShopId', 'currentShop', 'isContextShop'));
+        return view('admin.subcategory.index', compact('subcategories', 'shops', 'categories', 'selectedShopId', 'selectedCategoryId', 'search', 'currentShop', 'isContextShop'));
     }
 
     public function create(): View
@@ -197,12 +213,14 @@ class SubCategoryController extends Controller
             'subcategory_ids' => 'required|array|min:1',
             'subcategory_ids.*' => 'required|integer|exists:subcategories,id',
             'shop_id' => 'nullable|integer|exists:shops,id',
+            'category_id' => 'nullable|integer|exists:categories,id',
         ]);
 
         $this->subCategoryService->reorder(
             $data['subcategory_ids'],
             Auth::user(),
-            $data['shop_id'] ?? null
+            $data['shop_id'] ?? null,
+            $data['category_id'] ?? null
         );
 
         return response()->json(['message' => 'Subcategory order updated successfully.']);
@@ -216,12 +234,14 @@ class SubCategoryController extends Controller
         $data = $request->validate([
             'subcategory_ids' => 'required|array|min:1',
             'subcategory_ids.*' => 'required|integer|exists:subcategories,id',
+            'category_id' => 'nullable|integer|exists:categories,id',
         ]);
 
         $this->subCategoryService->reorder(
             $data['subcategory_ids'],
             Auth::user(),
-            (int) $shop->id
+            (int) $shop->id,
+            $data['category_id'] ?? null
         );
 
         return response()->json(['message' => 'Subcategory order updated successfully.']);

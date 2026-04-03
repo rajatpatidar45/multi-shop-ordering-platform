@@ -8,9 +8,15 @@ use Illuminate\Database\Eloquent\Collection;
 
 interface ProductRepositoryInterface
 {
-    public function forAdminList(User $user, ?int $shopId = null): Collection;
+    public function forAdminList(
+        User $user,
+        ?int $shopId = null,
+        ?int $categoryId = null,
+        ?int $subCategoryId = null,
+        ?string $search = null
+    ): Collection;
 
-    public function reorderForShop(int $shopId, array $productIds): void;
+    public function reorderForShop(int $shopId, array $productIds, ?int $subCategoryId = null): void;
 
     public function nextSortOrder(int $shopId): int;
 

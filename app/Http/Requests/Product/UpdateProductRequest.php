@@ -31,7 +31,7 @@ class UpdateProductRequest extends FormRequest
             'price' => 'required|numeric|min:0',
             'short_description' => 'required|string',
             'content' => 'required|string',
-            'image' => 'required|image|mimes:jpg,jpeg,png,webp|max:20480',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:20480',
             'pickup_start_date' => 'nullable|date',
             'pickup_end_date' => 'nullable|date|after_or_equal:pickup_start_date',
             'is_active' => 'required|boolean',

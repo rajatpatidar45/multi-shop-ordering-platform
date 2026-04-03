@@ -22,7 +22,7 @@ class SubCategoryRepository implements SubCategoryRepositoryInterface {
             ->get();
     }
 
-    public function forAdminList(User $user, ?int $shopId = null): Collection
+    public function forAdminList(User $user, ?int $shopId = null, ?int $categoryId = null, ?string $search = null): Collection
     {
         $query = SubCategory::query()
             ->with(['shop', 'category'])
@@ -33,6 +33,18 @@ class SubCategoryRepository implements SubCategoryRepositoryInterface {
             $query->where('shop_id', $user->shop_id);
         } elseif ($shopId) {
             $query->where('shop_id', $shopId);
+        }
+
+        if ($categoryId) {
+            $query->where('category_id', $categoryId);
+        }
+
+        if ($search !== null && $search !== '') {
+            $query->where(function ($builder) use ($search) {
+                $builder
+                    ->where('name', 'like', '%' . $search . '%')
+                    ->orWhereHas('category', fn ($categoryQuery) => $categoryQuery->where('name', 'like', '%' . $search . '%'));
+            });
         }
 
         return $query->get();
@@ -64,13 +76,18 @@ class SubCategoryRepository implements SubCategoryRepositoryInterface {
             ->max('sort_order') + 1;
     }
 
-    public function reorderForShop(int $shopId, array $subCategoryIds): void
+    public function reorderForShop(int $shopId, array $subCategoryIds, ?int $categoryId = null): void
     {
         foreach (array_values($subCategoryIds) as $index => $subCategoryId) {
-            SubCategory::query()
+            $query = SubCategory::query()
                 ->where('shop_id', $shopId)
-                ->where('id', $subCategoryId)
-                ->update(['sort_order' => $index + 1]);
+                ->where('id', $subCategoryId);
+
+            if ($categoryId) {
+                $query->where('category_id', $categoryId);
+            }
+
+            $query->update(['sort_order' => $index + 1]);
         }
     }
 }

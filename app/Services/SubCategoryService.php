@@ -59,18 +59,34 @@ class SubCategoryService
         });
     }
 
-    public function reorder(array $subCategoryIds, User $actor, ?int $shopId = null): void
+    public function reorder(array $subCategoryIds, User $actor, ?int $shopId = null, ?int $categoryId = null): void
     {
-        DB::transaction(function () use ($subCategoryIds, $actor, $shopId) {
+        DB::transaction(function () use ($subCategoryIds, $actor, $shopId, $categoryId) {
             $resolvedShopId = $actor->role === Constants::USER_TYPE_SHOP_ADMIN
                 ? (int) $actor->shop_id
                 : (int) $shopId;
+
+            if (! $resolvedShopId && $categoryId) {
+                $resolvedShopId = (int) Category::query()
+                    ->whereKey($categoryId)
+                    ->value('shop_id');
+            }
 
             if (! $resolvedShopId) {
                 throw new RuntimeException('Shop is required for subcategory reorder.');
             }
 
-            $this->subCategoryRepository->reorderForShop($resolvedShopId, $subCategoryIds);
+            if ($categoryId) {
+                $categoryShopId = (int) Category::query()
+                    ->whereKey($categoryId)
+                    ->value('shop_id');
+
+                if ($categoryShopId !== $resolvedShopId) {
+                    throw new RuntimeException('Selected category does not belong to the selected shop.');
+                }
+            }
+
+            $this->subCategoryRepository->reorderForShop($resolvedShopId, $subCategoryIds, $categoryId);
         });
     }
 

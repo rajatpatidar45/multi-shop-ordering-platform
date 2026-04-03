@@ -18,6 +18,9 @@
         $indexRoute = $currentShop ? route('admin.shop.product.index', $shopRouteValue) : route('product.index');
         $createRoute = $currentShop ? route('admin.shop.product.create', $shopRouteValue) : route('product.create');
         $reorderRoute = $currentShop ? route('admin.shop.product.reorder', $shopRouteValue) : route('product.reorder');
+        $selectedCategoryId = (int) ($selectedCategoryId ?? 0);
+        $selectedSubCategoryId = (int) ($selectedSubCategoryId ?? 0);
+        $search = $search ?? '';
     @endphp
 
     <div class="row justify-content-around">
@@ -32,10 +35,10 @@
                 <div class="card-body">
                     <div class="col-lg-12 col-md-12">
                         <div class="box-bg">
-                            @if($isSuperAdmin && ! $isContextShop)
-                                <form method="get" action="{{ $indexRoute }}" class="mb-3">
-                                    <div class="row align-items-end">
-                                        <div class="col-sm-12 col-md-5 col-lg-4">
+                            <form method="get" action="{{ $indexRoute }}" class="mb-3">
+                                <div class="row align-items-end">
+                                    @if($isSuperAdmin && ! $isContextShop)
+                                        <div class="col-sm-12 col-md-4 col-lg-3">
                                             <div class="form-group mb-0">
                                                 <label for="shop_id" class="form-label">Filter By Shop</label>
                                                 <select class="form-control" id="shop_id" name="shop_id" onchange="this.form.submit()">
@@ -48,21 +51,54 @@
                                                 </select>
                                             </div>
                                         </div>
-                                        @if(!$selectedShopId)
-                                            <div class="col-sm-12 col-md-7 col-lg-8 mt-2 mt-md-0">
-                                                <div class="alert alert-info mb-0 py-2">
-                                                    Select a shop to enable product drag and drop reorder.
-                                                </div>
-                                            </div>
-                                        @endif
+                                    @endif
+                                    <div class="col-sm-12 col-md-4 col-lg-3">
+                                        <div class="form-group mb-0">
+                                            <label for="category_id" class="form-label">Filter By Category</label>
+                                            <select class="form-control" id="category_id" name="category_id" onchange="this.form.submit()">
+                                                <option value="">All categories</option>
+                                                @foreach($categories as $category)
+                                                    <option value="{{ $category->id }}" {{ $selectedCategoryId === (int) $category->id ? 'selected' : '' }}>
+                                                        {{ $category->name }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </div>
                                     </div>
-                                </form>
-                            @endif
+                                    <div class="col-sm-12 col-md-4 col-lg-3">
+                                        <div class="form-group mb-0">
+                                            <label for="subcategory_id" class="form-label d-inline-flex align-items-center">
+                                                <span>Filter By Subcategory</span>
+                                                <span class="product-info-tooltip ml-2" tabindex="0" aria-label="Select a subcategory to enable product reorder.">
+                                                    <i class="fa fa-info-circle text-muted" aria-hidden="true"></i>
+                                                    <span class="product-info-tooltip__content">Select a subcategory to enable product reorder.</span>
+                                                </span>
+                                            </label>
+                                            <select class="form-control" id="subcategory_id" name="subcategory_id" onchange="this.form.submit()">
+                                                <option value="">All subcategories</option>
+                                                @foreach($subcategories as $subcategory)
+                                                    <option value="{{ $subcategory->id }}" {{ $selectedSubCategoryId === (int) $subcategory->id ? 'selected' : '' }}>
+                                                        {{ $subcategory->name }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-sm-12 col-md-6 col-lg-1 mt-3 mt-lg-0">
+                                        <button type="submit" class="btn btn-primary">Apply</button>
+                                    </div>
+                                </div>
+                                <div class="row mt-2">
+                                    <div class="col-sm-12">
+                                        <a href="{{ $indexRoute }}" class="btn btn-secondary">Reset</a>
+                                    </div>
+                                </div>
+                            </form>
 
                             <div class="row">
                                 <div class="col-lg-12 p-0">
                                     <div class="table-responsive">
-                                        <table id="productTable" class="table table-striped table-bordered sortable-product">
+                                        <table id="winnersTable" class="table table-striped table-bordered sortable-product">
                                             <thead>
                                                 <tr>
                                                     <th style="width: 40px;"></th>
@@ -70,8 +106,9 @@
                                                     @if($showShopColumn)
                                                         <th>Shop</th>
                                                     @endif
-                                                    <th>Subcategory</th>
                                                     <th>Name</th>
+                                                    <th>Category</th>
+                                                    <th>Subcategory</th>
                                                     <th>Price</th>
                                                     <th>Pickup Window</th>
                                                     <th>Image</th>
@@ -98,8 +135,9 @@
                                                         @if($showShopColumn)
                                                             <td>{{ $product->shop?->name ?: '' }}</td>
                                                         @endif
-                                                        <td>{{ $product->subCategory?->name ?: '' }}</td>
                                                         <td>{{ $product->name }}</td>
+                                                        <td>{{ $product->subCategory?->category?->name ?: '' }}</td>
+                                                        <td>{{ $product->subCategory?->name ?: '' }}</td>
                                                         <td>{{ number_format((float) $product->price, 2) }}</td>
                                                         <td>{{ $pickupWindow }}</td>
                                                         <td>
@@ -213,8 +251,13 @@
 
             const isSuperAdmin = {{ $isSuperAdmin ? 'true' : 'false' }};
             const selectedShopId = Number("{{ (int) ($selectedShopId ?? 0) }}");
+            const selectedCategoryId = Number("{{ $selectedCategoryId }}");
+            const selectedSubCategoryId = Number("{{ $selectedSubCategoryId }}");
+            const hasSearch = "{{ $search !== '' ? 'true' : 'false' }}" === 'true';
             const sortOrderColumnIndex = 1;
-            const canReorder = !isSuperAdmin || selectedShopId > 0;
+            const canReorder =
+                selectedSubCategoryId > 0 &&
+                !hasSearch;
 
             function fixHelperWidths(e, tr) {
                 const $originals = tr.children();
@@ -257,7 +300,8 @@
                             data: {
                                 _token: "{{ csrf_token() }}",
                                 product_ids: productIds,
-                                shop_id: shopId
+                                shop_id: shopId,
+                                subcategory_id: selectedSubCategoryId
                             },
                             success: function() {
                                 Toast.fire({
@@ -332,6 +376,43 @@
         .sortable-product td,
         .sortable-product th {
             vertical-align: middle;
+        }
+
+        .product-info-tooltip {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            cursor: help;
+        }
+
+        .product-info-tooltip__content {
+            position: absolute;
+            left: calc(100% + 8px);
+            top: 50%;
+            transform: translateY(-50%);
+            min-width: 240px;
+            max-width: 280px;
+            padding: 8px 10px;
+            border-radius: 6px;
+            background: #fff;
+            color: #111827;
+            font-size: 14px;
+            font-weight: 600;
+            line-height: 1.4;
+            white-space: normal;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            z-index: 20;
+            border: 1px solid #d1d5db;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+            transition: opacity 0.15s ease;
+        }
+
+        .product-info-tooltip:hover .product-info-tooltip__content,
+        .product-info-tooltip:focus .product-info-tooltip__content {
+            opacity: 1;
+            visibility: visible;
         }
 
         .product-drag-cell {

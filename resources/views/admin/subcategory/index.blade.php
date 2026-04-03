@@ -16,6 +16,8 @@
         $reorderRoute = $currentShop
             ? route('admin.shop.subcategory.reorder', $shopRouteValue)
             : route('subcategory.reorder');
+        $selectedCategoryId = (int) ($selectedCategoryId ?? 0);
+        $search = $search ?? '';
     @endphp
 
     <div class="row justify-content-around">
@@ -32,9 +34,9 @@
                 <div class="card-body">
                     <div class="col-lg-12 col-md-12">
                         <div class="box-bg">
-                            @if($isSuperAdmin && ! $isContextShop)
-                                <form method="get" action="{{ $indexRoute }}" class="mb-3">
-                                    <div class="row align-items-end">
+                            <form method="get" action="{{ $indexRoute }}" class="mb-3">
+                                <div class="row align-items-end">
+                                    @if($isSuperAdmin && ! $isContextShop)
                                         <div class="col-sm-12 col-md-5 col-lg-4">
                                             <div class="form-group mb-0">
                                                 <label for="shop_id" class="form-label">Filter By Shop</label>
@@ -48,14 +50,36 @@
                                                 </select>
                                             </div>
                                         </div>
+                                    @endif
+                                    <div class="col-sm-12 col-md-5 col-lg-4">
+                                        <div class="form-group mb-0">
+                                            <label for="category_id" class="form-label d-inline-flex align-items-center">
+                                                <span>Filter By Category</span>
+                                                <span class="subcategory-info-tooltip ml-2" tabindex="0" aria-label="Select a category to enable subcategory reorder.">
+                                                    <i class="fa fa-info-circle text-muted" aria-hidden="true"></i>
+                                                    <span class="subcategory-info-tooltip__content">Select a category to enable subcategory reorder.</span>
+                                                </span>
+                                            </label>
+                                            <select class="form-control" id="category_id" name="category_id" onchange="this.form.submit()">
+                                                <option value="">All categories</option>
+                                                @foreach($categories as $category)
+                                                    <option value="{{ $category->id }}" {{ $selectedCategoryId === (int) $category->id ? 'selected' : '' }}>
+                                                        {{ $category->name }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </div>
                                     </div>
-                                </form>
-                            @endif
+                                    <div class="col-sm-12 col-md-4 col-lg-3 mt-3 mt-md-0">
+                                        <a href="{{ $indexRoute }}" class="btn btn-secondary">Reset</a>
+                                    </div>
+                                </div>
+                            </form>
 
                             <div class="row">
                                 <div class="col-lg-12 p-0">
                                     <div class="table-responsive">
-                                        <table id="subcategoryTable" class="table table-striped table-bordered sortable-subcategory">
+                                        <table id="winnersTable" class="table table-striped table-bordered sortable-subcategory">
                                             <thead>
                                                 <tr>
                                                     <th style="width: 40px;"></th>
@@ -63,8 +87,8 @@
                                                     @if($showShopColumn)
                                                         <th>Shop</th>
                                                     @endif
-                                                    <th>Category</th>
                                                     <th>Name</th>
+                                                    <th>Category</th>
                                                     <th>Active / Inactive</th>
                                                     <th>Status</th>
                                                     <th>Actions</th>
@@ -82,8 +106,8 @@
                                                         @if($showShopColumn)
                                                             <td>{{ $subcategory->shop?->name ?: '-' }}</td>
                                                         @endif
-                                                        <td>{{ $subcategory->category?->name ?: '-' }}</td>
                                                         <td>{{ $subcategory->name }}</td>
+                                                        <td>{{ $subcategory->category?->name ?: '-' }}</td>
                                                         <td>
                                                             @can('update', $subcategory)
                                                                 <div class="d-inline-flex align-items-center status-switch-wrapper">
@@ -158,8 +182,12 @@
 
             const isSuperAdmin = {{ $isSuperAdmin ? 'true' : 'false' }};
             const selectedShopId = Number("{{ (int) ($selectedShopId ?? 0) }}");
+            const selectedCategoryId = Number("{{ $selectedCategoryId }}");
+            const hasSearch = "{{ $search !== '' ? 'true' : 'false' }}" === 'true';
             const sortOrderColumnIndex = 1;
-            const canReorder = !isSuperAdmin || selectedShopId > 0;
+            const canReorder =
+                selectedCategoryId > 0 &&
+                !hasSearch;
 
             function fixHelperWidths(e, tr) {
                 const $originals = tr.children();
@@ -202,7 +230,8 @@
                             data: {
                                 _token: "{{ csrf_token() }}",
                                 subcategory_ids: subCategoryIds,
-                                shop_id: shopId
+                                shop_id: shopId,
+                                category_id: selectedCategoryId
                             },
                             success: function() {
                                 Toast.fire({
@@ -259,6 +288,43 @@
         });
     </script>
     <style>
+        .subcategory-info-tooltip {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            cursor: help;
+        }
+
+        .subcategory-info-tooltip__content {
+            position: absolute;
+            left: calc(100% + 8px);
+            top: 50%;
+            transform: translateY(-50%);
+            min-width: 240px;
+            max-width: 280px;
+            padding: 8px 10px;
+            border-radius: 6px;
+            background: #fff;
+            color: #111827;
+            font-size: 14px;
+            font-weight: 600;
+            line-height: 1.4;
+            white-space: normal;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            z-index: 20;
+            border: 1px solid #d1d5db;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+            transition: opacity 0.15s ease;
+        }
+
+        .subcategory-info-tooltip:hover .subcategory-info-tooltip__content,
+        .subcategory-info-tooltip:focus .subcategory-info-tooltip__content {
+            opacity: 1;
+            visibility: visible;
+        }
+
         .drag-handle {
             cursor: grab;
             color: #6c757d;

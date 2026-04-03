@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 use App\Http\Resources\ShopResource;
-
 use App\Models\Shop;
+use Illuminate\Http\Request;
 
 class HomeController extends Controller
 {
@@ -22,13 +22,35 @@ class HomeController extends Controller
      *
      * @return \Illuminate\Contracts\Support\Renderable
      */
-    public function index()
+    public function index(Request $request)
     {
+        $resolvedShop = $request->attributes->get('shop');
+        $shopId = $resolvedShop?->id ?: $request->integer('shop_id');
+
         $shop = Shop::query()
+            ->where([
+                'is_active' => 1,
+                'id' => $shopId,
+            ])
             ->with([
-                'categories' => fn ($query) => $query->orderBy('sort_order'),
+                'categories' => fn ($query) => $query
+                    ->where('is_active', 1)
+                    ->orderBy('sort_order')
+                    ->with([
+                        'subcategories' => fn ($subCategoryQuery) => $subCategoryQuery
+                            ->where('is_active', 1)
+                            ->orderBy('sort_order')
+                            ->with([
+                                'products' => fn ($productQuery) => $productQuery
+                                    ->where('is_active', 1)
+                                    ->orderBy('sort_order'),
+                            ]),
+                    ]),
             ])
             ->first();
-        return view('home', ['shop' => $shop ? ShopResource::make($shop)->resolve() : null,]);
+
+        return view('home', [
+            'shop' => $shop ? ShopResource::make($shop)->resolve() : null,
+        ]);
     }
 }
