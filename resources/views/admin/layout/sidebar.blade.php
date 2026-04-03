@@ -23,6 +23,9 @@
         $productRoute = $currentShop
             ? route('admin.shop.product.index', $shopRouteValue)
             : route('product.index');
+        $legalPageRoute = $currentShop
+            ? route('admin.shop.legal-page.index', $shopRouteValue)
+            : '#';
     @endphp
 
     <a href="{{ $dashboardRoute }}" class="brand-link" style="text-decoration: none;">
@@ -40,6 +43,7 @@
                         'categoryRoute' => $categoryRoute,
                         'subCategoryRoute' => $subCategoryRoute,
                         'productRoute' => $productRoute,
+                        'legalPageRoute' => $legalPageRoute,
                         'selectedShopId' => $selectedShopId,
                     ])
                 @elseif($currentUser?->role === Constants::USER_TYPE_SHOP_ADMIN)
@@ -49,6 +53,7 @@
                         'categoryRoute' => $categoryRoute,
                         'subCategoryRoute' => $subCategoryRoute,
                         'productRoute' => $productRoute,
+                        'legalPageRoute' => $legalPageRoute,
                     ])
                 @endif
         </ul>

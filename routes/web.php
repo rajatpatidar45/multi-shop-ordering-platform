@@ -7,6 +7,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ShopController;
 use App\Http\Controllers\SubCategoryController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ShopLegalPageController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -77,6 +78,12 @@ Route::get('/login', function () {
 
         Route::prefix('shops/{shop}')->middleware('admin.shop.context')->group(function () {
             Route::get('/', [DashboardController::class, 'shopAction'])->name('admin.shop.dashboard');
+
+            Route::prefix('legal-pages')->group(function () {
+                Route::get('/', [ShopLegalPageController::class, 'indexByShop'])->name('admin.shop.legal-page.index')->can('viewAny', \App\Models\ShopLegalPage::class);
+                Route::get('/{type}/edit', [ShopLegalPageController::class, 'editForShop'])->name('admin.shop.legal-page.edit')->can('viewAny', \App\Models\ShopLegalPage::class);
+                Route::post('/{type}/update', [ShopLegalPageController::class, 'updateForShop'])->name('admin.shop.legal-page.update')->can('viewAny', \App\Models\ShopLegalPage::class);
+            });
 
             Route::prefix('categories')->group(function () {
                 Route::get('/', [CategoryController::class, 'indexByShop'])->name('admin.shop.category.index')->can('viewAny', \App\Models\Category::class);
