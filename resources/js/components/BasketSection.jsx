@@ -1,6 +1,6 @@
 import BasketCard from "./BasketCard";
 
-export default function BasketSection({ section, onAddToCart }) {
+export default function BasketSection({ section, onAddToCart, selectedProducts = [] }) {
   const gridClass =
     section.forceThreeColumns
       ? "grid gap-3 items-stretch sm:grid-cols-1 lg:grid-cols-3"
@@ -14,9 +14,21 @@ export default function BasketSection({ section, onAddToCart }) {
         {section.title}
       </legend>
       <div className={gridClass}>
-        {section.products.map((product) => (
-          <BasketCard key={product.name} product={product} onAddToCart={onAddToCart} />
-        ))}
+        {section.products.map((product, index) => {
+          const isSelected = selectedProducts.some((p) => p.name === product.name);
+          const selectionNumber = isSelected ? 1 : null;
+          
+          return (
+            <div key={product.name}>
+              <BasketCard
+                product={product}
+                onAddToCart={onAddToCart}
+                isSelected={isSelected}
+                selectionNumber={isSelected ? selectionNumber : null}
+              />
+            </div>
+          );
+        })}
       </div>
     </fieldset>
   );

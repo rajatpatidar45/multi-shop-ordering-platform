@@ -1,10 +1,10 @@
-import React, {useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import heroImage from "../../assets/hero-jumbo-DpgrE-BH.jpg";
 import BasketSection from "../components/BasketSection";
-import DonutSlider from "../components/DonutSlider";
-import { MinusIcon, PlusIcon } from "../components/icons";
-import { BASKET_SECTIONS, DONUT_PRICE, DONUT_THEMES, clamp, formatCurrency } from "../data";
+import OrderCheckoutForm from "../components/OrderCheckoutForm";
+import { DONUT_PRICE,formatCurrency } from "../data";
+import { ShopHomeData } from "../helper/Constant";
+import APIClient from "../api/ApiClient";
 
 function ShoppingBagIcon() {
   return (
@@ -61,28 +61,197 @@ function getProductUnitPrice(product) {
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 
-const DEFAULT_EXTRA_OPTIONS = [
-  { name: "Vers geperst sinaasappelsap (1,5L)", price: 1.99 },
-  { name: "Vers afgebakken ontbijtspek", price: 2.0 },
-  { name: "4 plakjes zalm", price: 2.0 },
+const DONUT_TAB_NAME_PATTERN = /donut/i;
+const PICKUP_TIME_OPTIONS = [
+  "7:00",
+  "7:30",
+  "8:00",
+  "8:30",
+  "9:00",
+  "9:30",
+  "10:00",
+  "Tussen 10:00 en 12:00",
 ];
 
-const DEFAULT_HERO_DESCRIPTION =
-  "Ontdek ons heerlijk assortiment voor elk moment. Bestel eenvoudig online en wij zorgen dat jouw bestelling vers en met zorg voor je klaarstaat.";
+function createTabKey(value) {
+  return String(value)
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-]/g, "");
+}
 
-function parseExtraCount(extraOptionsLabel) {
-  const match = extraOptionsLabel?.match(/(\d+)/);
-  return match ? Number.parseInt(match[1], 10) : 0;
+function getTabTypeFromName(name) {
+  return DONUT_TAB_NAME_PATTERN.test(name) ? "donuts" : "basket";
+}
+
+function parsePriceToNumber(priceText) {
+  const numericText = String(priceText ?? "").match(/\d+(?:[.,]\d+)?/)?.[0] ?? "0";
+  const parsed = Number.parseFloat(numericText.replace(",", "."));
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function splitProductContent(content) {
+  if (Array.isArray(content)) {
+    return content.map((line) => String(line).trim()).filter(Boolean);
+  }
+
+  if (typeof content !== "string") {
+    return [];
+  }
+
+  return content
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function getProductExtrasFromGroups(optionGroups) {
+  const groups = Array.isArray(optionGroups) ? optionGroups : [];
+  return groups.flatMap((group) => {
+    const values = Array.isArray(group?.values) ? group.values : [];
+    return values.map((value) => ({
+      name: value?.name,
+      price: parsePriceToNumber(value?.price),
+    }));
+  });
+}
+
+function createPickupWindow(pickupStartDate, pickupEndDate) {
+  if (!pickupStartDate && !pickupEndDate) {
+    return "";
+  }
+
+  const formatDate = (value) =>
+    new Date(value).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+    });
+
+  if (pickupStartDate && pickupEndDate) {
+    return `Pick up ${formatDate(pickupStartDate)} - ${formatDate(pickupEndDate)}`;
+  }
+
+  return `Pick up ${formatDate(pickupStartDate || pickupEndDate)}`;
+}
+
+function mapSubcategoriesToSections(subcategories) {
+  const sourceList = Array.isArray(subcategories) ? subcategories : [];
+
+  return sourceList
+    .map((subcategory) => {
+      const sourceProducts = Array.isArray(subcategory?.products) ? subcategory.products : [];
+      const mappedProducts = sourceProducts.map((product) => {
+        const extras = getProductExtrasFromGroups(product?.option_groups);
+        const basePrice = parsePriceToNumber(product?.price);
+
+        return {
+          id: product?.id,
+          name: product?.name,
+          priceLabel: formatCurrency(basePrice),
+          basePrice,
+          description: product?.short_description,
+          extraOptions:
+            extras.length > 0
+              ? `+ ${extras.length} extra option${extras.length > 1 ? "s" : ""} available`
+              : "",
+          image: product?.image,
+          contents: splitProductContent(product?.content),
+          extras,
+          pickupStartDate: product?.pickup_start_date,
+          pickupEndDate: product?.pickup_end_date,
+          pickupWindow: createPickupWindow(product?.pickup_start_date, product?.pickup_end_date),
+        };
+      });
+
+      return {
+        title: subcategory?.name,
+        widthClass: mappedProducts.length > 2 ? "flex-[3_1_0%]" : "flex-[2_1_0%]",
+        forceThreeColumns: mappedProducts.length > 2,
+        products: mappedProducts,
+      };
+    })
+    .filter((section) => section.products.length > 0);
+}
+
+function startOfLocalDay(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function addDays(date, days) {
+  const result = new Date(date);
+  result.setDate(result.getDate() + days);
+  return startOfLocalDay(result);
+}
+
+function parseYmd(value) {
+  if (!value || typeof value !== "string") {
+    return null;
+  }
+
+  const [yearText, monthText, dayText] = value.split("-");
+  const year = Number.parseInt(yearText, 10);
+  const month = Number.parseInt(monthText, 10);
+  const day = Number.parseInt(dayText, 10);
+
+  if (!year || !month || !day) {
+    return null;
+  }
+
+  return new Date(year, month - 1, day);
+}
+
+function parsePickupDateValue(value) {
+  if (!value) {
+    return null;
+  }
+
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return startOfLocalDay(value);
+  }
+
+  const parsedYmd = parseYmd(String(value));
+  if (parsedYmd && !Number.isNaN(parsedYmd.getTime())) {
+    return startOfLocalDay(parsedYmd);
+  }
+
+  const fallbackDate = new Date(String(value));
+  if (Number.isNaN(fallbackDate.getTime())) {
+    return null;
+  }
+
+  return startOfLocalDay(fallbackDate);
+}
+
+function normalizePickupWindow(startValue, endValue) {
+  let startDate = parsePickupDateValue(startValue);
+  let endDate = parsePickupDateValue(endValue);
+
+  if (!startDate && !endDate) {
+    return null;
+  }
+
+  if (!startDate) {
+    startDate = endDate;
+  }
+
+  if (!endDate) {
+    endDate = startDate;
+  }
+
+  if (startDate > endDate) {
+    return {
+      startDate: endDate,
+      endDate: startDate,
+    };
+  }
+
+  return { startDate, endDate };
 }
 
 function getProductExtras(product) {
   if (Array.isArray(product.extras) && product.extras.length > 0) {
     return product.extras;
-  }
-
-  const count = parseExtraCount(product.extraOptions);
-  if (count > 0) {
-    return DEFAULT_EXTRA_OPTIONS.slice(0, count);
   }
 
   return [];
@@ -102,16 +271,38 @@ function getCartItemLineTotal(item) {
 }
 
 const HomePage = () => {
-  const shopData = (window as any)?.shop_data ?? {};
-  const shopName = shopData?.name || "Jumbo Dilsen-Stokkem";
-  const heroBanner = shopData?.hero_banner || heroImage;
-  const heroHeading = shopData?.hero_heading || `Welkom bij ${shopName}!`;
-  const heroDescription = shopData?.hero_description || DEFAULT_HERO_DESCRIPTION;
-  const heroButtonText = shopData?.hero_button_text || "Bestel nu";
+  const windowShopData = ShopHomeData;
+  const shopData = {
+    ...(windowShopData ?? {}),
+    id: windowShopData?.id,
+  };
+  const shopName = shopData?.name;
+  const heroBanner = shopData?.hero_banner;
+  const heroHeading = shopData?.hero_heading;
+  const heroDescription = shopData?.hero_description;
+  const heroButtonText = shopData?.hero_button_text;
 
-  const [activeTab, setActiveTab] = useState("bestel");
-  const [currentSlide, setCurrentSlide] = useState(1);
-  const [isSubmitted, setIsSubmitted] = useState(false);
+  const orderTabs = useMemo(() => {
+    const categories = Array.isArray(shopData?.categories) ? shopData.categories : [];
+    if (categories.length === 0) {
+      return [];
+    }
+
+    return categories.map((category, index) => {
+      const rawLabel = typeof category?.name === "string" ? category.name.trim() : "";
+      const label = rawLabel;
+      const categoryKey = createTabKey(category?.id ?? label);
+      return {
+        key: `tab-${index + 1}-${categoryKey}`,
+        label,
+        type: getTabTypeFromName(label),
+        categoryId: category?.id ?? null,
+      };
+    });
+  }, [shopData?.categories]);
+
+  const [activeTab, setActiveTab] = useState(() => orderTabs[0]?.key);
+  const [subcategoryData, setSubcategoryData] = useState([]);
 
   const [showOrderSection, setShowOrderSection] = useState(false);
   const [cartItems, setCartItems] = useState([]);
@@ -120,7 +311,7 @@ const HomePage = () => {
     email: "",
     phone: "",
     pickupDate: "",
-    pickupTime: "",
+    pickupTime: PICKUP_TIME_OPTIONS[0],
     note: "",
   });
 
@@ -133,10 +324,198 @@ const HomePage = () => {
     pickupDate: "",
     note: "",
   });
+  const todayDate = useMemo(() => startOfLocalDay(new Date()), []);
+  const nextDayDate = useMemo(() => addDays(todayDate, 1), [todayDate]);
+  const minimumPickupDate = useMemo(() => addDays(todayDate, 3), [todayDate]);
+  const selectedPickupDate = useMemo(() => parseYmd(orderFormData.pickupDate), [orderFormData.pickupDate]);
+  const pickupDateAvailability = useMemo(() => {
+    const productWindows = [];
+    let hasItemWithoutPickupWindow = false;
+
+    cartItems.forEach((item) => {
+      const pickupWindow = normalizePickupWindow(item?.pickupStartDate, item?.pickupEndDate);
+      if (!pickupWindow) {
+        hasItemWithoutPickupWindow = true;
+        return;
+      }
+
+      productWindows.push(pickupWindow);
+    });
+
+    if (productWindows.length === 0) {
+      return {
+        allowedStartDate: minimumPickupDate,
+        allowedEndDate: null,
+        hasProductWindow: false,
+        hasItemWithoutPickupWindow: hasItemWithoutPickupWindow || cartItems.length > 0,
+        hasSelectableDates: true,
+      };
+    }
+
+    const intersectionStart = productWindows.reduce(
+      (latestDate, window) => (window.startDate > latestDate ? window.startDate : latestDate),
+      productWindows[0].startDate,
+    );
+    const intersectionEnd = productWindows.reduce(
+      (earliestDate, window) => (window.endDate < earliestDate ? window.endDate : earliestDate),
+      productWindows[0].endDate,
+    );
+    const leadTimeStart = hasItemWithoutPickupWindow ? minimumPickupDate : nextDayDate;
+    const allowedStartDate = intersectionStart > leadTimeStart ? intersectionStart : leadTimeStart;
+    const hasSelectableDates = allowedStartDate <= intersectionEnd;
+
+    return {
+      allowedStartDate,
+      allowedEndDate: intersectionEnd,
+      hasProductWindow: true,
+      hasItemWithoutPickupWindow,
+      hasSelectableDates,
+    };
+  }, [cartItems, minimumPickupDate, nextDayDate]);
+  const isSelectedPickupDateAllowed = useMemo(() => {
+    if (!selectedPickupDate || !pickupDateAvailability.hasSelectableDates) {
+      return false;
+    }
+
+    const day = startOfLocalDay(selectedPickupDate);
+    if (day < pickupDateAvailability.allowedStartDate) {
+      return false;
+    }
+
+    if (pickupDateAvailability.allowedEndDate && day > pickupDateAvailability.allowedEndDate) {
+      return false;
+    }
+
+    return true;
+  }, [selectedPickupDate, pickupDateAvailability]);
+  const pickupRangeHint = useMemo(() => {
+    if (!pickupDateAvailability.hasProductWindow) {
+      return "Bestel minstens 3 dagen van tevoren.";
+    }
+
+    if (!pickupDateAvailability.hasSelectableDates) {
+      return "Voor de gekozen producten is geen gezamenlijke afhaaldatum beschikbaar.";
+    }
+
+    const startLabel = pickupDateAvailability.allowedStartDate.toLocaleDateString("nl-BE");
+    const endDate = pickupDateAvailability.allowedEndDate;
+
+    if (!endDate) {
+      return `Beschikbare datum vanaf ${startLabel}.`;
+    }
+
+    const endLabel = endDate.toLocaleDateString("nl-BE");
+    if (startLabel === endLabel) {
+      return `Beschikbare datum: ${startLabel}.`;
+    }
+
+    if (pickupDateAvailability.hasItemWithoutPickupWindow) {
+      return `Beschikbare data: ${startLabel} t/m ${endLabel} (minstens 3 dagen vooraf).`;
+    }
+
+    return `Beschikbare data: ${startLabel} t/m ${endLabel}.`;
+  }, [pickupDateAvailability]);
+
+  const activeCategoryId = useMemo(
+    () => orderTabs.find((tab) => tab.key === activeTab)?.categoryId ?? null,
+    [orderTabs, activeTab],
+  );
+  const activeTabType = useMemo(
+    () => orderTabs.find((tab) => tab.key === activeTab)?.type ?? null,
+    [orderTabs, activeTab],
+  );
+
+  useEffect(() => {
+    if (!shopData?.id || !activeCategoryId || activeTabType !== "basket") {
+      setSubcategoryData([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    let isMounted = true;
+    setSubcategoryData([]);
+
+    async function fetchsubcategory() {
+      try {
+        const result = await APIClient.getfetchsubcategory(
+          String(shopData.id),
+          String(activeCategoryId),
+          controller.signal,
+        );
+        if (!isMounted) {
+          return;
+        }
+        const fetchedSubcategories = Array.isArray(result?.data) ? result.data : [];
+        setSubcategoryData(fetchedSubcategories);
+      } catch (error) {
+        if (controller.signal.aborted) {
+          return;
+        }
+        if (isMounted) {
+          setSubcategoryData([]);
+        }
+        console.error("Error fetching subcategory:", error);
+      }
+    }
+
+    fetchsubcategory();
+
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
+  }, [shopData?.id, activeCategoryId, activeTabType]);
 
   useEffect(() => {
     document.title = "Cadeaumanden - Jumbo Dilsen-Stokkem";
   }, []);
+
+  useEffect(() => {
+    if (!showOrderSection || cartItems.length === 0) {
+      return;
+    }
+
+    if (!orderFormData.pickupDate || isSelectedPickupDateAllowed) {
+      return;
+    }
+
+    setOrderFormData((prev) => {
+      if (!prev.pickupDate) {
+        return prev;
+      }
+
+      return {
+        ...prev,
+        pickupDate: "",
+      };
+    });
+  }, [
+    showOrderSection,
+    cartItems.length,
+    isSelectedPickupDateAllowed,
+    orderFormData.pickupDate,
+  ]);
+
+  useEffect(() => {
+    if (orderTabs.length === 0) {
+      if (activeTab !== "") {
+        setActiveTab("");
+      }
+      return;
+    }
+
+    const hasActiveTab = orderTabs.some((tab) => tab.key === activeTab);
+    if (!hasActiveTab) {
+      setActiveTab(orderTabs[0].key);
+    }
+  }, [orderTabs, activeTab]);
+
+  const activeTabConfig = useMemo(
+    () => orderTabs.find((tab) => tab.key === activeTab),
+    [orderTabs, activeTab],
+  );
+  const isBasketTabActive = activeTabConfig?.type === "basket";
+  const isDonutTabActive = activeTabConfig?.type === "donuts";
 
   const donutTotalAmount = useMemo(() => orderForm.quantity * DONUT_PRICE, [orderForm.quantity]);
   const formattedDonutTotal = useMemo(() => formatCurrency(donutTotalAmount), [donutTotalAmount]);
@@ -150,34 +529,11 @@ const HomePage = () => {
     () => cartItems.reduce((sum, item) => sum + getCartItemLineTotal(item), 0),
     [cartItems],
   );
+  const basketSections = useMemo(() => mapSubcategoriesToSections(subcategoryData), [subcategoryData]);
 
   const handleScrollToOrder = () => {
     const section = document.getElementById("bestel-section");
     section?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
-  const handlePrevSlide = () => {
-    setCurrentSlide((prev) => (prev - 1 + 2) % 2);
-  };
-
-  const handleNextSlide = () => {
-    setCurrentSlide((prev) => (prev + 1) % 2);
-  };
-
-  const updateField = (field, value) => {
-    setOrderForm((prev) => ({ ...prev, [field]: value }));
-    setIsSubmitted(false);
-  };
-
-  const updateQuantity = (nextValue) => {
-    const safeQuantity = clamp(nextValue, 1, 100);
-    setOrderForm((prev) => ({ ...prev, quantity: safeQuantity }));
-    setIsSubmitted(false);
-  };
-
-  const handleSubmit = (event) => {
-    event.preventDefault();
-    setIsSubmitted(true);
   };
 
   const openOrderSection = (product) => {
@@ -212,25 +568,6 @@ const HomePage = () => {
     });
   };
 
-  const increaseCartQuantity = (name) => {
-    setCartItems((prev) =>
-      prev.map((item) => (item.name === name ? { ...item, quantity: item.quantity + 1 } : item)),
-    );
-  };
-
-  const decreaseCartQuantity = (name) => {
-    setCartItems((prev) => {
-      const next = prev
-        .map((item) => (item.name === name ? { ...item, quantity: item.quantity - 1 } : item))
-        .filter((item) => item.quantity > 0);
-
-      if (next.length === 0) {
-        setShowOrderSection(false);
-      }
-
-      return next;
-    });
-  };
 
   const toggleCartItemExtra = (name, extraIndex) => {
     setCartItems((prev) =>
@@ -256,6 +593,23 @@ const HomePage = () => {
     setOrderFormData((prev) => ({ ...prev, [field]: value }));
   };
 
+  const isPickupDateSelectable = (date) => {
+    if (!pickupDateAvailability.hasSelectableDates) {
+      return false;
+    }
+
+    const day = startOfLocalDay(date);
+    if (day < pickupDateAvailability.allowedStartDate) {
+      return false;
+    }
+
+    if (pickupDateAvailability.allowedEndDate && day > pickupDateAvailability.allowedEndDate) {
+      return false;
+    }
+
+    return true;
+  };
+
   const handleOrderSubmit = (event) => {
     event.preventDefault();
 
@@ -267,7 +621,7 @@ const HomePage = () => {
   };
 
   return (
-    <main>
+    <main className="bg-background">
       <section className="relative min-h-[35vh] flex items-center overflow-hidden">
         <div className="absolute inset-0">
           <img src={heroBanner} alt={shopName} className="w-full h-full object-cover" loading="lazy" />
@@ -292,47 +646,44 @@ const HomePage = () => {
         <div className="container mx-auto px-6">
           <div className="max-w-md mx-auto">
             <div className="flex rounded-lg border border-border overflow-hidden mb-6">
-              <button
-                type="button"
-                onClick={() => setActiveTab("bestel")}
-                className={`flex-1 py-3 text-sm font-bold transition ${
-                  activeTab === "bestel"
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-card text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                Cadeaumanden
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("bestel-donuts")}
-                className={`flex-1 py-3 text-sm font-bold transition ${
-                  activeTab === "bestel-donuts"
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-card text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                Happy Donuts
-              </button>
+              {orderTabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`flex-1 py-3 text-sm font-bold transition ${
+                    activeTab === tab.key
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-card text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
           </div>
         </div>
       </section>
 
       <section className=" bg-background tab-content" id="bestel">
-        {activeTab === "bestel" && (
+        {isBasketTabActive && (
           <div className="container mx-auto px-6">
             <div className="max-w-7xl mx-auto">
               <div className="flex flex-col md:flex-row gap-4 mb-6">
-                {BASKET_SECTIONS.map((section) => (
-                  <BasketSection key={section.title} section={section} onAddToCart={openOrderSection} />
+                {basketSections.map((section) => (
+                  <BasketSection
+                    key={section.title}
+                    section={section}
+                    onAddToCart={openOrderSection}
+                    selectedProducts={cartItems}
+                  />
                 ))}
               </div>
             </div>
           </div>
         )}
 
-        {activeTab === "bestel" && showOrderSection && cartItems.length > 0 && (
+        {isBasketTabActive && showOrderSection && cartItems.length > 0 && (
           <div id="order-section" className="bg-background">
             <div className="container mx-auto px-6">
               <div className="max-w-md mx-auto mb-6">
@@ -356,7 +707,6 @@ const HomePage = () => {
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="font-semibold text-foreground text-sm">{item.name}</p>
-                            <p className="text-xs text-muted-foreground mt-1">Aantal: {item.quantity}</p>
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
@@ -380,7 +730,11 @@ const HomePage = () => {
                               return (
                                 <label
                                   key={`${item.name}-${extra.name}`}
-                                  className="flex items-center gap-2.5 rounded-lg border p-2 cursor-pointer text-xs transition border-border hover:border-primary/30"
+                                  className={`flex items-center gap-2.5 rounded-lg border p-2 cursor-pointer text-xs transition ${
+                                    isChecked
+                                      ? "border-primary bg-primary/5 shadow-sm"
+                                      : "border-border hover:border-primary/30"
+                                  }`}
                                 >
                                   <button
                                     type="button"
@@ -389,10 +743,27 @@ const HomePage = () => {
                                     data-state={dataState}
                                     value="on"
                                     onClick={() => toggleCartItemExtra(item.name, index)}
-                                    className={`peer h-4 w-4 shrink-0 rounded-sm border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
-                                      isChecked ? "bg-primary border-primary text-primary-foreground" : ""
-                                    }`}
-                                  />
+                                    className="peer h-4 w-4 shrink-0 rounded-full border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=checked]:text-primary-foreground"
+                                  >
+                                    {isChecked && (
+                                      <span className="flex items-center justify-center text-current pointer-events-none">
+                                        <svg
+                                          xmlns="http://www.w3.org/2000/svg"
+                                          width="24"
+                                          height="24"
+                                          viewBox="0 0 24 24"
+                                          fill="none"
+                                          stroke="currentColor"
+                                          strokeWidth="2"
+                                          strokeLinecap="round"
+                                          strokeLinejoin="round"
+                                          className="h-4 w-4 text-secondary"
+                                        >
+                                          <path d="M20 6 9 17l-5-5" />
+                                        </svg>
+                                      </span>
+                                    )}
+                                  </button>
                                   <span className="flex-1">{extra.name}</span>
                                   <span className="font-bold text-secondary">
                                     +{formatCurrency(extra.price)}
@@ -402,25 +773,6 @@ const HomePage = () => {
                             })}
                           </div>
                         )}
-
-                        <div className="mt-2 flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => decreaseCartQuantity(item.name)}
-                            className="w-8 h-8 rounded-lg border border-input bg-background text-foreground flex items-center justify-center hover:bg-muted transition"
-                            aria-label="Aantal verminderen"
-                          >
-                            <MinusIcon className="w-3 h-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => increaseCartQuantity(item.name)}
-                            className="w-8 h-8 rounded-lg border border-input bg-background text-foreground flex items-center justify-center hover:bg-muted transition"
-                            aria-label="Aantal verhogen"
-                          >
-                            <PlusIcon className="w-3 h-3" />
-                          </button>
-                        </div>
                       </div>
                     );
                   })}
@@ -434,307 +786,25 @@ const HomePage = () => {
             </div>
 
             <div className="max-w-md mx-auto px-6 pb-12">
-              <form className="space-y-4" onSubmit={handleOrderSubmit}>
-                <div>
-                  <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-name">
-                    Naam
-                  </label>
-                  <input
-                    id="order-name"
-                    type="text"
-                    placeholder="Volledige naam"
-                    value={orderFormData.name}
-                    onChange={(event) => updateOrderFormField("name", event.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-email">
-                    E-mailadres
-                  </label>
-                  <input
-                    id="order-email"
-                    type="email"
-                    placeholder="jouw@email.be"
-                    value={orderFormData.email}
-                    onChange={(event) => updateOrderFormField("email", event.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-phone">
-                    Telefoonnummer
-                  </label>
-                  <input
-                    id="order-phone"
-                    type="tel"
-                    placeholder="+32 ..."
-                    value={orderFormData.phone}
-                    onChange={(event) => updateOrderFormField("phone", event.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-pickup-date">
-                    Gewenste ophaaldatum
-                  </label>
-                  <input
-                    id="order-pickup-date"
-                    type="date"
-                    value={orderFormData.pickupDate}
-                    onChange={(event) => updateOrderFormField("pickupDate", event.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-pickup-time">
-                    Gewenst afhaaltijdstip
-                  </label>
-                  <select
-                    id="order-pickup-time"
-                    value={orderFormData.pickupTime}
-                    onChange={(event) => updateOrderFormField("pickupTime", event.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                    required
-                  >
-                    <option value="">Kies een tijdstip</option>
-                    <option value="7:00">7:00</option>
-                    <option value="7:30">7:30</option>
-                    <option value="8:00">8:00</option>
-                    <option value="8:30">8:30</option>
-                    <option value="9:00">9:00</option>
-                    <option value="9:30">9:30</option>
-                    <option value="10:00">10:00</option>
-                    <option value="Tussen 10:00 en 12:00">Tussen 10:00 en 12:00</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-note">
-                    Opmerking <span className="text-muted-foreground font-normal">(optioneel)</span>
-                  </label>
-                  <textarea
-                    id="order-note"
-                    placeholder="Bijv. 'Graag een kaartje met Gelukkige Verjaardag'"
-                    rows={2}
-                    value={orderFormData.note}
-                    onChange={(event) => updateOrderFormField("note", event.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
-                  />
-                </div>
-
-                <p className="text-xs text-muted-foreground text-center">
-                  Bestellingen zijn niet annuleerbaar na betaling.
-                </p>
-
-                <button
-                  type="submit"
-                  className="w-full bg-primary hover:bg-accent text-primary-foreground font-bold py-3 rounded-lg transition disabled:opacity-60 flex items-center justify-center gap-2"
-                >
-                  Afrekenen - {formatCurrency(cartTotal)}
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {activeTab === "bestel-donuts" && (
-          <div id="bestel-donuts" className="py-12 bg-background tab-content">
-            <div className="container mx-auto px-6">
-              <div className="relative max-w-2xl mx-auto">
-                {orderForm.theme !== "" && (
-                  <DonutSlider
-                    currentSlide={currentSlide}
-                    onPrev={handlePrevSlide}
-                    onNext={handleNextSlide}
-                    isMobile={false}
-                  />
-                )}
-                <div className="bg-card rounded-xl border border-border p-6 mb-6">
-                  <h3 className="text-lg font-bold text-card-foreground mb-1">Happy Donuts</h3>
-                  <p className="text-muted-foreground text-sm mb-3">
-                    Bestel nu vers gemaakte donuts, gemaakt door onze eigen chocolatier
-                  </p>
-                  <p className="text-xl font-bold text-secondary">
-                    {formatCurrency(DONUT_PRICE)} <span className="text-sm font-normal text-muted-foreground">per stuk</span>
-                  </p>
-                </div>
-
-                {orderForm.theme !== "" && (
-                  <DonutSlider
-                    currentSlide={currentSlide}
-                    onPrev={handlePrevSlide}
-                    onNext={handleNextSlide}
-                    isMobile
-                  />
-                )}
-
-                <form className="space-y-4" onSubmit={handleSubmit}>
-                  <div>
-                    <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="theme">
-                      Thema
-                    </label>
-                    <select
-                      id="theme"
-                      value={orderForm.theme}
-                      onChange={(event) => updateField("theme", event.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                      required
-                    >
-                      <option value="">Kies een thema</option>
-                      {DONUT_THEMES.map((themeOption) => (
-                        <option key={themeOption} value={themeOption}>
-                          {themeOption}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {orderForm.theme !== "" && (
-                    <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
-                      <div>
-                        <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="quantity">
-                          Aantal donuts
-                        </label>
-                        <div className="flex items-center gap-3">
-                          <button
-                            type="button"
-                            onClick={() => updateQuantity(orderForm.quantity - 1)}
-                            className="w-10 h-10 rounded-lg border border-input bg-background text-foreground flex items-center justify-center hover:bg-muted transition"
-                            aria-label="Aantal verminderen"
-                          >
-                            <MinusIcon className="w-4 h-4" />
-                          </button>
-                          <input
-                            id="quantity"
-                            type="number"
-                            min="1"
-                            max="100"
-                            value={orderForm.quantity}
-                            onChange={(event) => {
-                              const value = Number.parseInt(event.target.value, 10);
-                              updateQuantity(Number.isNaN(value) ? 1 : value);
-                            }}
-                            className="w-16 text-center text-xl font-bold text-foreground border border-input rounded-lg bg-background py-1 focus:outline-none focus:ring-2 focus:ring-ring [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => updateQuantity(orderForm.quantity + 1)}
-                            className="w-10 h-10 rounded-lg border border-input bg-background text-foreground flex items-center justify-center hover:bg-muted transition disabled:opacity-40"
-                            aria-label="Aantal verhogen"
-                          >
-                            <PlusIcon className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="name">
-                          Naam
-                        </label>
-                        <input
-                          id="name"
-                          type="text"
-                          placeholder="Volledige naam"
-                          value={orderForm.name}
-                          onChange={(event) => updateField("name", event.target.value)}
-                          className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                          required
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="email">
-                          E-mailadres
-                        </label>
-                        <input
-                          id="email"
-                          type="email"
-                          placeholder="jouw@email.be"
-                          value={orderForm.email}
-                          onChange={(event) => updateField("email", event.target.value)}
-                          className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                          required
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="phone">
-                          Telefoonnummer
-                        </label>
-                        <input
-                          id="phone"
-                          type="tel"
-                          placeholder="+32 ..."
-                          value={orderForm.phone}
-                          onChange={(event) => updateField("phone", event.target.value)}
-                          className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                          required
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="pickupDate">
-                          Gewenste ophaaldatum
-                        </label>
-                        <input
-                          id="pickupDate"
-                          type="date"
-                          value={orderForm.pickupDate}
-                          onChange={(event) => updateField("pickupDate", event.target.value)}
-                          className="w-full px-3 py-2 rounded-lg border border-input bg-background text-left focus:outline-none focus:ring-2 focus:ring-ring transition text-foreground"
-                          required
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="note">
-                          Opmerking <span className="text-muted-foreground font-normal">(optioneel)</span>
-                        </label>
-                        <textarea
-                          id="note"
-                          placeholder="Bijv. 'Graag extra chocolade topping'"
-                          rows={2}
-                          value={orderForm.note}
-                          onChange={(event) => updateField("note", event.target.value)}
-                          className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
-                        />
-                      </div>
-
-                      <p className="text-xs text-muted-foreground text-center">
-                        Bestellingen zijn niet annuleerbaar na betaling.
-                      </p>
-
-                      {isSubmitted && (
-                        <p className="text-sm text-center text-green-700">
-                          Bedankt! Je aanvraag is lokaal opgeslagen voor verwerking.
-                        </p>
-                      )}
-
-                      <button
-                        type="submit"
-                        className="w-full bg-primary hover:bg-accent text-primary-foreground font-bold py-3 rounded-lg transition disabled:opacity-60 flex items-center justify-center gap-2"
-                      >
-                        Afrekenen - {formattedDonutTotal}
-                      </button>
-                    </div>
-                  )}
-                </form>
-              </div>
+              <OrderCheckoutForm
+                orderFormData={orderFormData}
+                onFieldChange={updateOrderFormField}
+                onSubmit={handleOrderSubmit}
+                selectedPickupDate={selectedPickupDate}
+                minimumPickupDate={minimumPickupDate}
+                todayDate={todayDate}
+                isPickupDateSelectable={isPickupDateSelectable}
+                pickupRangeHint={pickupRangeHint}
+                pickupTimeOptions={PICKUP_TIME_OPTIONS}
+                cartTotal={cartTotal}
+                formatCurrency={formatCurrency}
+              />
             </div>
           </div>
         )}
       </section>
 
-      <footer className="py-6 border-t border-border">
+      <footer className="py-6 border-t border-border bg-background">
         <div className="container mx-auto px-6">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <p className="text-sm text-muted-foreground">© 2026 Jumbo Dilsen-Stokkem - Cadeaumanden</p>
