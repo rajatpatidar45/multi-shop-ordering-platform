@@ -1,10 +1,9 @@
-import React, {useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import heroImage from "../../assets/hero-jumbo-DpgrE-BH.jpg";
 import BasketSection from "../components/BasketSection";
-import { MinusIcon, PlusIcon } from "../components/icons";
-import { DONUT_PRICE, DONUT_THEMES, clamp, formatCurrency } from "../data";
-import { LOCAL_SHOP_ID, ShopHomeData } from "../helper/Constant";
+import OrderCheckoutForm from "../components/OrderCheckoutForm";
+import { DONUT_PRICE,formatCurrency } from "../data";
+import { ShopHomeData } from "../helper/Constant";
 import APIClient from "../api/ApiClient";
 
 function ShoppingBagIcon() {
@@ -51,44 +50,6 @@ function TrashIcon() {
   );
 }
 
-function ChevronLeftIcon({ className = "w-4 h-4" }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="m15 18-6-6 6-6" />
-    </svg>
-  );
-}
-
-function ChevronRightIcon({ className = "w-4 h-4" }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="m9 18 6-6-6-6" />
-    </svg>
-  );
-}
-
 function getProductUnitPrice(product) {
   if (typeof product.basePrice === "number") {
     return product.basePrice;
@@ -101,7 +62,16 @@ function getProductUnitPrice(product) {
 }
 
 const DONUT_TAB_NAME_PATTERN = /donut/i;
-const WEEKDAY_LABELS = ["ma", "di", "wo", "do", "vr", "za", "zo"];
+const PICKUP_TIME_OPTIONS = [
+  "7:00",
+  "7:30",
+  "8:00",
+  "8:30",
+  "9:00",
+  "9:30",
+  "10:00",
+  "Tussen 10:00 en 12:00",
+];
 
 function createTabKey(value) {
   return String(value)
@@ -141,7 +111,7 @@ function getProductExtrasFromGroups(optionGroups) {
   return groups.flatMap((group) => {
     const values = Array.isArray(group?.values) ? group.values : [];
     return values.map((value) => ({
-      name: value?.name || "Extra optie",
+      name: value?.name,
       price: parsePriceToNumber(value?.price),
     }));
   });
@@ -177,25 +147,25 @@ function mapSubcategoriesToSections(subcategories) {
 
         return {
           id: product?.id,
-          name: product?.name || "Product",
+          name: product?.name,
           priceLabel: formatCurrency(basePrice),
           basePrice,
-          description: product?.short_description || "",
+          description: product?.short_description,
           extraOptions:
             extras.length > 0
               ? `+ ${extras.length} extra option${extras.length > 1 ? "s" : ""} available`
               : "",
-          image: product?.image || heroImage,
+          image: product?.image,
           contents: splitProductContent(product?.content),
           extras,
-          pickupStartDate: product?.pickup_start_date || "",
-          pickupEndDate: product?.pickup_end_date || "",
+          pickupStartDate: product?.pickup_start_date,
+          pickupEndDate: product?.pickup_end_date,
           pickupWindow: createPickupWindow(product?.pickup_start_date, product?.pickup_end_date),
         };
       });
 
       return {
-        title: subcategory?.name || "Subcategorie",
+        title: subcategory?.name,
         widthClass: mappedProducts.length > 2 ? "flex-[3_1_0%]" : "flex-[2_1_0%]",
         forceThreeColumns: mappedProducts.length > 2,
         products: mappedProducts,
@@ -212,13 +182,6 @@ function addDays(date, days) {
   const result = new Date(date);
   result.setDate(result.getDate() + days);
   return startOfLocalDay(result);
-}
-
-function toYmd(date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }
 
 function parseYmd(value) {
@@ -286,37 +249,6 @@ function normalizePickupWindow(startValue, endValue) {
   return { startDate, endDate };
 }
 
-function isSameDay(a, b) {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
-}
-
-function buildCalendarCells(monthDate) {
-  const year = monthDate.getFullYear();
-  const month = monthDate.getMonth();
-  const firstOfMonth = new Date(year, month, 1);
-  const mondayStartIndex = (firstOfMonth.getDay() + 6) % 7;
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const totalCells = Math.ceil((mondayStartIndex + daysInMonth) / 7) * 7;
-  const firstCellDate = new Date(year, month, 1 - mondayStartIndex);
-
-  return Array.from({ length: totalCells }, (_, index) => {
-    const date = new Date(
-      firstCellDate.getFullYear(),
-      firstCellDate.getMonth(),
-      firstCellDate.getDate() + index,
-    );
-
-    return {
-      date,
-      isCurrentMonth: date.getMonth() === month,
-    };
-  });
-}
-
 function getProductExtras(product) {
   if (Array.isArray(product.extras) && product.extras.length > 0) {
     return product.extras;
@@ -342,13 +274,13 @@ const HomePage = () => {
   const windowShopData = ShopHomeData;
   const shopData = {
     ...(windowShopData ?? {}),
-    id: windowShopData?.id ?? LOCAL_SHOP_ID,
+    id: windowShopData?.id,
   };
-  const shopName = shopData?.name || "Jumbo Dilsen-Stokkem";
-  const heroBanner = shopData?.hero_banner || heroImage;
-  const heroHeading = shopData?.hero_heading || `Welkom bij ${shopName}!`;
-  const heroDescription = shopData?.hero_description || "";
-  const heroButtonText = shopData?.hero_button_text || "Bestel nu";
+  const shopName = shopData?.name;
+  const heroBanner = shopData?.hero_banner;
+  const heroHeading = shopData?.hero_heading;
+  const heroDescription = shopData?.hero_description;
+  const heroButtonText = shopData?.hero_button_text;
 
   const orderTabs = useMemo(() => {
     const categories = Array.isArray(shopData?.categories) ? shopData.categories : [];
@@ -358,8 +290,8 @@ const HomePage = () => {
 
     return categories.map((category, index) => {
       const rawLabel = typeof category?.name === "string" ? category.name.trim() : "";
-      const label = rawLabel || `Categorie ${index + 1}`;
-      const categoryKey = createTabKey(category?.id ?? label) || "category";
+      const label = rawLabel;
+      const categoryKey = createTabKey(category?.id ?? label);
       return {
         key: `tab-${index + 1}-${categoryKey}`,
         label,
@@ -369,7 +301,7 @@ const HomePage = () => {
     });
   }, [shopData?.categories]);
 
-  const [activeTab, setActiveTab] = useState(() => orderTabs[0]?.key ?? "");
+  const [activeTab, setActiveTab] = useState(() => orderTabs[0]?.key);
   const [subcategoryData, setSubcategoryData] = useState([]);
 
   const [showOrderSection, setShowOrderSection] = useState(false);
@@ -379,7 +311,7 @@ const HomePage = () => {
     email: "",
     phone: "",
     pickupDate: "",
-    pickupTime: "",
+    pickupTime: PICKUP_TIME_OPTIONS[0],
     note: "",
   });
 
@@ -392,17 +324,10 @@ const HomePage = () => {
     pickupDate: "",
     note: "",
   });
-  const [isPickupCalendarOpen, setIsPickupCalendarOpen] = useState(false);
-  const [pickupCalendarPlacement, setPickupCalendarPlacement] = useState("bottom");
-  const pickupCalendarRef = useRef(null);
   const todayDate = useMemo(() => startOfLocalDay(new Date()), []);
   const nextDayDate = useMemo(() => addDays(todayDate, 1), [todayDate]);
   const minimumPickupDate = useMemo(() => addDays(todayDate, 3), [todayDate]);
   const selectedPickupDate = useMemo(() => parseYmd(orderFormData.pickupDate), [orderFormData.pickupDate]);
-  const [pickupCalendarMonth, setPickupCalendarMonth] = useState(() => {
-    const startDate = parseYmd(orderFormData.pickupDate) ?? minimumPickupDate;
-    return new Date(startDate.getFullYear(), startDate.getMonth(), 1);
-  });
   const pickupDateAvailability = useMemo(() => {
     const productWindows = [];
     let hasItemWithoutPickupWindow = false;
@@ -546,14 +471,6 @@ const HomePage = () => {
   }, []);
 
   useEffect(() => {
-    if (!selectedPickupDate) {
-      return;
-    }
-
-    setPickupCalendarMonth(new Date(selectedPickupDate.getFullYear(), selectedPickupDate.getMonth(), 1));
-  }, [selectedPickupDate]);
-
-  useEffect(() => {
     if (!showOrderSection || cartItems.length === 0) {
       return;
     }
@@ -580,23 +497,6 @@ const HomePage = () => {
   ]);
 
   useEffect(() => {
-    if (!isPickupCalendarOpen) {
-      return;
-    }
-
-    const handleDocumentClick = (event) => {
-      if (pickupCalendarRef.current && !pickupCalendarRef.current.contains(event.target)) {
-        setIsPickupCalendarOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleDocumentClick);
-    return () => {
-      document.removeEventListener("mousedown", handleDocumentClick);
-    };
-  }, [isPickupCalendarOpen]);
-
-  useEffect(() => {
     if (orderTabs.length === 0) {
       if (activeTab !== "") {
         setActiveTab("");
@@ -611,7 +511,7 @@ const HomePage = () => {
   }, [orderTabs, activeTab]);
 
   const activeTabConfig = useMemo(
-    () => orderTabs.find((tab) => tab.key === activeTab) ?? orderTabs[0],
+    () => orderTabs.find((tab) => tab.key === activeTab),
     [orderTabs, activeTab],
   );
   const isBasketTabActive = activeTabConfig?.type === "basket";
@@ -630,33 +530,6 @@ const HomePage = () => {
     [cartItems],
   );
   const basketSections = useMemo(() => mapSubcategoriesToSections(subcategoryData), [subcategoryData]);
-  const pickupCalendarCells = useMemo(() => buildCalendarCells(pickupCalendarMonth), [pickupCalendarMonth]);
-  const pickupCalendarRows = useMemo(() => {
-    const rows = [];
-    for (let index = 0; index < pickupCalendarCells.length; index += 7) {
-      rows.push(pickupCalendarCells.slice(index, index + 7));
-    }
-    return rows;
-  }, [pickupCalendarCells]);
-  const pickupMonthLabel = useMemo(
-    () =>
-      pickupCalendarMonth.toLocaleDateString("nl-BE", {
-        month: "long",
-        year: "numeric",
-      }),
-    [pickupCalendarMonth],
-  );
-  const pickupDateButtonLabel = useMemo(() => {
-    if (!selectedPickupDate) {
-      return "Kies een datum";
-    }
-
-    return selectedPickupDate.toLocaleDateString("nl-BE", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    });
-  }, [selectedPickupDate]);
 
   const handleScrollToOrder = () => {
     const section = document.getElementById("bestel-section");
@@ -695,25 +568,6 @@ const HomePage = () => {
     });
   };
 
-  const increaseCartQuantity = (name) => {
-    setCartItems((prev) =>
-      prev.map((item) => (item.name === name ? { ...item, quantity: item.quantity + 1 } : item)),
-    );
-  };
-
-  const decreaseCartQuantity = (name) => {
-    setCartItems((prev) => {
-      const next = prev
-        .map((item) => (item.name === name ? { ...item, quantity: item.quantity - 1 } : item))
-        .filter((item) => item.quantity > 0);
-
-      if (next.length === 0) {
-        setShowOrderSection(false);
-      }
-
-      return next;
-    });
-  };
 
   const toggleCartItemExtra = (name, extraIndex) => {
     setCartItems((prev) =>
@@ -739,28 +593,6 @@ const HomePage = () => {
     setOrderFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const togglePickupCalendar = () => {
-    if (isPickupCalendarOpen) {
-      setIsPickupCalendarOpen(false);
-      return;
-    }
-
-    const containerRect = pickupCalendarRef.current?.getBoundingClientRect();
-    if (!containerRect) {
-      setPickupCalendarPlacement("bottom");
-      setIsPickupCalendarOpen(true);
-      return;
-    }
-
-    const estimatedPopupHeight = 380;
-    const spaceBelow = window.innerHeight - containerRect.bottom;
-    const spaceAbove = containerRect.top;
-    const shouldOpenTop = spaceBelow < estimatedPopupHeight && spaceAbove > spaceBelow;
-
-    setPickupCalendarPlacement(shouldOpenTop ? "top" : "bottom");
-    setIsPickupCalendarOpen(true);
-  };
-
   const isPickupDateSelectable = (date) => {
     if (!pickupDateAvailability.hasSelectableDates) {
       return false;
@@ -778,16 +610,6 @@ const HomePage = () => {
     return true;
   };
 
-  const handlePickupDateSelect = (date) => {
-    if (!isPickupDateSelectable(date)) {
-      return;
-    }
-
-    updateOrderFormField("pickupDate", toYmd(date));
-    setPickupCalendarMonth(new Date(date.getFullYear(), date.getMonth(), 1));
-    setIsPickupCalendarOpen(false);
-  };
-
   const handleOrderSubmit = (event) => {
     event.preventDefault();
 
@@ -799,7 +621,7 @@ const HomePage = () => {
   };
 
   return (
-    <main>
+    <main className="bg-background">
       <section className="relative min-h-[35vh] flex items-center overflow-hidden">
         <div className="absolute inset-0">
           <img src={heroBanner} alt={shopName} className="w-full h-full object-cover" loading="lazy" />
@@ -849,7 +671,12 @@ const HomePage = () => {
             <div className="max-w-7xl mx-auto">
               <div className="flex flex-col md:flex-row gap-4 mb-6">
                 {basketSections.map((section) => (
-                  <BasketSection key={section.title} section={section} onAddToCart={openOrderSection} />
+                  <BasketSection
+                    key={section.title}
+                    section={section}
+                    onAddToCart={openOrderSection}
+                    selectedProducts={cartItems}
+                  />
                 ))}
               </div>
             </div>
@@ -880,7 +707,6 @@ const HomePage = () => {
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="font-semibold text-foreground text-sm">{item.name}</p>
-                            <p className="text-xs text-muted-foreground mt-1">Aantal: {item.quantity}</p>
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
@@ -904,7 +730,11 @@ const HomePage = () => {
                               return (
                                 <label
                                   key={`${item.name}-${extra.name}`}
-                                  className="flex items-center gap-2.5 rounded-lg border p-2 cursor-pointer text-xs transition border-border hover:border-primary/30"
+                                  className={`flex items-center gap-2.5 rounded-lg border p-2 cursor-pointer text-xs transition ${
+                                    isChecked
+                                      ? "border-primary bg-primary/5 shadow-sm"
+                                      : "border-border hover:border-primary/30"
+                                  }`}
                                 >
                                   <button
                                     type="button"
@@ -913,10 +743,27 @@ const HomePage = () => {
                                     data-state={dataState}
                                     value="on"
                                     onClick={() => toggleCartItemExtra(item.name, index)}
-                                    className={`peer h-4 w-4 shrink-0 rounded-sm border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
-                                      isChecked ? "bg-primary border-primary text-primary-foreground" : ""
-                                    }`}
-                                  />
+                                    className="peer h-4 w-4 shrink-0 rounded-full border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=checked]:text-primary-foreground"
+                                  >
+                                    {isChecked && (
+                                      <span className="flex items-center justify-center text-current pointer-events-none">
+                                        <svg
+                                          xmlns="http://www.w3.org/2000/svg"
+                                          width="24"
+                                          height="24"
+                                          viewBox="0 0 24 24"
+                                          fill="none"
+                                          stroke="currentColor"
+                                          strokeWidth="2"
+                                          strokeLinecap="round"
+                                          strokeLinejoin="round"
+                                          className="h-4 w-4 text-secondary"
+                                        >
+                                          <path d="M20 6 9 17l-5-5" />
+                                        </svg>
+                                      </span>
+                                    )}
+                                  </button>
                                   <span className="flex-1">{extra.name}</span>
                                   <span className="font-bold text-secondary">
                                     +{formatCurrency(extra.price)}
@@ -926,25 +773,6 @@ const HomePage = () => {
                             })}
                           </div>
                         )}
-
-                        <div className="mt-2 flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => decreaseCartQuantity(item.name)}
-                            className="w-8 h-8 rounded-lg border border-input bg-background text-foreground flex items-center justify-center hover:bg-muted transition"
-                            aria-label="Aantal verminderen"
-                          >
-                            <MinusIcon className="w-3 h-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => increaseCartQuantity(item.name)}
-                            className="w-8 h-8 rounded-lg border border-input bg-background text-foreground flex items-center justify-center hover:bg-muted transition"
-                            aria-label="Aantal verhogen"
-                          >
-                            <PlusIcon className="w-3 h-3" />
-                          </button>
-                        </div>
                       </div>
                     );
                   })}
@@ -958,238 +786,25 @@ const HomePage = () => {
             </div>
 
             <div className="max-w-md mx-auto px-6 pb-12">
-              <form className="space-y-4" onSubmit={handleOrderSubmit}>
-                <div>
-                  <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-name">
-                    Naam
-                  </label>
-                  <input
-                    id="order-name"
-                    type="text"
-                    placeholder="Volledige naam"
-                    value={orderFormData.name}
-                    onChange={(event) => updateOrderFormField("name", event.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-email">
-                    E-mailadres
-                  </label>
-                  <input
-                    id="order-email"
-                    type="email"
-                    placeholder="jouw@email.be"
-                    value={orderFormData.email}
-                    onChange={(event) => updateOrderFormField("email", event.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-phone">
-                    Telefoonnummer
-                  </label>
-                  <input
-                    id="order-phone"
-                    type="tel"
-                    placeholder="+32 ..."
-                    value={orderFormData.phone}
-                    onChange={(event) => updateOrderFormField("phone", event.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-pickup-date">
-                    Gewenste ophaaldatum
-                  </label>
-                  <div className="relative" ref={pickupCalendarRef}>
-                    <button
-                      type="button"
-                      className={`w-full px-3 py-2 rounded-lg border border-input bg-background text-left flex items-center gap-2 focus:outline-none focus:ring-2 focus:ring-ring transition ${
-                        selectedPickupDate ? "text-foreground" : "text-muted-foreground"
-                      }`}
-                      aria-haspopup="dialog"
-                      aria-expanded={isPickupCalendarOpen}
-                      aria-controls="order-pickup-calendar"
-                      data-state={isPickupCalendarOpen ? "open" : "closed"}
-                      onClick={togglePickupCalendar}
-                    >
-                      {pickupDateButtonLabel}
-                    </button>
-                    <input
-                      id="order-pickup-date"
-                      value={orderFormData.pickupDate}
-                      onChange={(event) => updateOrderFormField("pickupDate", event.target.value)}
-                      required
-                      tabIndex={-1}
-                      className="sr-only"
-                    />
-
-                    {isPickupCalendarOpen && (
-                      <div
-                        id="order-pickup-calendar"
-                        role="dialog"
-                        className={`absolute left-0 z-[1000] rounded-md border bg-popover text-popover-foreground shadow-md outline-none p-0 min-w-[280px] sm:min-w-[280px] max-w-[calc(100vw-3rem)] bg-white ${
-                          pickupCalendarPlacement === "top" ? "bottom-full mb-2" : "top-full mt-2"
-                        }`}
-                      >
-                        <div className="rdp p-3 pointer-events-auto">
-                          <div className="flex flex-col space-y-4">
-                            <div className="space-y-4">
-                              <div className="flex justify-center pt-1 relative items-center">
-                                <div className="text-sm font-medium capitalize">{pickupMonthLabel}</div>
-                                <div className="space-x-1 flex items-center">
-                                  <button
-                                    type="button"
-                                    aria-label="Vorige maand"
-                                    className="inline-flex items-center justify-center rounded-md text-sm border border-input hover:bg-accent hover:text-accent-foreground h-7 w-7 bg-transparent p-0 opacity-80 hover:opacity-100 absolute left-1"
-                                    onClick={() =>
-                                      setPickupCalendarMonth(
-                                        (prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1),
-                                      )
-                                    }
-                                  >
-                                    <ChevronLeftIcon />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    aria-label="Volgende maand"
-                                    className="inline-flex items-center justify-center rounded-md text-sm border border-input hover:bg-accent hover:text-accent-foreground h-7 w-7 bg-transparent p-0 opacity-80 hover:opacity-100 absolute right-1"
-                                    onClick={() =>
-                                      setPickupCalendarMonth(
-                                        (prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1),
-                                      )
-                                    }
-                                  >
-                                    <ChevronRightIcon />
-                                  </button>
-                                </div>
-                              </div>
-
-                              <table className="w-full border-collapse space-y-1" role="grid">
-                                <thead>
-                                  <tr className="flex">
-                                    {WEEKDAY_LABELS.map((weekday) => (
-                                      <th
-                                        key={weekday}
-                                        scope="col"
-                                        className="text-muted-foreground rounded-md w-9 font-normal text-[0.8rem]"
-                                      >
-                                        {weekday}
-                                      </th>
-                                    ))}
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {pickupCalendarRows.map((week, rowIndex) => (
-                                    <tr key={`week-${rowIndex}`} className="flex w-full mt-2">
-                                      {week.map((cell) => {
-                                        const day = startOfLocalDay(cell.date);
-                                        const isDisabled = !isPickupDateSelectable(day);
-                                        const isSelected = selectedPickupDate ? isSameDay(day, selectedPickupDate) : false;
-                                        const isToday = isSameDay(day, todayDate);
-
-                                        return (
-                                          <td
-                                            key={toYmd(cell.date)}
-                                            className="h-9 w-9 text-center text-sm p-0 relative"
-                                            role="presentation"
-                                          >
-                                            <button
-                                              type="button"
-                                              onClick={() => handlePickupDateSelect(cell.date)}
-                                              disabled={isDisabled}
-                                              aria-disabled={isDisabled}
-                                              className={`inline-flex items-center justify-center rounded-md text-sm h-9 w-9 p-0 font-normal transition ${
-                                                cell.isCurrentMonth ? "text-foreground" : "text-muted-foreground opacity-50"
-                                              } ${
-                                                isSelected
-                                                  ? "bg-accent text-accent-foreground"
-                                                  : isToday
-                                                  ? "bg-accent text-accent-foreground"
-                                                  : isDisabled
-                                                  ? "text-muted-foreground opacity-40 cursor-not-allowed hover:bg-transparent hover:text-muted-foreground"
-                                                  : "hover:bg-accent hover:text-accent-foreground"
-                                              }`}
-                                            >
-                                              {cell.date.getDate()}
-                                            </button>
-                                          </td>
-                                        );
-                                      })}
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
-                          </div>
-                        </div>
-                        <p className="text-xs text-muted-foreground px-3 pb-3">{pickupRangeHint}</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-pickup-time">
-                    Gewenst afhaaltijdstip
-                  </label>
-                  <select
-                    id="order-pickup-time"
-                    value={orderFormData.pickupTime}
-                    onChange={(event) => updateOrderFormField("pickupTime", event.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                    required
-                  >
-                    <option value="">Kies een tijdstip</option>
-                    <option value="7:00">7:00</option>
-                    <option value="7:30">7:30</option>
-                    <option value="8:00">8:00</option>
-                    <option value="8:30">8:30</option>
-                    <option value="9:00">9:00</option>
-                    <option value="9:30">9:30</option>
-                    <option value="10:00">10:00</option>
-                    <option value="Tussen 10:00 en 12:00">Tussen 10:00 en 12:00</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-note">
-                    Opmerking <span className="text-muted-foreground font-normal">(optioneel)</span>
-                  </label>
-                  <textarea
-                    id="order-note"
-                    placeholder="Bijv. 'Graag een kaartje met Gelukkige Verjaardag'"
-                    rows={2}
-                    value={orderFormData.note}
-                    onChange={(event) => updateOrderFormField("note", event.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
-                  />
-                </div>
-
-                <p className="text-xs text-muted-foreground text-center">
-                  Bestellingen zijn niet annuleerbaar na betaling.
-                </p>
-
-                <button
-                  type="submit"
-                  className="w-full bg-primary hover:bg-accent text-primary-foreground font-bold py-3 rounded-lg transition disabled:opacity-60 flex items-center justify-center gap-2"
-                >
-                  Afrekenen - {formatCurrency(cartTotal)}
-                </button>
-              </form>
+              <OrderCheckoutForm
+                orderFormData={orderFormData}
+                onFieldChange={updateOrderFormField}
+                onSubmit={handleOrderSubmit}
+                selectedPickupDate={selectedPickupDate}
+                minimumPickupDate={minimumPickupDate}
+                todayDate={todayDate}
+                isPickupDateSelectable={isPickupDateSelectable}
+                pickupRangeHint={pickupRangeHint}
+                pickupTimeOptions={PICKUP_TIME_OPTIONS}
+                cartTotal={cartTotal}
+                formatCurrency={formatCurrency}
+              />
             </div>
           </div>
         )}
       </section>
 
-      <footer className="py-6 border-t border-border">
+      <footer className="py-6 border-t border-border bg-background">
         <div className="container mx-auto px-6">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <p className="text-sm text-muted-foreground">© 2026 Jumbo Dilsen-Stokkem - Cadeaumanden</p>
