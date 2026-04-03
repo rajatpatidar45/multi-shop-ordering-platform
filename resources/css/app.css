@@ -21,3 +21,27 @@
 .tab-content {
   transition: opacity 0.5s ease;
 }
+
+:root {
+  --color-primary: #eeb717;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #27684a;
+  --color-secondary-foreground: #ffffff;
+  --color-background: #faf8f5;
+  --color-foreground: #000000;
+  --color-card: #ffffff;
+  --color-card-foreground: #000000;
+  --color-muted: #f3f4f6;
+  --color-muted-foreground: #6b7280;
+  --color-accent: #fbbf24;
+  --color-accent-foreground: #ffffff;
+  --color-border: #d1d5db;
+  --color-input: #d1d5db;
+  --color-ring: #eeb717;
+  --color-destructive: #dc2626;
+}
+
+html, body {
+  background-color: var(--color-background);
+  height: 100%;
+}

@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeftIcon, ChevronDownIcon } from "./icons";
+import APIClient from "../api/ApiClient";
+import { LOCAL_SHOP_ID } from "../helper/Constant";
 
 type LegalPageType = "privacy_policy" | "terms_and_conditions";
 
@@ -44,12 +46,12 @@ type LegalSection = {
 
 function formatDate(value?: string | null): string {
   if (!value) {
-    return "26 maart 2026";
+    return "";
   }
 
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    return "26 maart 2026";
+    return "";
   }
 
   return new Intl.DateTimeFormat("nl-BE", {
@@ -95,7 +97,7 @@ function parseLegacySection(section: string, fallbackTitle: string, index: numbe
 }
 
 export default function LegalPageView({ pageType, fallbackTitle, documentTitle }: LegalPageViewProps) {
-  const [page, setPage] = useState<LegalPagePayload | null>(null);
+  const [legalApiResponse, setLegalApiResponse] = useState<LegalPagePayload | null>(null);
   const [openSections, setOpenSections] = useState<number[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -114,17 +116,8 @@ export default function LegalPageView({ pageType, fallbackTitle, documentTitle }
 
         const params = new URLSearchParams({ type: pageType });
 
-        const response = await fetch(`/api/legal-page?${params.toString()}`, {
-          signal: controller.signal,
-          headers: {
-            Accept: "application/json",
-          },
-        });
-
-        const result: LegalPageResponse = await response.json();
-
-        if (!response.ok || !result.success || !result.data) {
-          setPage(null);
+        if (!result || !result.success || !result.data) {
+          setLegalApiResponse(null);
           setErrorMessage(result.message || "Unable to load this page.");
           return;
         }
@@ -141,7 +134,12 @@ export default function LegalPageView({ pageType, fallbackTitle, documentTitle }
           return;
         }
 
-        setPage(null);
+        if ((error as { code?: string })?.code === "ERR_CANCELED") {
+          return;
+        }
+
+        setLegalApiResponse(null);
+        setOpenSections([]);
         setErrorMessage("Unable to load this page.");
       } finally {
         setIsLoading(false);
@@ -183,8 +181,8 @@ export default function LegalPageView({ pageType, fallbackTitle, documentTitle }
           Terug naar de website
         </Link>
 
-        <h1 className="text-3xl font-bold mb-2">{page?.title ?? fallbackTitle}</h1>
-        <p className="text-muted-foreground mb-8">Laatst bijgewerkt: {formatDate(page?.updated_at)}</p>
+        <h1 className="text-3xl font-bold mb-2">{legalApiResponse?.title ?? fallbackTitle}</h1>
+        <p className="text-muted-foreground mb-8">Laatst bijgewerkt: {formatDate(legalApiResponse?.updated_at) || "-"}</p>
 
         {isLoading ? (
           <p className="text-muted-foreground mb-8">Pagina laden...</p>
