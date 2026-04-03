@@ -2,6 +2,7 @@
 
 @section('content')
     @php
+        use App\Models\ShopLegalPage;
         $sections = !empty($sections) ? $sections : [['heading' => '', 'content' => '']];
     @endphp
 
@@ -10,7 +11,7 @@
             <div class="container-fluid px-0">
                 <div class="card">
                     <div class="card-header">
-                        <h5 class="card-title">Edit {{ \App\Models\ShopLegalPage::labelForType($legalPage->type) }}</h5>
+                        <h5 class="card-title">Edit {{ ShopLegalPage::labelForType($legalPage->type) }}</h5>
                         <div class="justify-content-end d-flex">
                             <a href="{{ $backRoute }}" class="btn btn-secondary">Go Back</a>
                         </div>

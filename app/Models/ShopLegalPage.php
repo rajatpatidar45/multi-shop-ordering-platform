@@ -39,8 +39,8 @@ class ShopLegalPage extends Model
     public static function labels(): array
     {
         return [
-            self::TYPE_PRIVACY => 'Privacybeleid',
-            self::TYPE_TERMS => 'Algemene Voorwaarden',
+            self::TYPE_PRIVACY => 'Privacy Policy ',
+            self::TYPE_TERMS => 'Terms and Conditons',
         ];
     }
 

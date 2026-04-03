@@ -20,7 +20,6 @@
                                         <div class="d-flex justify-content-between align-items-start mb-2">
                                             <div>
                                                 <h5 class="mb-1">{{ $legalPage->title ?: \App\Models\ShopLegalPage::labelForType($legalPage->type) }}</h5>
-                                                <div class="text-muted small">{{ \App\Models\ShopLegalPage::labelForType($legalPage->type) }}</div>
                                             </div>
                                             <span class="badge {{ $legalPage->is_active ? 'bg-success' : 'bg-danger' }}">
                                                 {{ $legalPage->is_active ? 'Active' : 'Inactive' }}
