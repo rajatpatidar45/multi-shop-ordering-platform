@@ -45,6 +45,20 @@ const APIClient = {
             throw error;
         }
     },
+
+    orderApi: async (data: any, signal?: AbortSignal) => {
+        try {
+            const url = `${API_BASE_URL}/order`;
+            const response = await axiosInstance.post(url, data, {
+                headers: API_HEADER,
+                signal: signal,
+            });
+            return response.data;
+        } catch (error) {
+            console.error('Error creating order:', error);
+            throw error;
+        }
+    }
 }
 
 export default APIClient;

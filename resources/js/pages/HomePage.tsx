@@ -584,10 +584,10 @@ const HomePage = () => {
   };
 
 
-  const toggleCartItemExtra = (name, extraIndex) => {
+  const toggleCartItemExtra = (name, extraIndex, itemIndex) => {
     setCartItems((prev) =>
-      prev.map((item) => {
-        if (item.name !== name) {
+      prev.map((item, index) => {
+        if (index !== itemIndex || item.name !== name) {
           return item;
         }
 
@@ -716,7 +716,7 @@ const HomePage = () => {
                       key={`${item.name}-${index}`}
                       item={item}
                       onRemove={() => removeCartItem(item.name, index)}
-                      onToggleExtra={toggleCartItemExtra}
+                      onToggleExtra={(name, extraIndex) => toggleCartItemExtra(name, extraIndex, index)}
                       formatCurrency={formatCurrency}
                       getCartItemLineTotal={getCartItemLineTotal}
                       getProductExtras={getProductExtras}
