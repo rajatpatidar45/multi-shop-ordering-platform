@@ -1,7 +1,13 @@
 import React from 'react';
-import PageRouter from './pages/PageRouter';    
+import { ToastContainer } from 'react-toastify';
+import PageRouter from './pages/PageRouter';
 
 function App() {
-    return <PageRouter />;
+    return (
+        <>
+            <PageRouter />
+            <ToastContainer />
+        </>
+    );
 }
 export default App;

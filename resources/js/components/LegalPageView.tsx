@@ -114,15 +114,16 @@ export default function LegalPageView({ pageType, fallbackTitle, documentTitle }
         setIsLoading(true);
         setErrorMessage(null);
 
-        const params = new URLSearchParams({ type: pageType });
+        const shopId = window.shop_data?.id ?? LOCAL_SHOP_ID;
+        const result = await APIClient.getLegalApi(String(shopId), pageType, controller.signal);
 
         if (!result || !result.success || !result.data) {
           setLegalApiResponse(null);
-          setErrorMessage(result.message || "Unable to load this page.");
+          setErrorMessage(result?.message || "Unable to load this page.");
           return;
         }
 
-        setPage(result.data);
+        setLegalApiResponse(result.data);
         const sectionCount =
           result.data.sections?.length && result.data.sections.length > 0
             ? result.data.sections.length
@@ -158,17 +159,17 @@ export default function LegalPageView({ pageType, fallbackTitle, documentTitle }
   };
 
   const parsedSections = useMemo(() => {
-    if (page?.sections && page.sections.length > 0) {
-      return page.sections.map((section, index) => ({
-        title: section.heading || `${page.title ?? fallbackTitle} ${index + 1}`,
+    if (legalApiResponse?.sections && legalApiResponse.sections.length > 0) {
+      return legalApiResponse.sections.map((section, index) => ({
+        title: section.heading || `${legalApiResponse.title ?? fallbackTitle} ${index + 1}`,
         content: section.content || "",
       }));
     }
 
-    return splitSections(page?.content ?? null).map((section, index) =>
-      parseLegacySection(section, page?.title ?? fallbackTitle, index)
+    return splitSections(legalApiResponse?.content ?? null).map((section, index) =>
+      parseLegacySection(section, legalApiResponse?.title ?? fallbackTitle, index)
     );
-  }, [page, fallbackTitle]);
+  }, [legalApiResponse, fallbackTitle]);
 
   return (
     <main className="min-h-screen bg-background">

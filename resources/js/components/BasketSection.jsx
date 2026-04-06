@@ -15,8 +15,9 @@ export default function BasketSection({ section, onAddToCart, selectedProducts =
       </legend>
       <div className={gridClass}>
         {section.products.map((product, index) => {
-          const isSelected = selectedProducts.some((p) => p.name === product.name);
-          const selectionNumber = isSelected ? 1 : null;
+          const matchingItems = selectedProducts.filter((p) => p.name === product.name);
+          const isSelected = matchingItems.length > 0;
+          const selectionNumber = isSelected ? matchingItems.length : null;
           
           return (
             <div key={product.name}>

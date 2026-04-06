@@ -21,7 +21,7 @@ class ProductResource extends JsonResource
             'price' => 'EUR ' . $this->price,
             'short_description' => $this->short_description,
             'content' => $this->content,
-            'image' => $this->image,
+            'image' => 'storage/' . $this->image,
             'pickup_start_date' => $this->pickup_start_date,
             'pickup_end_date' => $this->pickup_end_date,
             'sort_order' => $this->sort_order,

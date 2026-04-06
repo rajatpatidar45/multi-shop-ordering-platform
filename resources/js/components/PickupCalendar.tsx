@@ -101,7 +101,7 @@ const PickupCalendar = ({
         <div className="flex flex-col space-y-4">
           <div className="space-y-4">
             <div className="flex justify-center pt-1 relative items-center">
-              <div className="text-sm font-medium capitalize">{monthLabel}</div>
+              <div className="text-sm font-medium ">{monthLabel}</div>
               <div className="space-x-1 flex items-center">
                 <button
                   type="button"
@@ -156,12 +156,12 @@ const PickupCalendar = ({
                               cell.isCurrentMonth ? "text-foreground" : "text-muted-foreground opacity-50"
                             } ${
                               isSelected
-                                ? "bg-accent text-accent-foreground"
+                                ? "bg-primary text-black"
                                 : isToday
-                                ? "bg-accent text-accent-foreground"
+                                ? "bg-accent text-black text-muted-foreground opacity-40 cursor-not-allowed "
                                 : isDisabled
-                                ? "text-muted-foreground opacity-40 cursor-not-allowed hover:bg-transparent hover:text-muted-foreground"
-                                : "hover:bg-accent hover:text-accent-foreground"
+                                ? "text-muted-foreground opacity-40 cursor-not-allowed hover:bg-transparent"
+                                : "hover:bg-accent"
                             }`}
                           >
                             {cell.date.getDate()}

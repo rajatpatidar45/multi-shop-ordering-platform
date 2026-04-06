@@ -50,7 +50,7 @@ const OrderCheckoutForm = ({
           placeholder="Volledige naam"
           value={orderFormData.name}
           onChange={(event) => onFieldChange("name", event.target.value)}
-          className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+          className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           required
         />
       </div>
@@ -65,7 +65,7 @@ const OrderCheckoutForm = ({
           placeholder="jouw@email.be"
           value={orderFormData.email}
           onChange={(event) => onFieldChange("email", event.target.value)}
-          className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+          className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           required
         />
       </div>
@@ -80,7 +80,7 @@ const OrderCheckoutForm = ({
           placeholder="+32 ..."
           value={orderFormData.phone}
           onChange={(event) => onFieldChange("phone", event.target.value)}
-          className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+          className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           required
         />
       </div>
@@ -111,7 +111,7 @@ const OrderCheckoutForm = ({
           rows={2}
           value={orderFormData.note}
           onChange={(event) => onFieldChange("note", event.target.value)}
-          className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
+          className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
         />
       </div>
 
@@ -119,7 +119,7 @@ const OrderCheckoutForm = ({
 
       <button
         type="submit"
-        className="w-full bg-primary hover:bg-accent text-primary-foreground font-bold py-3 rounded-lg transition disabled:opacity-60 flex items-center justify-center gap-2"
+        className="w-full bg-primary hover:bg-accent font-bold py-3 rounded-lg transition disabled:opacity-60 flex items-center justify-center gap-2"
       >
         Afrekenen - {formatCurrency(cartTotal)}
       </button>
@@ -128,4 +128,3 @@ const OrderCheckoutForm = ({
 };
 
 export default OrderCheckoutForm;
-
