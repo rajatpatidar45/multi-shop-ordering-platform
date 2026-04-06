@@ -101,7 +101,7 @@ const PickupCalendar = ({
         <div className="flex flex-col space-y-4">
           <div className="space-y-4">
             <div className="flex justify-center pt-1 relative items-center">
-              <div className="text-sm font-medium capitalize">{monthLabel}</div>
+              <div className="text-sm font-medium ">{monthLabel}</div>
               <div className="space-x-1 flex items-center">
                 <button
                   type="button"

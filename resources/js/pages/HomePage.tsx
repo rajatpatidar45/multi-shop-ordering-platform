@@ -479,15 +479,16 @@ const HomePage = () => {
         if (!isMounted) {
           return;
         }
-        const fetchedSubcategories = Array.isArray(result?.data) ? result.data : [];
-        setSubcategoryData(fetchedSubcategories);
+        // const fetchedSubcategories = Array.isArray(result?.data) ? result.data : [];
+        setSubcategoryData(result?.data);
       } catch (error) {
         if (controller.signal.aborted) {
           return;
         }
-        if (isMounted) {
-          setSubcategoryData([]);
-        }
+        // if (isMounted) {
+        //   setSubcategoryData([]);
+        // }
+        isMounted && setSubcategoryData([]);
         console.error("Error fetching subcategory:", error);
       }
     }
@@ -500,18 +501,14 @@ const HomePage = () => {
     };
   }, [shopData?.id, activeCategoryId, activeTabType]);
 
-  useEffect(() => {
-    document.title = "Cadeaumanden - Jumbo Dilsen-Stokkem";
-  }, []);
+  // useEffect(() => {
+  //   document.title = "Cadeaumanden - Jumbo Dilsen-Stokkem";
+  // }, []);
 
   useEffect(() => {
-    if (!showOrderSection || cartItems.length === 0) {
-      return;
-    }
+    if (!showOrderSection || cartItems.length === 0) return;
 
-    if (!orderFormData.pickupDate || isSelectedPickupDateAllowed) {
-      return;
-    }
+    if (!orderFormData.pickupDate || isSelectedPickupDateAllowed) return;
 
     setOrderFormData((prev) => {
       if (!prev.pickupDate) {
@@ -549,10 +546,10 @@ const HomePage = () => {
     [orderTabs, activeTab],
   );
   const isBasketTabActive = activeTabConfig?.type === "basket";
-  const isDonutTabActive = activeTabConfig?.type === "donuts";
+  // const isDonutTabActive = activeTabConfig?.type === "donuts";
 
-  const donutTotalAmount = useMemo(() => orderForm.quantity * DONUT_PRICE, [orderForm.quantity]);
-  const formattedDonutTotal = useMemo(() => formatCurrency(donutTotalAmount), [donutTotalAmount]);
+  // const donutTotalAmount = useMemo(() => orderForm.quantity * DONUT_PRICE, [orderForm.quantity]);
+  // const formattedDonutTotal = useMemo(() => formatCurrency(donutTotalAmount), [donutTotalAmount]);
 
   const totalCartQuantity = useMemo(
     () => cartItems.reduce((sum, item) => sum + item.quantity, 0),
@@ -668,7 +665,7 @@ const HomePage = () => {
             <button
               type="button"
               onClick={handleScrollToOrder}
-              className="bg-primary hover:bg-accent text-primary-foreground font-bold px-6 py-3 rounded-lg transition"
+              className="bg-primary hover:bg-accent font-bold px-6 py-3 rounded-xl transition text-black"
             >
               {heroButtonText}
             </button>
@@ -687,7 +684,7 @@ const HomePage = () => {
                   onClick={() => setActiveTab(tab.key)}
                   className={`flex-1 py-3 text-sm font-bold transition ${
                     activeTab === tab.key
-                      ? "bg-primary text-primary-foreground"
+                      ? "bg-primary text-black"
                       : "bg-card text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -699,7 +696,7 @@ const HomePage = () => {
         </div>
       </section>
 
-      <section className=" bg-background tab-content" id="bestel">
+      <section className="pt-10 bg-background tab-content" id="bestel">
         {isBasketTabActive && (
           <div className="container mx-auto px-6">
             <div className="max-w-7xl mx-auto">

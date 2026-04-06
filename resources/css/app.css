@@ -23,7 +23,7 @@
 }
 
 :root {
-  --color-primary: #eeb717;
+  --color-primary: #ffc61a;
   --color-primary-foreground: #ffffff;
   --color-secondary: #27684a;
   --color-secondary-foreground: #ffffff;
@@ -33,10 +33,10 @@
   --color-card-foreground: #000000;
   --color-muted: #f3f4f6;
   --color-muted-foreground: #6b7280;
-  --color-accent: #fbbf24;
+  --color-accent: #D4A817;
   --color-accent-foreground: #ffffff;
-  --color-border: #d1d5db;
-  --color-input: #d1d5db;
+  --color-border: #e7e3da;
+  --color-input: #e7e3da;
   --color-ring: #eeb717;
   --color-destructive: #dc2626;
 }
@@ -44,4 +44,8 @@
 html, body {
   background-color: var(--color-background);
   height: 100%;
+}
+
+.bg-primary\/10 {
+    background-color: #ffc61a1a;
 }
