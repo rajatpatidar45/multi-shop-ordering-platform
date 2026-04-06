@@ -162,10 +162,10 @@ function createPickupWindow(pickupStartDate, pickupEndDate) {
     });
 
   if (pickupStartDate && pickupEndDate) {
-    return `Pick up ${formatDate(pickupStartDate)} - ${formatDate(pickupEndDate)}`;
+    return `Afhalen ${formatDate(pickupStartDate)} - ${formatDate(pickupEndDate)}`;
   }
 
-  return `Pick up ${formatDate(pickupStartDate || pickupEndDate)}`;
+  return `Afhalen ${formatDate(pickupStartDate || pickupEndDate)}`;
 }
 
 function mapSubcategoriesToSections(subcategories) {
@@ -187,7 +187,7 @@ function mapSubcategoriesToSections(subcategories) {
           description: product?.short_description,
           extraOptions:
             extras.length > 0
-              ? `+ ${extras.length} extra option${extras.length > 1 ? "s" : ""} available`
+              ? `+ ${extras.length}  extra opties${extras.length > 1 ? "s" : ""} beschikbaar`
               : "",
           image: product?.image,
           contents: splitProductContent(product?.content),
@@ -429,26 +429,26 @@ const HomePage = () => {
     }
 
     if (!pickupDateAvailability.hasSelectableDates) {
-      return "Voor de gekozen producten is geen gezamenlijke afhaaldatum beschikbaar.";
+      return "Bestel minstens 3 dagen van tevoren.";
     }
 
     const startLabel = pickupDateAvailability.allowedStartDate.toLocaleDateString("nl-BE");
     const endDate = pickupDateAvailability.allowedEndDate;
 
     if (!endDate) {
-      return `Beschikbare datum vanaf ${startLabel}.`;
+      return `Bestel minstens 3 dagen van tevoren.`;
     }
 
     const endLabel = endDate.toLocaleDateString("nl-BE");
     if (startLabel === endLabel) {
-      return `Beschikbare datum: ${startLabel}.`;
+      return `Bestel minstens 3 dagen van tevoren.`;
     }
 
     if (pickupDateAvailability.hasItemWithoutPickupWindow) {
-      return `Beschikbare data: ${startLabel} t/m ${endLabel} (minstens 3 dagen vooraf).`;
+      return `Bestel minstens 3 dagen van tevoren.`;
     }
 
-    return `Beschikbare data: ${startLabel} t/m ${endLabel}.`;
+    return `Bestel minstens 3 dagen van tevoren.`;
   }, [pickupDateAvailability]);
 
   const activeCategoryId = useMemo(
@@ -644,13 +644,13 @@ const HomePage = () => {
           <div className="absolute inset-0 bg-foreground/60" />
         </div>
         <div className="relative z-10 container mx-auto px-6 py-16">
-          <div className="max-w-lg">
+          <div className="max-w-lg home-hero-content">
             <h1 className="text-3xl md:text-5xl font-extrabold text-white mb-3">{heroHeading}</h1>
             <p className="text-white/80 mb-6 max-w-md">{heroDescription}</p>
             <button
               type="button"
               onClick={handleScrollToOrder}
-              className="bg-primary hover:bg-accent font-bold px-6 py-3 rounded-xl transition text-black"
+              className="bg-primary hover:bg-accent font-bold px-6 py-3 rounded-xl transition "
             >
               {heroButtonText}
             </button>

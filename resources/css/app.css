@@ -34,6 +34,7 @@
   --color-muted: #f3f4f6;
   --color-muted-foreground: #6b7280;
   --color-accent: #D4A817;
+  --color-hover: #DCAB18;
   --color-accent-foreground: #ffffff;
   --color-border: #e7e3da;
   --color-input: #e7e3da;
@@ -51,6 +52,12 @@ html, body {
 }
 .bg-primary\/5 {
     background-color: #ffc61a0d;
+}
+.border-primary-40:hover {
+    border-color: #ffc61a66;
+}
+.home-hero-content .bg-accent{
+    background-color: var(--color-hover) !important;
 }
 
 .Toastify__close-button--light {

@@ -50,7 +50,7 @@ export default function CartItemCard({
             return (
               <label
                 key={`${item.name}-${extra.name}`}
-                className={`flex items-center gap-2.5 rounded-lg border p-2 cursor-pointer text-xs transition ${
+                className={`flex items-center gap-2.5 rounded-xl border p-2 cursor-pointer text-xs transition ${
                   isChecked
                     ? "border-primary bg-primary/5 shadow-sm"
                     : "border-border hover:border-primary/30"
@@ -64,7 +64,7 @@ export default function CartItemCard({
                   className="peer h-4 w-4 shrink-0 rounded-full border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=checked]:text-primary-foreground"
                 >
                   {isChecked && (
-                    <span className="flex items-center justify-center text-current pointer-events-none">
+                    <span className="flex items-center bg-primary rounded-full justify-center text-current pointer-events-none">
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
                         width="24"
@@ -75,7 +75,7 @@ export default function CartItemCard({
                         strokeWidth="2"
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        className="h-4 w-4 text-secondary"
+                        className="h-4 w-4 text-black"
                       >
                         <path d="M20 6 9 17l-5-5" />
                       </svg>

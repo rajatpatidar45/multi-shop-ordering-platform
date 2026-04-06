@@ -110,6 +110,7 @@ const PickupDatePicker = ({
     }
 
     return selectedDate.toLocaleDateString("nl-BE", {
+      weekday: "long",
       day: "numeric",
       month: "long",
       year: "numeric",
@@ -156,7 +157,7 @@ const PickupDatePicker = ({
       <div className="relative" ref={containerRef}>
         <button
           type="button"
-          className={`w-full px-3 py-2 rounded-lg border border-input bg-background text-left flex items-center gap-2 focus:outline-none focus:ring-2 focus:ring-ring transition ${
+          className={`w-full px-3 py-2 rounded-xl border border-input bg-background text-left flex items-center gap-2 focus:outline-none focus:ring-2 focus:ring-ring transition ${
             selectedDate ? "text-foreground" : "text-muted-foreground"
           }`}
           aria-haspopup="dialog"

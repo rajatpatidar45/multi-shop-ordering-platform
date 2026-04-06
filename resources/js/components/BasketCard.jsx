@@ -10,7 +10,7 @@ export default function BasketCard({ product, onAddToCart, isSelected, selection
   };
   
   return (
-    <div className={`relative text-left h-full rounded-xl border-2 p-5 transition-all duration-200 flex flex-col ${isSelected ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card hover:border-primary/40"}`}>
+    <div className={`relative text-left h-full rounded-xl border-2 p-5 transition-all duration-200 border-primary-40 flex flex-col ${isSelected ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card hover:border-primary/40"}`}>
       {isSelected && selectionNumber && (
         <div className="absolute top-3 right-3 bg-primary rounded-full w-6 h-6 flex items-center justify-center z-10">
           <span className="text-xs font-bold">{selectionNumber}</span>
@@ -62,7 +62,7 @@ export default function BasketCard({ product, onAddToCart, isSelected, selection
         className="mt-3 w-full flex items-center justify-center gap-1.5 bg-primary  py-2 rounded-xl text-sm font-semibold hover:opacity-90 transition"
       >
         <PlusIcon className="w-4 h-4" />
-        Add
+        Toevoegen
       </button>
     </div>
   );
