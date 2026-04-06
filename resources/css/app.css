@@ -49,3 +49,13 @@ html, body {
 .bg-primary\/10 {
     background-color: #ffc61a1a;
 }
+.bg-primary\/5 {
+    background-color: #ffc61a0d;
+}
+
+.Toastify__close-button--light {
+   display: none !important;
+}
+.Toastify__toast-container .rounded-lg {
+  border-radius: 10px !important;
+}

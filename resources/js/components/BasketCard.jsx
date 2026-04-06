@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronDownIcon, PlusIcon } from "./icons";
+import { showToast } from "./Toaster";
 
 export default function BasketCard({ product, onAddToCart, isSelected, selectionNumber }) {
   const [showContents, setShowContents] = useState(false);
@@ -12,7 +13,7 @@ export default function BasketCard({ product, onAddToCart, isSelected, selection
     <div className={`relative text-left h-full rounded-xl border-2 p-5 transition-all duration-200 flex flex-col ${isSelected ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card hover:border-primary/40"}`}>
       {isSelected && selectionNumber && (
         <div className="absolute top-3 right-3 bg-primary rounded-full w-6 h-6 flex items-center justify-center z-10">
-          <span className="text-xs font-bold text-primary-foreground">{selectionNumber}</span>
+          <span className="text-xs font-bold">{selectionNumber}</span>
         </div>
       )}
       <div className="relative rounded-lg overflow-hidden mb-3 group">
@@ -43,8 +44,8 @@ export default function BasketCard({ product, onAddToCart, isSelected, selection
       {showContents && product.contents && (
         <ul className="space-y-1 mt-2">
           {product.contents.map((item, index) => (
-            <li key={index} className="flex items-center gap-2 text-sm text-card-foreground">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0"></span>
+            <li key={index} className="flex gap-2 text-sm text-card-foreground">
+              <span className="w-1.5 mt-[6px] h-1.5 rounded-full bg-primary shrink-0"></span>
               {item}
             </li>
           ))}
@@ -54,7 +55,10 @@ export default function BasketCard({ product, onAddToCart, isSelected, selection
       <div className="flex-1" />
       <button
         type="button"
-        onClick={handleAdd}
+        onClick={ () => {
+          handleAdd();
+          showToast("Mand toegevoegd aan bestelling");
+        }}
         className="mt-3 w-full flex items-center justify-center gap-1.5 bg-primary  py-2 rounded-xl text-sm font-semibold hover:opacity-90 transition"
       >
         <PlusIcon className="w-4 h-4" />

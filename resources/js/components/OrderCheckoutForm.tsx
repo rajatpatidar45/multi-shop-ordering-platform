@@ -119,7 +119,7 @@ const OrderCheckoutForm = ({
 
       <button
         type="submit"
-        className="w-full bg-primary hover:bg-accent text-primary-foreground font-bold py-3 rounded-lg transition disabled:opacity-60 flex items-center justify-center gap-2"
+        className="w-full bg-primary hover:bg-accent font-bold py-3 rounded-lg transition disabled:opacity-60 flex items-center justify-center gap-2"
       >
         Afrekenen - {formatCurrency(cartTotal)}
       </button>
@@ -128,4 +128,3 @@ const OrderCheckoutForm = ({
 };
 
 export default OrderCheckoutForm;
-

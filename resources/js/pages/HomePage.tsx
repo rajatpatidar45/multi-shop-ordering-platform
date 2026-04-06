@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import BasketSection from "../components/BasketSection";
+import CartItemCard from "../components/CartItemCard";
 import OrderCheckoutForm from "../components/OrderCheckoutForm";
 import { DONUT_PRICE,formatCurrency } from "../data";
 import { ShopHomeData } from "../helper/Constant";
@@ -345,7 +346,7 @@ const HomePage = () => {
     email: "",
     phone: "",
     pickupDate: "",
-    pickupTime: PICKUP_TIME_OPTIONS[0],
+    pickupTime: "",
     note: "",
   });
 
@@ -568,30 +569,13 @@ const HomePage = () => {
   };
 
   const openOrderSection = (product) => {
-    setCartItems((prev) => {
-      const existingIndex = prev.findIndex((item) => item.name === product.name);
-      if (existingIndex >= 0) {
-        const updated = [...prev];
-        updated[existingIndex] = {
-          ...updated[existingIndex],
-          quantity: updated[existingIndex].quantity + 1,
-        };
-        return updated;
-      }
-
-      return [...prev, { ...product, quantity: 1, selectedExtraIndices: [] }];
-    });
+    setCartItems((prev) => [...prev, { ...product, quantity: 1, selectedExtraIndices: [] }]);
 
     setShowOrderSection(true);
-
-    setTimeout(() => {
-      const section = document.getElementById("order-section");
-      section?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 100);
   };
-  const removeCartItem = (name) => {
+  const removeCartItem = (name, index) => {
     setCartItems((prev) => {
-      const next = prev.filter((item) => item.name !== name);
+      const next = prev.filter((_, i) => i !== index);
       if (next.length === 0) {
         setShowOrderSection(false);
       }
@@ -620,6 +604,7 @@ const HomePage = () => {
     );
   };
 
+  
   const updateOrderFormField = (field, value) => {
     setOrderFormData((prev) => ({ ...prev, [field]: value }));
   };
@@ -726,87 +711,17 @@ const HomePage = () => {
                 </div>
 
                 <div className="space-y-3">
-                  {cartItems.map((item) => {
-                    const itemExtras = getProductExtras(item);
-                    const selectedExtraIndices = Array.isArray(item.selectedExtraIndices)
-                      ? item.selectedExtraIndices
-                      : [];
-                    const lineTotal = getCartItemLineTotal(item);
-
-                    return (
-                      <div key={item.name} className="bg-card border border-border rounded-xl p-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="font-semibold text-foreground text-sm">{item.name}</p>
-                          </div>
-
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className="font-bold text-secondary text-sm">{formatCurrency(lineTotal)}</span>
-                            <button
-                              type="button"
-                              onClick={() => removeCartItem(item.name)}
-                              className="text-muted-foreground hover:text-destructive transition"
-                              aria-label="Verwijder product"
-                            >
-                              <TrashIcon />
-                            </button>
-                          </div>
-                        </div>
-
-                        {itemExtras.length > 0 && (
-                          <div className="mt-2 space-y-1">
-                            {itemExtras.map((extra, index) => {
-                              const isChecked = selectedExtraIndices.includes(index);
-                              const dataState = isChecked ? "checked" : "unchecked";
-                              return (
-                                <label
-                                  key={`${item.name}-${extra.name}`}
-                                  className={`flex items-center gap-2.5 rounded-lg border p-2 cursor-pointer text-xs transition ${
-                                    isChecked
-                                      ? "border-primary bg-primary/5 shadow-sm"
-                                      : "border-border hover:border-primary/30"
-                                  }`}
-                                >
-                                  <button
-                                    type="button"
-                                    role="checkbox"
-                                    aria-checked={isChecked}
-                                    data-state={dataState}
-                                    value="on"
-                                    onClick={() => toggleCartItemExtra(item.name, index)}
-                                    className="peer h-4 w-4 shrink-0 rounded-full border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=checked]:text-primary-foreground"
-                                  >
-                                    {isChecked && (
-                                      <span className="flex items-center justify-center text-current pointer-events-none">
-                                        <svg
-                                          xmlns="http://www.w3.org/2000/svg"
-                                          width="24"
-                                          height="24"
-                                          viewBox="0 0 24 24"
-                                          fill="none"
-                                          stroke="currentColor"
-                                          strokeWidth="2"
-                                          strokeLinecap="round"
-                                          strokeLinejoin="round"
-                                          className="h-4 w-4 text-secondary"
-                                        >
-                                          <path d="M20 6 9 17l-5-5" />
-                                        </svg>
-                                      </span>
-                                    )}
-                                  </button>
-                                  <span className="flex-1">{extra.name}</span>
-                                  <span className="font-bold text-secondary">
-                                    +{formatCurrency(extra.price)}
-                                  </span>
-                                </label>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                  {cartItems.map((item, index) => (
+                    <CartItemCard
+                      key={`${item.name}-${index}`}
+                      item={item}
+                      onRemove={() => removeCartItem(item.name, index)}
+                      onToggleExtra={toggleCartItemExtra}
+                      formatCurrency={formatCurrency}
+                      getCartItemLineTotal={getCartItemLineTotal}
+                      getProductExtras={getProductExtras}
+                    />
+                  ))}
                 </div>
 
                 <div className="border-t border-border mt-3 pt-3 flex justify-between">
