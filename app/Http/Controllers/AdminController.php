@@ -29,11 +29,11 @@ class AdminController extends Controller
         $request->validate([
             'email' => 'required|email|unique:users,email',
             'name' => 'required|string|max:255',
+            'role' => 'required|in:' . Constants::USER_TYPE_SHOP_ADMIN . ',' . Constants::USER_TYPE_SUPER_ADMIN,
             'password' => 'required|string|min:8|max:20',
             'confirm_password' => 'required|same:password',
         ]);
         $data = $request->except(['_token', 'confirm_password']);
-        $data['role'] = Constants::USER_TYPE_SUPER_ADMIN;
         $data['password'] = Hash::make($data['password']);
         $admin =  $this->adminRepository->store($data);
        if(!empty($admin)){

@@ -7,12 +7,14 @@ use App\Models\Shop;
 use App\Models\Category;
 use App\Models\SubCategory;
 use App\Models\Product;
+use App\Models\Order;
 use App\Models\ShopLegalPage;
 use App\Utils\Constants;
 use App\Policies\ShopPolicy;
 use App\Policies\CategoryPolicy;
 use App\Policies\SubCategoryPolicy;
 use App\Policies\ProductPolicy;
+use App\Policies\OrderPolicy;
 use App\Policies\ShopLegalPagePolicy;
 use Illuminate\Support\ServiceProvider;
 use App\Interfaces\ShopRepositoryInterface;
@@ -68,6 +70,7 @@ class AppServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Gate::policy(Category::class, CategoryPolicy::class);
         \Illuminate\Support\Facades\Gate::policy(SubCategory::class, SubCategoryPolicy::class);
         \Illuminate\Support\Facades\Gate::policy(Product::class, ProductPolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(Order::class, OrderPolicy::class);
         \Illuminate\Support\Facades\Gate::policy(ShopLegalPage::class, ShopLegalPagePolicy::class);
 
         Route::bind('shop', function ($value) {

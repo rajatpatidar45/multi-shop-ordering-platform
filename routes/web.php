@@ -7,9 +7,17 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ShopController;
 use App\Http\Controllers\SubCategoryController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ShopLegalPageController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+use App\Models\Product;
+use App\Models\order;
+use App\Models\Category;
+use App\Models\SubCategory;
+use App\Models\ShopLegalPage;
+
+
 
 Auth::routes(['register' => false]);
 Route::get('/login', function () {
@@ -34,8 +42,8 @@ Route::get('/login', function () {
 
         Route::prefix('shop')->group(function () {
             Route::get('/', [ShopController::class, 'index'])->name('shop.index');
-            Route::get('/create', [ShopController::class, 'create'])->name('shop.create')->can('create', \App\Models\Shop::class);
-            Route::post('/store', [ShopController::class, 'store'])->name('shop.store')->can('create', \App\Models\Shop::class);
+            Route::get('/create', [ShopController::class, 'create'])->name('shop.create')->can('create',Shop::class);
+            Route::post('/store', [ShopController::class, 'store'])->name('shop.store')->can('create', Shop::class);
             Route::get('/{shop}/edit', [ShopController::class, 'edit'])->name('shop.edit');
             Route::post('/{shop}/update', [ShopController::class, 'update'])->name('shop.update');
             Route::post('/{shop}/toggle-status', [ShopController::class, 'toggleStatus'])->name('shop.toggle-status');
@@ -44,9 +52,9 @@ Route::get('/login', function () {
 
         Route::prefix('category')->group(function () {
             Route::get('/', [CategoryController::class, 'index'])->name('category.index')->middleware('admin.shop.context');
-            Route::get('/create', [CategoryController::class, 'create'])->name('category.create')->middleware('admin.shop.context')->can('create', \App\Models\Category::class);
-            Route::post('/store', [CategoryController::class, 'store'])->name('category.store')->can('create', \App\Models\Category::class);
-            Route::post('/reorder', [CategoryController::class, 'reorder'])->name('category.reorder')->can('create', \App\Models\Category::class);
+            Route::get('/create', [CategoryController::class, 'create'])->name('category.create')->middleware('admin.shop.context')->can('create', Category::class);
+            Route::post('/store', [CategoryController::class, 'store'])->name('category.store')->can('create', Category::class);
+            Route::post('/reorder', [CategoryController::class, 'reorder'])->name('category.reorder')->can('create', Category::class);
             Route::post('/{category}/toggle-status', [CategoryController::class, 'toggleStatus'])->name('category.toggle-status');
             Route::get('/{category}/edit', [CategoryController::class, 'edit'])->name('category.edit');
             Route::post('/{category}/update', [CategoryController::class, 'update'])->name('category.update');
@@ -55,9 +63,9 @@ Route::get('/login', function () {
 
         Route::prefix('subcategory')->group(function () {
             Route::get('/', [SubCategoryController::class, 'index'])->name('subcategory.index')->middleware('admin.shop.context');
-            Route::get('/create', [SubCategoryController::class, 'create'])->name('subcategory.create')->middleware('admin.shop.context')->can('create', \App\Models\SubCategory::class);
-            Route::post('/reorder', [SubCategoryController::class, 'reorder'])->name('subcategory.reorder')->can('create', \App\Models\SubCategory::class);
-            Route::post('/store', [SubCategoryController::class, 'store'])->name('subcategory.store')->can('create', \App\Models\SubCategory::class);
+            Route::get('/create', [SubCategoryController::class, 'create'])->name('subcategory.create')->middleware('admin.shop.context')->can('create', SubCategory::class);
+            Route::post('/reorder', [SubCategoryController::class, 'reorder'])->name('subcategory.reorder')->can('create', SubCategory::class);
+            Route::post('/store', [SubCategoryController::class, 'store'])->name('subcategory.store')->can('create', SubCategory::class);
             Route::post('/{subcategory}/toggle-status', [SubCategoryController::class, 'toggleStatus'])->name('subcategory.toggle-status');
             Route::get('/{subcategory}/edit', [SubCategoryController::class, 'edit'])->name('subcategory.edit');
             Route::post('/{subcategory}/update', [SubCategoryController::class, 'update'])->name('subcategory.update');
@@ -66,9 +74,9 @@ Route::get('/login', function () {
 
         Route::prefix('product')->group(function () {
             Route::get('/', [ProductController::class, 'index'])->name('product.index')->middleware('admin.shop.context');
-            Route::get('/create', [ProductController::class, 'create'])->name('product.create')->middleware('admin.shop.context')->can('create', \App\Models\Product::class);
-            Route::post('/store', [ProductController::class, 'store'])->name('product.store')->can('create', \App\Models\Product::class);
-            Route::post('/reorder', [ProductController::class, 'reorder'])->name('product.reorder')->can('create', \App\Models\Product::class);
+            Route::get('/create', [ProductController::class, 'create'])->name('product.create')->middleware('admin.shop.context')->can('create', Product::class);
+            Route::post('/store', [ProductController::class, 'store'])->name('product.store')->can('create', Product::class);
+            Route::post('/reorder', [ProductController::class, 'reorder'])->name('product.reorder')->can('create', Product::class);
             Route::post('/{product}/toggle-status', [ProductController::class, 'toggleStatus'])->name('product.toggle-status');
             Route::get('/{product}', [ProductController::class, 'show'])->name('product.show');
             Route::get('/{product}/edit', [ProductController::class, 'edit'])->name('product.edit');
@@ -76,20 +84,26 @@ Route::get('/login', function () {
             Route::delete('/{product}/delete', [ProductController::class, 'destroy'])->name('product.destroy');
         });
 
+        Route::prefix('order')->group(function () {
+            Route::get('/', [OrderController::class, 'index'])->name('order.index')->middleware('admin.shop.context')->can('viewAny', Order::class);
+            Route::get('/data', [OrderController::class, 'data'])->name('order.data')->middleware('admin.shop.context')->can('viewAny', Order::class);
+            Route::get('/{order}', [OrderController::class, 'show'])->name('order.show')->can('view', 'order');
+        });
+
         Route::prefix('shops/{shop}')->middleware('admin.shop.context')->group(function () {
             Route::get('/', [DashboardController::class, 'shopAction'])->name('admin.shop.dashboard');
 
             Route::prefix('legal-pages')->group(function () {
-                Route::get('/', [ShopLegalPageController::class, 'indexByShop'])->name('admin.shop.legal-page.index')->can('viewAny', \App\Models\ShopLegalPage::class);
-                Route::get('/{type}/edit', [ShopLegalPageController::class, 'editForShop'])->name('admin.shop.legal-page.edit')->can('viewAny', \App\Models\ShopLegalPage::class);
-                Route::post('/{type}/update', [ShopLegalPageController::class, 'updateForShop'])->name('admin.shop.legal-page.update')->middleware('admin.shop.context')->can('viewAny', \App\Models\ShopLegalPage::class);
+                Route::get('/', [ShopLegalPageController::class, 'indexByShop'])->name('admin.shop.legal-page.index')->can('viewAny', ShopLegalPage::class);
+                Route::get('/{type}/edit', [ShopLegalPageController::class, 'editForShop'])->name('admin.shop.legal-page.edit')->can('viewAny', ShopLegalPage::class);
+                Route::post('/{type}/update', [ShopLegalPageController::class, 'updateForShop'])->name('admin.shop.legal-page.update')->middleware('admin.shop.context')->can('viewAny', ShopLegalPage::class);
             });
 
             Route::prefix('categories')->group(function () {
-                Route::get('/', [CategoryController::class, 'indexByShop'])->name('admin.shop.category.index')->can('viewAny', \App\Models\Category::class);
-                Route::get('/create', [CategoryController::class, 'createForShop'])->name('admin.shop.category.create')->can('create', \App\Models\Category::class);
-                Route::post('/store', [CategoryController::class, 'storeForShop'])->name('admin.shop.category.store')->can('create', \App\Models\Category::class);
-                Route::post('/reorder', [CategoryController::class, 'reorderForShop'])->name('admin.shop.category.reorder')->can('create', \App\Models\Category::class);
+                Route::get('/', [CategoryController::class, 'indexByShop'])->name('admin.shop.category.index')->can('viewAny', Category::class);
+                Route::get('/create', [CategoryController::class, 'createForShop'])->name('admin.shop.category.create')->can('create', Category::class);
+                Route::post('/store', [CategoryController::class, 'storeForShop'])->name('admin.shop.category.store')->can('create', Category::class);
+                Route::post('/reorder', [CategoryController::class, 'reorderForShop'])->name('admin.shop.category.reorder')->can('create', Category::class);
                 Route::post('/{category}/toggle-status', [CategoryController::class, 'toggleStatusForShop'])->name('admin.shop.category.toggle-status');
                 Route::get('/{category}/edit', [CategoryController::class, 'editForShop'])->name('admin.shop.category.edit');
                 Route::post('/{category}/update', [CategoryController::class, 'updateForShop'])->name('admin.shop.category.update');
@@ -97,10 +111,10 @@ Route::get('/login', function () {
             });
 
             Route::prefix('subcategories')->group(function () {
-                Route::get('/', [SubCategoryController::class, 'indexByShop'])->name('admin.shop.subcategory.index')->can('viewAny', \App\Models\SubCategory::class);
-                Route::get('/create', [SubCategoryController::class, 'createForShop'])->name('admin.shop.subcategory.create')->can('create', \App\Models\SubCategory::class);
-                Route::post('/reorder', [SubCategoryController::class, 'reorderForShop'])->name('admin.shop.subcategory.reorder')->can('create', \App\Models\SubCategory::class);
-                Route::post('/store', [SubCategoryController::class, 'storeForShop'])->name('admin.shop.subcategory.store')->can('create', \App\Models\SubCategory::class);
+                Route::get('/', [SubCategoryController::class, 'indexByShop'])->name('admin.shop.subcategory.index')->can('viewAny', SubCategory::class);
+                Route::get('/create', [SubCategoryController::class, 'createForShop'])->name('admin.shop.subcategory.create')->can('create', SubCategory::class);
+                Route::post('/reorder', [SubCategoryController::class, 'reorderForShop'])->name('admin.shop.subcategory.reorder')->can('create', SubCategory::class);
+                Route::post('/store', [SubCategoryController::class, 'storeForShop'])->name('admin.shop.subcategory.store')->can('create', SubCategory::class);
                 Route::post('/{subcategory}/toggle-status', [SubCategoryController::class, 'toggleStatusForShop'])->name('admin.shop.subcategory.toggle-status');
                 Route::get('/{subcategory}/edit', [SubCategoryController::class, 'editForShop'])->name('admin.shop.subcategory.edit');
                 Route::post('/{subcategory}/update', [SubCategoryController::class, 'updateForShop'])->name('admin.shop.subcategory.update');
@@ -108,15 +122,21 @@ Route::get('/login', function () {
             });
 
             Route::prefix('products')->group(function () {
-                Route::get('/', [ProductController::class, 'indexByShop'])->name('admin.shop.product.index')->can('viewAny', \App\Models\Product::class);
-                Route::get('/create', [ProductController::class, 'createForShop'])->name('admin.shop.product.create')->can('create', \App\Models\Product::class);
-                Route::post('/store', [ProductController::class, 'storeForShop'])->name('admin.shop.product.store')->can('create', \App\Models\Product::class);
-                Route::post('/reorder', [ProductController::class, 'reorderForShop'])->name('admin.shop.product.reorder')->can('create', \App\Models\Product::class);
+                Route::get('/', [ProductController::class, 'indexByShop'])->name('admin.shop.product.index')->can('viewAny', Product::class);
+                Route::get('/create', [ProductController::class, 'createForShop'])->name('admin.shop.product.create')->can('create', Product::class);
+                Route::post('/store', [ProductController::class, 'storeForShop'])->name('admin.shop.product.store')->can('create', Product::class);
+                Route::post('/reorder', [ProductController::class, 'reorderForShop'])->name('admin.shop.product.reorder')->can('create', Product::class);
                 Route::post('/{product}/toggle-status', [ProductController::class, 'toggleStatusForShop'])->name('admin.shop.product.toggle-status');
                 Route::get('/{product}', [ProductController::class, 'showForShop'])->name('admin.shop.product.show');
                 Route::get('/{product}/edit', [ProductController::class, 'editForShop'])->name('admin.shop.product.edit');
                 Route::post('/{product}/update', [ProductController::class, 'updateForShop'])->name('admin.shop.product.update');
                 Route::delete('/{product}/delete', [ProductController::class, 'destroyForShop'])->name('admin.shop.product.destroy');
+            });
+
+            Route::prefix('orders')->group(function () {
+                Route::get('/', [OrderController::class, 'indexByShop'])->name('admin.shop.order.index')->can('viewAny', Order::class);
+                Route::get('/data', [OrderController::class, 'dataByShop'])->name('admin.shop.order.data')->can('viewAny', Order::class);
+                Route::get('/{order}', [OrderController::class, 'showForShop'])->name('admin.shop.order.show')->can('view', 'order');
             });
         });
            

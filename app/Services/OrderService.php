@@ -11,6 +11,7 @@ use App\Models\ProductOptionGroup;
 use App\Models\ProductOptionValue;
 use App\Models\Shop;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Collection;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -37,13 +38,14 @@ class OrderService
                 'status' => 'pending',
             ]);
 
-            $grandTotal = 0.0;
+            $grandTotalCents = 0;
 
             foreach ($payload['items'] as $itemPayload) {
                 $product = $this->resolveProduct($shop->id, $itemPayload['product_id']);
                 $selectedOptions = $this->mapSelectedOptions($product, $itemPayload['options'] ?? []);
                 $quantity = max((int) $itemPayload['quantity'], 1);
-                $lineTotal = $this->calculateLineTotal($product, $quantity, $selectedOptions);
+                $lineTotalCents = $this->calculateLineTotalInCents($product, $quantity, $selectedOptions);
+                $lineTotal = $this->fromCents($lineTotalCents);
 
                 $orderItem = $this->orderItemRepository->create($order, $product, [
                     'product_name_snapshot' => $product->name,
@@ -56,17 +58,17 @@ class OrderService
                     $this->orderItemRepository->createOption($orderItem, $option);
                 }
 
-                $grandTotal += $lineTotal;
+                $grandTotalCents += $lineTotalCents;
             }
 
-            $order = $this->orderRepository->updateTotalPrice($order, $grandTotal);
+            $order = $this->orderRepository->updateTotalPrice($order, $this->fromCents($grandTotalCents));
             $order->load('items.options');
 
             return $this->formatOrderResponse($order);
         });
     }
 
-    private function resolveProduct(int $shopId, string $encryptedProductId): Product
+    private function resolveProduct(int $shopId, string|int $encryptedProductId): Product
     {
         $productId = $this->decryptId($encryptedProductId, 'Invalid product id.');
 
@@ -84,8 +86,10 @@ class OrderService
 
     private function mapSelectedOptions(Product $product, array $requestedOptions): array
     {
+        /** @var Collection<int, ProductOptionGroup> $groupMap */
         $groupMap = $product->optionGroups->keyBy('id');
         $preparedOptions = [];
+        $groupSelections = [];
 
         foreach ($requestedOptions as $requestedOption) {
             $groupId = $this->decryptId($requestedOption['option_group_id'] ?? null, 'Invalid option group id.');
@@ -96,42 +100,81 @@ class OrderService
                 throw new RuntimeException('Selected option group does not belong to the product.');
             }
 
-            $valueName = null;
-            $textValue = $requestedOption['text_value'] ?? null;
-            $priceImpact = 0.0;
+            $groupSelections[$groupId][] = [
+                'option' => $requestedOption,
+            ];
+        }
 
-            if (! empty($requestedOption['option_value_id'])) {
-                $valueId = $this->decryptId($requestedOption['option_value_id'], 'Invalid option value id.');
-                /** @var ProductOptionValue|null $value */
-                $value = $group->values->firstWhere('id', $valueId);
+        foreach ($groupMap as $groupId => $group) {
+            $entries = $groupSelections[$groupId] ?? [];
+            $type = strtolower((string) $group->type);
+            $isSingleSelectType = in_array($type, ['radio', 'dropdown', 'text'], true);
 
-                if (! $value) {
-                    throw new RuntimeException('Selected option value does not belong to the option group.');
-                }
-
-                $valueName = $value->name;
-                $priceImpact = (float) $value->price_impact;
+            if ((bool) $group->is_required && count($entries) === 0) {
+                throw new RuntimeException("Required option group '{$group->name}' is missing.");
             }
 
-            $preparedOptions[] = [
-                'option_group_name_snapshot' => $group->name,
-                'option_value_name_snapshot' => $valueName,
-                'text_value' => $textValue,
-                'price_impact' => round($priceImpact, 2),
-            ];
+            if ($isSingleSelectType && count($entries) > 1) {
+                throw new RuntimeException("Option group '{$group->name}' allows only one selection.");
+            }
+
+            $seenValueIds = [];
+
+            foreach ($entries as $entry) {
+                $requestedOption = $entry['option'];
+                $valueName = null;
+                $textValue = isset($requestedOption['text_value']) ? trim((string) $requestedOption['text_value']) : null;
+                $priceImpact = 0.0;
+
+                if ($type === 'text') {
+                    if ((bool) $group->is_required && $textValue === '') {
+                        throw new RuntimeException("Required text input for option group '{$group->name}' is missing.");
+                    }
+                } else {
+                    if (empty($requestedOption['option_value_id'])) {
+                        throw new RuntimeException("Option value is required for '{$group->name}'.");
+                    }
+
+                    $valueId = $this->decryptId($requestedOption['option_value_id'], 'Invalid option value id.');
+                    /** @var ProductOptionValue|null $value */
+                    $value = $group->values->firstWhere('id', $valueId);
+
+                    if (! $value) {
+                        throw new RuntimeException('Selected option value does not belong to the option group.');
+                    }
+
+                    if (isset($seenValueIds[$valueId])) {
+                        // Avoid double-charging on accidental duplicate payload entries.
+                        continue;
+                    }
+
+                    $seenValueIds[$valueId] = true;
+                    $valueName = $value->name;
+                    $priceImpact = (float) $value->price_impact;
+                }
+
+                $preparedOptions[] = [
+                    'option_group_name_snapshot' => $group->name,
+                    'option_value_name_snapshot' => $valueName,
+                    'text_value' => $textValue,
+                    'price_impact' => round($priceImpact, 2),
+                ];
+            }
         }
 
         return $preparedOptions;
     }
 
-    private function calculateLineTotal(Product $product, int $quantity, array $selectedOptions): float
+    private function calculateLineTotalInCents(Product $product, int $quantity, array $selectedOptions): int
     {
-        $optionsTotal = array_sum(array_map(
-            fn (array $option): float => (float) ($option['price_impact'] ?? 0),
+        $optionsTotalCents = array_sum(array_map(
+            fn (array $option): int => $this->toCents($option['price_impact'] ?? 0),
             $selectedOptions
         ));
 
-        return round((((float) $product->price) + $optionsTotal) * max($quantity, 1), 2);
+        $unitTotalCents = $this->toCents($product->price) + $optionsTotalCents;
+
+        return $unitTotalCents * max($quantity, 1);
     }
 
     private function formatOrderResponse(Order $order): array
@@ -167,9 +210,19 @@ class OrderService
         ];
     }
 
-    private function decryptId(?string $value, string $message): int
+    private function decryptId(string|int|null $value, string $message): int
     {
         return ApiId::decode($value, $message);
+    }
+
+    private function toCents(float|int|string|null $amount): int
+    {
+        return (int) round(((float) ($amount ?? 0)) * 100);
+    }
+
+    private function fromCents(int $amountInCents): float
+    {
+        return round($amountInCents / 100, 2);
     }
 
     private function generateOrderNumber(): string

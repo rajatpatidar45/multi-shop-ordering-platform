@@ -64,7 +64,7 @@ class LoginController extends Controller
     {
         Log::info('User logged in', ['user' => $user, 'email' => $user->email]);
         if ($user->role = Constants::USER_TYPE_SUPER_ADMIN || $user->role = Constants::USER_TYPE_SHOP_ADMIN) {
-            return redirect()->intended($this->redirectPath());
+            return redirect()->route('dashboard.index');
         }
         Auth::logout();
         return redirect()->route('login')->withErrors(['email'=>'These credentials do not match our records.']);

@@ -10,7 +10,7 @@
                     <div class="card-body p-4">
                         <div class="d-flex justify-content-between align-items-center flex-wrap mb-4">
                             <div>
-                                <h2 class="mb-1">Shop Dashboard</h2>
+                                <h2 class="mb-1">Dashboard</h2>
                                 <p class="text-muted mb-0">Select a shop to enter its admin area.</p>
                             </div>
                             <a href="{{ route('shop.create') }}" class="btn btn-primary">Add Shop</a>

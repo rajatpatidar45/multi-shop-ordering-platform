@@ -85,12 +85,11 @@
                                         </div>
                                     </div>
                                     <div class="col-sm-12 col-md-6 col-lg-1 mt-3 mt-lg-0">
-                                        <button type="submit" class="btn btn-primary">Apply</button>
-                                    </div>
-                                </div>
-                                <div class="row mt-2">
-                                    <div class="col-sm-12">
-                                        <a href="{{ $indexRoute }}" class="btn btn-secondary">Reset</a>
+                                        <div class="d-flex align-items-center g-20">
+                                            <button type="submit" class="btn btn-primary">Apply</button>
+                                            <a href="{{ $indexRoute }}" class="btn btn-secondary">Reset</a>
+
+                                        </div>
                                     </div>
                                 </div>
                             </form>
@@ -110,7 +109,7 @@
                                                     <th>Category</th>
                                                     <th>Subcategory</th>
                                                     <th>Price</th>
-                                                    <th>Pickup Window</th>
+                                                    <th class="pickup-window-cell">Pickup Window</th>
                                                     <th>Image</th>
                                                     <th>Active / Inactive</th>
                                                     <th>Status</th>
@@ -376,6 +375,12 @@
         .sortable-product td,
         .sortable-product th {
             vertical-align: middle;
+        }
+
+        .sortable-product th.pickup-window-cell,
+        .sortable-product td.pickup-window-cell {
+            white-space: nowrap;
+            min-width: 210px;
         }
 
         .product-info-tooltip {

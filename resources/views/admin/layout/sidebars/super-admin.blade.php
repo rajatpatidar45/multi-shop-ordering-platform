@@ -22,6 +22,14 @@
             <p class="brand-text font-weight-light">Shops</p>
         </a>
     </li>
+
+    <li class="nav-item">
+        <a href="{{ $orderRoute }}"
+            class="nav-link nav-tab {{ str_contains($currentRouteName, 'order') ? 'active' : '' }}">
+            <i class="nav-icon fa fa-shopping-bag" style="font-size: 0.8rem;"></i>
+            <p class="brand-text font-weight-light">Orders</p>
+        </a>
+    </li>
 @else
     <li class="nav-item">
         <a href="{{ $categoryRoute }}"
@@ -56,9 +64,10 @@
     </li>
 
     <li class="nav-item">
-        <span class="nav-link text-muted">
+        <a href="{{ $orderRoute }}"
+            class="nav-link nav-tab {{ str_contains($currentRouteName, 'order') ? 'active' : '' }}">
             <i class="nav-icon fa fa-shopping-bag" style="font-size: 0.8rem;"></i>
             <p class="brand-text font-weight-light">Orders</p>
-        </span>
+        </a>
     </li>
 @endif

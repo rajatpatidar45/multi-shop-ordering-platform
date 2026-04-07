@@ -1,0 +1,244 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\AdminShopRouteId;
+use App\Models\Order;
+use App\Models\Shop;
+use App\Utils\Constants;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
+
+class OrderController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $this->authorize('viewAny', Order::class);
+
+        $selectedShopId = (int) $request->integer('shop_id');
+        $selectedStatus = trim((string) $request->string('status'));
+        $search = trim((string) $request->string('search'));
+        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $currentShop = null;
+        $isContextShop = false;
+
+        return view('admin.order.index', compact(
+            'shops',
+            'selectedShopId',
+            'selectedStatus',
+            'search',
+            'currentShop',
+            'isContextShop'
+        ));
+    }
+
+    public function indexByShop(Request $request, Shop $shop): View
+    {
+        $this->authorize('viewAny', Order::class);
+        $this->ensureShopContextAccess($shop);
+
+        $selectedStatus = trim((string) $request->string('status'));
+        $search = trim((string) $request->string('search'));
+
+        $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
+        $selectedShopId = (int) $shop->id;
+        $currentShop = $shop;
+        $isContextShop = true;
+
+        return view('admin.order.index', compact(
+            'shops',
+            'selectedShopId',
+            'selectedStatus',
+            'search',
+            'currentShop',
+            'isContextShop'
+        ));
+    }
+
+    public function data(Request $request): JsonResponse
+    {
+        $this->authorize('viewAny', Order::class);
+
+        $user = Auth::user();
+        $selectedShopId = (int) $request->integer('shop_id');
+        $selectedStatus = trim((string) $request->string('status'));
+        $showShopColumn = $user->role === Constants::USER_TYPE_SUPER_ADMIN;
+
+        $baseQuery = $this->buildOrderQuery(
+            $user,
+            $selectedShopId ?: null,
+            $selectedStatus !== '' ? $selectedStatus : null
+        );
+
+        return $this->toDataTableResponse($request, $baseQuery, $showShopColumn);
+    }
+
+    public function dataByShop(Request $request, Shop $shop): JsonResponse
+    {
+        $this->authorize('viewAny', Order::class);
+        $this->ensureShopContextAccess($shop);
+
+        $user = Auth::user();
+        $selectedStatus = trim((string) $request->string('status'));
+
+        $baseQuery = $this->buildOrderQuery(
+            $user,
+            (int) $shop->id,
+            $selectedStatus !== '' ? $selectedStatus : null
+        );
+
+        return $this->toDataTableResponse($request, $baseQuery, false, $shop);
+    }
+
+    public function show(Order $order): View
+    {
+        $this->authorize('view', $order);
+
+        $order->load(['shop', 'items.options']);
+        $currentShop = null;
+        $isContextShop = false;
+
+        return view('admin.order.show', compact('order', 'currentShop', 'isContextShop'));
+    }
+
+    public function showForShop(Shop $shop, Order $order): View
+    {
+        $this->authorize('view', $order);
+        $this->ensureShopContextAccess($shop);
+        abort_if((int) $order->shop_id !== (int) $shop->id, 404);
+
+        $order->load(['shop', 'items.options']);
+        $currentShop = $shop;
+        $isContextShop = true;
+
+        return view('admin.order.show', compact('order', 'currentShop', 'isContextShop'));
+    }
+
+    private function buildOrderQuery($user, ?int $shopId = null, ?string $status = null)
+    {
+        $query = Order::query()
+            ->with('shop')
+            ->withCount('items')
+            ->latest('id');
+
+        if ($user->role === Constants::USER_TYPE_SHOP_ADMIN) {
+            $query->where('shop_id', (int) $user->shop_id);
+        } elseif ($shopId) {
+            $query->where('shop_id', $shopId);
+        }
+
+        if ($status) {
+            $query->where('status', $status);
+        }
+
+        return $query;
+    }
+
+    private function toDataTableResponse(Request $request, $baseQuery, bool $showShopColumn, ?Shop $shop = null): JsonResponse
+    {
+        $recordsTotal = (clone $baseQuery)->count();
+
+        $filterSearch = trim((string) $request->string('filter_search'));
+        $tableSearch = trim((string) data_get($request->input('search'), 'value', ''));
+        $searchValue = $filterSearch !== '' ? $filterSearch : $tableSearch;
+        $filteredQuery = clone $baseQuery;
+
+        if ($searchValue !== '') {
+            $filteredQuery->where(function ($builder) use ($searchValue) {
+                $builder->where('order_number', 'like', "%{$searchValue}%")
+                    ->orWhere('customer_name', 'like', "%{$searchValue}%")
+                    ->orWhere('customer_email', 'like', "%{$searchValue}%")
+                    ->orWhere('customer_phone', 'like', "%{$searchValue}%");
+            });
+        }
+
+        $recordsFiltered = (clone $filteredQuery)->count();
+
+        $start = max((int) $request->input('start', 0), 0);
+        $length = (int) $request->input('length', 20);
+        if ($length <= 0) {
+            $length = 20;
+        }
+
+        $orderColumnIndex = (int) $request->input('order.0.column', $showShopColumn ? 9 : 8);
+        $orderDirection = strtolower((string) $request->input('order.0.dir', 'desc')) === 'asc' ? 'asc' : 'desc';
+        $sortableColumns = $showShopColumn
+            ? [
+                1 => 'order_number',
+                3 => 'customer_name',
+                4 => 'customer_email',
+                5 => 'customer_phone',
+                6 => 'items_count',
+                7 => 'total_price',
+                8 => 'status',
+                9 => 'created_at',
+            ]
+            : [
+                1 => 'order_number',
+                2 => 'customer_name',
+                3 => 'customer_email',
+                4 => 'customer_phone',
+                5 => 'items_count',
+                6 => 'total_price',
+                7 => 'status',
+                8 => 'created_at',
+            ];
+
+        if (isset($sortableColumns[$orderColumnIndex])) {
+            $filteredQuery->orderBy($sortableColumns[$orderColumnIndex], $orderDirection);
+        } else {
+            $filteredQuery->orderBy('created_at', 'desc');
+        }
+
+        $rows = $filteredQuery
+            ->skip($start)
+            ->take($length)
+            ->get();
+
+        $user = Auth::user();
+        $shopRouteValue = $shop ? AdminShopRouteId::encode($shop, $user) : null;
+
+        $data = $rows->map(function (Order $order) use ($shopRouteValue) {
+            $showUrl = $shopRouteValue
+                ? route('admin.shop.order.show', [$shopRouteValue, $order])
+                : route('order.show', $order);
+
+            return [
+                'order_number' => $order->order_number,
+                'shop_name' => $order->shop?->name ?: '-',
+                'customer_name' => $order->customer_name,
+                'customer_email' => $order->customer_email,
+                'customer_phone' => $order->customer_phone,
+                'items_count' => (int) $order->items_count,
+                'total_price' => number_format((float) $order->total_price, 2),
+                'status' => (string) $order->status,
+                'created_at' => $order->created_at?->format('d M Y h:i A') ?? '-',
+                'show_url' => $showUrl,
+            ];
+        })->values();
+
+        return response()->json([
+            'draw' => (int) $request->input('draw', 1),
+            'recordsTotal' => $recordsTotal,
+            'recordsFiltered' => $recordsFiltered,
+            'data' => $data,
+        ]);
+    }
+
+    private function ensureShopContextAccess(Shop $shop): void
+    {
+        $user = Auth::user();
+
+        if ($user->role === Constants::USER_TYPE_SUPER_ADMIN) {
+            return;
+        }
+
+        abort_unless(
+            $user->role === Constants::USER_TYPE_SHOP_ADMIN && (int) $user->shop_id === (int) $shop->id,
+            403,
+            'You are not allowed to access this shop.'
+        );
+    }
+}

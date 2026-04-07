@@ -51,6 +51,7 @@ class EnsureAdminShopContext
             'dashboard.index' => 'admin.shop.dashboard',
             'category.index' => 'admin.shop.category.index',
             'category.create' => 'admin.shop.category.create',
+            'order.index' => 'admin.shop.order.index',
         ];
 
         if (! $routeShopId && isset($redirectRoutes[$routeName])) {

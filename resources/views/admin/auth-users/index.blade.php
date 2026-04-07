@@ -106,6 +106,9 @@
                         required:true,
                         email: true,
                     },
+                    role: {
+                        required: true,
+                    },
                     password: {
                         required:true,
                         minlength: 8,
@@ -126,6 +129,9 @@
                         required:'This field is required',
                         email:'Enter a valid email',
 
+                    },
+                    role: {
+                        required: "This field is required",
                     },
                     password: {
                         required: "This field is required",

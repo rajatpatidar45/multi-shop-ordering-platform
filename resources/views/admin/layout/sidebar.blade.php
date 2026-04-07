@@ -23,6 +23,9 @@
         $productRoute = $currentShop
             ? route('admin.shop.product.index', $shopRouteValue)
             : route('product.index');
+        $orderRoute = $currentShop
+            ? route('admin.shop.order.index', $shopRouteValue)
+            : route('order.index');
         $legalPageRoute = $currentShop
             ? route('admin.shop.legal-page.index', $shopRouteValue)
             : '#';
@@ -43,6 +46,7 @@
                         'categoryRoute' => $categoryRoute,
                         'subCategoryRoute' => $subCategoryRoute,
                         'productRoute' => $productRoute,
+                        'orderRoute' => $orderRoute,
                         'legalPageRoute' => $legalPageRoute,
                         'selectedShopId' => $selectedShopId,
                     ])
@@ -53,6 +57,7 @@
                         'categoryRoute' => $categoryRoute,
                         'subCategoryRoute' => $subCategoryRoute,
                         'productRoute' => $productRoute,
+                        'orderRoute' => $orderRoute,
                         'legalPageRoute' => $legalPageRoute,
                     ])
                 @endif
