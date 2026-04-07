@@ -141,13 +141,18 @@ function splitProductContent(content) {
 
 function getProductExtrasFromGroups(optionGroups) {
   const groups = Array.isArray(optionGroups) ? optionGroups : [];
-  return groups.flatMap((group) => {
-    const values = Array.isArray(group?.values) ? group.values : [];
-    return values.map((value) => ({
+  return groups.map((group) => ({
+    id: group?.id,
+    name: group?.name,
+    type: group?.type,
+    sortOrder: group?.sort_order,
+    values: Array.isArray(group?.values) ? group.values.map((value) => ({
+      id: value?.id,
       name: value?.name,
       price: parsePriceToNumber(value?.price),
-    }));
-  });
+      sortOrder: value?.sort_order,
+    })) : [],
+  }));
 }
 
 function createPickupWindow(pickupStartDate, pickupEndDate) {
@@ -176,8 +181,9 @@ function mapSubcategoriesToSections(subcategories) {
       const sourceProducts = Array.isArray(subcategory?.products) ? subcategory.products : [];
       console.log(`Mapping products for subcategory "${subcategory?.name}":`, sourceProducts);
       const mappedProducts = sourceProducts.map((product) => {
-        const extras = getProductExtrasFromGroups(product?.option_groups);
+        const optionGroups = getProductExtrasFromGroups(product?.option_groups);
         const basePrice = parsePriceToNumber(product?.price);
+        const totalOptions = optionGroups.reduce((sum, group) => sum + (group.values?.length || 0), 0);
 
         return {
           id: product?.id,
@@ -186,12 +192,12 @@ function mapSubcategoriesToSections(subcategories) {
           basePrice,
           description: product?.short_description,
           extraOptions:
-            extras.length > 0
-              ? `+ ${extras.length}  extra opties${extras.length > 1 ? "s" : ""} beschikbaar`
+            totalOptions > 0
+              ? `+ ${totalOptions} extra opties${totalOptions > 1 ? "s" : ""} beschikbaar`
               : "",
           image: product?.image,
           contents: splitProductContent(product?.content),
-          extras,
+          optionGroups,
           pickupStartDate: product?.pickup_start_date,
           pickupEndDate: product?.pickup_end_date,
           pickupWindow: createPickupWindow(product?.pickup_start_date, product?.pickup_end_date),
@@ -284,18 +290,29 @@ function normalizePickupWindow(startValue, endValue) {
 }
 
 function getProductExtras(product) {
-  if (Array.isArray(product.extras) && product.extras.length > 0) {
-    return product.extras;
+  if (Array.isArray(product.optionGroups) && product.optionGroups.length > 0) {
+    return product.optionGroups;
   }
 
   return [];
 }
 
 function getSelectedExtrasTotal(item) {
-  const extras = getProductExtras(item);
+  const optionGroups = getProductExtras(item);
   const selected = Array.isArray(item.selectedExtraIndices) ? item.selectedExtraIndices : [];
+  let total = 0;
 
-  return selected.reduce((sum, index) => sum + (extras[index]?.price ?? 0), 0);
+  selected.forEach((selection) => {
+    if (typeof selection === 'object' && selection.groupIndex !== undefined && selection.valueIndex !== undefined) {
+      const group = optionGroups[selection.groupIndex];
+      const value = group?.values?.[selection.valueIndex];
+      if (value) {
+        total += value.price;
+      }
+    }
+  });
+
+  return total;
 }
 
 function getCartItemLineTotal(item) {
@@ -594,21 +611,46 @@ const HomePage = () => {
   };
 
 
-  const toggleCartItemExtra = (name, extraIndex, itemIndex) => {
+  const toggleCartItemExtra = (name, groupIndex, valueIndex, itemIndex) => {
     setCartItems((prev) =>
       prev.map((item, index) => {
         if (index !== itemIndex || item.name !== name) {
           return item;
         }
 
+        const optionGroups = getProductExtras(item);
+        const group = optionGroups[groupIndex];
         const selected = Array.isArray(item.selectedExtraIndices) ? item.selectedExtraIndices : [];
-        const isChecked = selected.includes(extraIndex);
+        
+        let newSelected;
+        
+        if (group?.type === 'radio') {
+          // For radio, replace any existing selection in this group
+          newSelected = selected.filter(s => !(typeof s === 'object' && s.groupIndex === groupIndex));
+          newSelected.push({ groupIndex, valueIndex });
+        } else if (group?.type === 'checkbox') {
+          // For checkbox, toggle the specific value
+          const existingIndex = selected.findIndex(s => 
+            typeof s === 'object' && s.groupIndex === groupIndex && s.valueIndex === valueIndex
+          );
+          if (existingIndex >= 0) {
+            newSelected = selected.filter((_, i) => i !== existingIndex);
+          } else {
+            newSelected = [...selected, { groupIndex, valueIndex }];
+          }
+        } else if (group?.type === 'dropdown') {
+          // For dropdown, replace any existing selection in this group
+          newSelected = selected.filter(s => !(typeof s === 'object' && s.groupIndex === groupIndex));
+          newSelected.push({ groupIndex, valueIndex });
+        } else {
+          // For text or other types, similar to dropdown
+          newSelected = selected.filter(s => !(typeof s === 'object' && s.groupIndex === groupIndex));
+          newSelected.push({ groupIndex, valueIndex });
+        }
 
         return {
           ...item,
-          selectedExtraIndices: isChecked
-            ? selected.filter((index) => index !== extraIndex)
-            : [...selected, extraIndex],
+          selectedExtraIndices: newSelected,
         };
       }),
     );
@@ -726,7 +768,7 @@ const HomePage = () => {
                       key={`${item.name}-${index}`}
                       item={item}
                       onRemove={() => removeCartItem(item.name, index)}
-                      onToggleExtra={(name, extraIndex) => toggleCartItemExtra(name, extraIndex, index)}
+                      onToggleExtra={(name, groupIndex, valueIndex) => toggleCartItemExtra(name, groupIndex, valueIndex, index)}
                       formatCurrency={formatCurrency}
                       getCartItemLineTotal={getCartItemLineTotal}
                       getProductExtras={getProductExtras}
