@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use App\Models\Product;
 use App\Models\order;
+use App\Models\Shop;
 use App\Models\Category;
 use App\Models\SubCategory;
 use App\Models\ShopLegalPage;
@@ -137,6 +138,11 @@ Route::get('/login', function () {
                 Route::get('/', [OrderController::class, 'indexByShop'])->name('admin.shop.order.index')->can('viewAny', Order::class);
                 Route::get('/data', [OrderController::class, 'dataByShop'])->name('admin.shop.order.data')->can('viewAny', Order::class);
                 Route::get('/{order}', [OrderController::class, 'showForShop'])->name('admin.shop.order.show')->can('view', 'order');
+            });
+
+            Route::prefix('settings')->group(function () {
+                Route::get('/', [ShopController::class, 'editSettingsForShop'])->name('admin.shop.settings.edit');
+                Route::post('/update', [ShopController::class, 'updateSettingsForShop'])->name('admin.shop.settings.update');
             });
         });
            

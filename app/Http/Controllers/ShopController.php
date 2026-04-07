@@ -2,11 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\AdminShopRouteId;
+use App\Http\Requests\Shop\UpdateShopBannerSettingsRequest;
 use App\Http\Requests\Shop\StoreShopRequest;
 use App\Http\Requests\Shop\UpdateShopRequest;
 use App\Interfaces\ShopRepositoryInterface;
+use App\Models\AppSetting;
 use App\Models\Shop;
 use App\Services\ShopService;
+use App\Utils\AppSettingKeys;
+use App\Utils\Constants;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
@@ -52,6 +57,18 @@ class ShopController extends Controller
         return view('admin.shop.edit', compact('shop'));
     }
 
+    public function editSettingsForShop(Shop $shop): View
+    {
+        $this->ensureShopSettingsAccess($shop);
+
+        $currentShop = $shop;
+        $isContextShop = true;
+        $formAction = route('admin.shop.settings.update', AdminShopRouteId::encode($shop, Auth::user()));
+        $pickupLeadDays = $shop->pickupLeadDays();
+
+        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays'));
+    }
+
     public function update(UpdateShopRequest $request, Shop $shop): RedirectResponse
     {
         $data = $request->validated();
@@ -59,6 +76,31 @@ class ShopController extends Controller
         $this->shopService->update($shop, $data, Auth::user());
         
         return redirect()->route('shop.index')->with('success', 'Shop updated successfully.');
+    }
+
+    public function updateSettingsForShop(UpdateShopBannerSettingsRequest $request, Shop $shop): RedirectResponse
+    {
+        $this->ensureShopSettingsAccess($shop);
+
+        $data = $request->validated();
+        $pickupLeadDays = (int) ($data['pickup_lead_days'] ?? AppSettingKeys::DEFAULT_PICKUP_LEAD_DAYS);
+        unset($data['pickup_lead_days']);
+
+        $this->shopService->update($shop, $data, Auth::user());
+
+        AppSetting::query()->updateOrCreate(
+            [
+                'shop_id' => $shop->id,
+                'key' => AppSettingKeys::PICKUP_LEAD_DAYS,
+            ],
+            [
+                'value' => (string) $pickupLeadDays,
+            ]
+        );
+
+        return redirect()
+            ->route('admin.shop.settings.edit', AdminShopRouteId::encode($shop, Auth::user()))
+            ->with('success', 'Shop settings updated successfully.');
     }
 
     public function destroy(Shop $shop): RedirectResponse
@@ -81,5 +123,20 @@ class ShopController extends Controller
             'is_active' => (bool) $shop->is_active,
             'label' => $shop->is_active ? 'Active' : 'Inactive',
         ]);
+    }
+
+    private function ensureShopSettingsAccess(Shop $shop): void
+    {
+        $user = Auth::user();
+
+        if ($user->role === Constants::USER_TYPE_SUPER_ADMIN) {
+            return;
+        }
+
+        abort_unless(
+            $user->role === Constants::USER_TYPE_SHOP_ADMIN && (int) $user->shop_id === (int) $shop->id,
+            403,
+            'You are not allowed to access this shop.'
+        );
     }
 }

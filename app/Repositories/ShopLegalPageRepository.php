@@ -26,6 +26,16 @@ class ShopLegalPageRepository implements ShopLegalPageRepositoryInterface
             ->first();
     }
 
+    public function findActiveByShopAndType(int $shopId, string $type): ?ShopLegalPage
+    {
+        return ShopLegalPage::query()
+            ->with('sections')
+            ->where('shop_id', $shopId)
+            ->where('type', $type)
+            ->where('is_active', 1)
+            ->first();
+    }
+
     public function create(array $attributes): ShopLegalPage
     {
         return ShopLegalPage::query()->create($attributes);

@@ -359,9 +359,16 @@ const HomePage = () => {
     pickupDate: "",
     note: "",
   });
+  const pickupLeadDays = useMemo(() => {
+    const parsed = Number.parseInt(String(shopData?.pickup_lead_days ?? ""), 10);
+    if (Number.isNaN(parsed) || parsed < 0) {
+      return 3;
+    }
+
+    return parsed;
+  }, [shopData?.pickup_lead_days]);
   const todayDate = useMemo(() => startOfLocalDay(new Date()), []);
-  const nextDayDate = useMemo(() => addDays(todayDate, 1), [todayDate]);
-  const minimumPickupDate = useMemo(() => addDays(todayDate, 3), [todayDate]);
+  const minimumPickupDate = useMemo(() => addDays(todayDate, pickupLeadDays), [todayDate, pickupLeadDays]);
   const selectedPickupDate = useMemo(() => parseYmd(orderFormData.pickupDate), [orderFormData.pickupDate]);
   const pickupDateAvailability = useMemo(() => {
     const productWindows = [];
@@ -395,7 +402,7 @@ const HomePage = () => {
       (earliestDate, window) => (window.endDate < earliestDate ? window.endDate : earliestDate),
       productWindows[0].endDate,
     );
-    const leadTimeStart = hasItemWithoutPickupWindow ? minimumPickupDate : nextDayDate;
+    const leadTimeStart = minimumPickupDate;
     const allowedStartDate = intersectionStart > leadTimeStart ? intersectionStart : leadTimeStart;
     const hasSelectableDates = allowedStartDate <= intersectionEnd;
 
@@ -406,7 +413,7 @@ const HomePage = () => {
       hasItemWithoutPickupWindow,
       hasSelectableDates,
     };
-  }, [cartItems, minimumPickupDate, nextDayDate]);
+  }, [cartItems, minimumPickupDate]);
   const isSelectedPickupDateAllowed = useMemo(() => {
     if (!selectedPickupDate || !pickupDateAvailability.hasSelectableDates) {
       return false;
@@ -424,32 +431,35 @@ const HomePage = () => {
     return true;
   }, [selectedPickupDate, pickupDateAvailability]);
   const pickupRangeHint = useMemo(() => {
+    const dayLabel = pickupLeadDays === 1 ? "dag" : "dagen";
+    const leadDaysHint = `Bestel minstens ${pickupLeadDays} ${dayLabel} van tevoren.`;
+
     if (!pickupDateAvailability.hasProductWindow) {
-      return "Bestel minstens 3 dagen van tevoren.";
+      return leadDaysHint;
     }
 
     if (!pickupDateAvailability.hasSelectableDates) {
-      return "Bestel minstens 3 dagen van tevoren.";
+      return leadDaysHint;
     }
 
     const startLabel = pickupDateAvailability.allowedStartDate.toLocaleDateString("nl-BE");
     const endDate = pickupDateAvailability.allowedEndDate;
 
     if (!endDate) {
-      return `Bestel minstens 3 dagen van tevoren.`;
+      return leadDaysHint;
     }
 
     const endLabel = endDate.toLocaleDateString("nl-BE");
     if (startLabel === endLabel) {
-      return `Bestel minstens 3 dagen van tevoren.`;
+      return leadDaysHint;
     }
 
     if (pickupDateAvailability.hasItemWithoutPickupWindow) {
-      return `Bestel minstens 3 dagen van tevoren.`;
+      return leadDaysHint;
     }
 
-    return `Bestel minstens 3 dagen van tevoren.`;
-  }, [pickupDateAvailability]);
+    return leadDaysHint;
+  }, [pickupDateAvailability, pickupLeadDays]);
 
   const activeCategoryId = useMemo(
     () => orderTabs.find((tab) => tab.key === activeTab)?.categoryId ?? null,

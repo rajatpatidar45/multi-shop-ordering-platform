@@ -24,9 +24,9 @@
                                                     <th>#</th>
                                                     <th>Name</th>
                                                     <th>Assigned Shop Admin</th>
-                                                    <th>Image</th>
-                                                    <th>Heading</th>
-                                                    <th>Description</th>
+                                                    <th>Banner Image</th>
+                                                    <th>Banner Heading</th>
+                                                    <th>Banner Description</th>
                                                     <th>Active / Inactive</th>
                                                     <th>Status</th>
                                                     <th>Actions</th>

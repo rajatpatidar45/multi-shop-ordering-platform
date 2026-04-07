@@ -19,55 +19,6 @@
                 <div class="card-body">
                     <div class="col-lg-12 col-md-12">
                         <div class="box-bg">
-                            <form id="filter-form" method="get" action="{{ $indexRoute }}" class="mb-3">
-                                <div class="row align-items-end">
-                                    @if($showShopColumn)
-                                        <div class="col-sm-12 col-md-3">
-                                            <div class="form-group mb-0">
-                                                <label for="shop_id" class="form-label">Filter By Shop</label>
-                                                <select class="form-control" id="shop_id" name="shop_id">
-                                                    <option value="">All shops</option>
-                                                    @foreach($shops as $shop)
-                                                        <option value="{{ $shop->id }}" {{ (int) $selectedShopId === (int) $shop->id ? 'selected' : '' }}>
-                                                            {{ $shop->name }}
-                                                        </option>
-                                                    @endforeach
-                                                </select>
-                                            </div>
-                                        </div>
-                                    @endif
-                                    <div class="col-sm-12 col-md-3">
-                                        <div class="form-group mb-0">
-                                            <label for="status" class="form-label">Filter By Status</label>
-                                            <select class="form-control" id="status" name="status">
-                                                <option value="">All statuses</option>
-                                                @foreach(['pending', 'confirmed', 'preparing', 'ready', 'completed', 'cancelled'] as $status)
-                                                    <option value="{{ $status }}" {{ $selectedStatus === $status ? 'selected' : '' }}>
-                                                        {{ ucfirst($status) }}
-                                                    </option>
-                                                @endforeach
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <div class="col-sm-12 col-md-4">
-                                        <div class="form-group mb-0">
-                                            <label for="search" class="form-label">Search</label>
-                                            <input
-                                                type="text"
-                                                class="form-control"
-                                                id="search"
-                                                name="search"
-                                                value="{{ $search }}"
-                                                placeholder="Order #, name, email, phone">
-                                        </div>
-                                    </div>
-                                    <div class="col-sm-12 col-md-2 mt-3 mt-md-0">
-                                        <button type="submit" class="btn btn-primary">Apply</button>
-                                        <button type="reset" id="reset-form" class="btn btn-secondary">Reset</button>
-                                    </div>
-                                </div>
-                            </form>
-
                             <div class="row">
                                 <div class="col-lg-12 p-0">
                                     <div class="table-responsive">

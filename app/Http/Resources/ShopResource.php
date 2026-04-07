@@ -22,6 +22,7 @@ class ShopResource extends JsonResource
             'hero_heading' => $this->hero_heading,
             'hero_description' => $this->hero_description,
             'hero_button_text' => $this->hero_button_text,
+            'pickup_lead_days' => $this->pickupLeadDays(),
             'categories' => CategoryResource::collection($this->whenLoaded('categories')),
         ];
     }
