@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponserTrait;
+use App\Interfaces\ShopLegalPageRepositoryInterface;
 use App\Models\Shop;
 use App\Models\ShopLegalPage;
 use Illuminate\Http\Request;
@@ -13,6 +14,11 @@ use Illuminate\Support\Facades\Validator;
 class LegalPageController extends Controller
 {
     use ApiResponserTrait;
+
+    public function __construct(
+        private readonly ShopLegalPageRepositoryInterface $shopLegalPageRepository
+    ) {
+    }
 
     public function showAction(Request $request)
     {
@@ -27,12 +33,7 @@ class LegalPageController extends Controller
         /** @var Shop $shop */
         $shop = $request->attributes->get('shop');
 
-        $legalPage = ShopLegalPage::query()
-            ->with('sections')
-            ->where('shop_id', $shop->id)
-            ->where('type', $request->type)
-            ->where('is_active', true)
-            ->first();
+        $legalPage = $this->shopLegalPageRepository->findActiveByShopAndType((int) $shop->id, (string) $request->type);
 
         if (! $legalPage) {
             return $this->errorResponse('Legal page not found.', null, Response::HTTP_NOT_FOUND);

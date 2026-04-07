@@ -18,44 +18,50 @@
 
                         <div class="row">
                             @forelse($shops as $shop)
+                                @php
+                                    $shopRouteValue = \App\AdminShopRouteId::encode($shop, auth()->user());
+                                @endphp
                                 <div class="col-sm-12 col-md-6 col-lg-4 mb-4">
-                                    <a href="{{ route('admin.shop.dashboard', $shop) }}" class="shop-dashboard-card text-decoration-none text-reset">
-                                        <div class="card h-100 border-0 shadow-sm dashboard-shop-card">
-                                            <div class="card-body">
-                                                <div class="d-flex justify-content-between align-items-start mb-3">
-                                                    <div>
-                                                        <h4 class="mb-1">{{ $shop->name }}</h4>
-                                                        <p class="text-muted mb-0">
-                                                            {{ $shop->assigned_shop_admin_email ?: 'No shop admin assigned' }}
-                                                        </p>
-                                                    </div>
-                                                    <span class="badge {{ $shop->is_active ? 'badge-success' : 'badge-danger' }}">
-                                                        {{ $shop->is_active ? 'Active' : 'Inactive' }}
-                                                    </span>
+                                    <div class="card h-100 border-0 shadow-sm dashboard-shop-card">
+                                        <div class="card-body">
+                                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                                <div>
+                                                    <h4 class="mb-1">{{ $shop->name }}</h4>
+                                                    <p class="text-muted mb-0">
+                                                        {{ $shop->assigned_shop_admin_email ?: 'No shop admin assigned' }}
+                                                    </p>
                                                 </div>
+                                                <span class="badge {{ $shop->is_active ? 'badge-success' : 'badge-danger' }}">
+                                                    {{ $shop->is_active ? 'Active' : 'Inactive' }}
+                                                </span>
+                                            </div>
 
-                                                <div class="dashboard-metric-grid">
-                                                    <div class="dashboard-metric-box">
-                                                        <span class="dashboard-metric-value">{{ $shop->categories_count }}</span>
-                                                        <span class="dashboard-metric-label">Categories</span>
-                                                    </div>
-                                                    <div class="dashboard-metric-box">
-                                                        <span class="dashboard-metric-value">{{ $shop->products_count }}</span>
-                                                        <span class="dashboard-metric-label">Products</span>
-                                                    </div>
-                                                    <div class="dashboard-metric-box">
-                                                        <span class="dashboard-metric-value">{{ $shop->orders_count }}</span>
-                                                        <span class="dashboard-metric-label">Orders</span>
-                                                    </div>
-                                                </div>
+                                            <div class="dashboard-metric-grid">
+                                                <a href="{{ route('admin.shop.category.index', $shopRouteValue) }}"
+                                                    class="dashboard-metric-box dashboard-metric-link text-decoration-none">
+                                                    <span class="dashboard-metric-value">{{ $shop->categories_count }}</span>
+                                                    <span class="dashboard-metric-label">Categories</span>
+                                                </a>
+                                                <a href="{{ route('admin.shop.product.index', $shopRouteValue) }}"
+                                                    class="dashboard-metric-box dashboard-metric-link text-decoration-none">
+                                                    <span class="dashboard-metric-value">{{ $shop->products_count }}</span>
+                                                    <span class="dashboard-metric-label">Products</span>
+                                                </a>
+                                                <a href="{{ route('admin.shop.order.index', $shopRouteValue) }}"
+                                                    class="dashboard-metric-box dashboard-metric-link text-decoration-none">
+                                                    <span class="dashboard-metric-value">{{ $shop->orders_count }}</span>
+                                                    <span class="dashboard-metric-label">Orders</span>
+                                                </a>
+                                            </div>
 
-                                                <div class="dashboard-shop-card-footer">
+                                            <div class="dashboard-shop-card-footer">
+                                                <a href="{{ route('admin.shop.dashboard', $shopRouteValue) }}" class="text-decoration-none">
                                                     <span>Open Shop Dashboard</span>
                                                     <i class="fa fa-arrow-right"></i>
-                                                </div>
+                                                </a>
                                             </div>
                                         </div>
-                                    </a>
+                                    </div>
                                 </div>
                             @empty
                                 <div class="col-12">
@@ -167,6 +173,17 @@
             margin-top: 18px;
         }
 
+        .dashboard-metric-link {
+            color: #111827;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .dashboard-metric-link:hover {
+            color: #111827;
+            border-color: #cbd5e1;
+            background: #f1f5f9;
+        }
+
         .dashboard-metric-box,
         .dashboard-stat-card {
             background: #f8fafc;
@@ -198,6 +215,13 @@
             color: #1d4ed8;
             font-weight: 600;
             margin-top: 22px;
+        }
+
+        .dashboard-shop-card-footer a {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: #1d4ed8;
         }
 
         .dashboard-action-card {

@@ -16,10 +16,10 @@ class StoreShopRequest extends FormRequest
     {
         return [
             'name' => 'required|string|max:255',
-            'hero_banner' => 'required|image|mimes:jpg,jpeg,png,webp|max:20480',
-            'hero_heading' => 'required|string|max:255',
-            'hero_description' => 'required|string',
-            'is_active' => 'required|boolean',
+            'hero_banner' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:20480',
+            'hero_heading' => 'nullable|string|max:255',
+            'hero_description' => 'nullable|string',
+            'is_active' => 'nullable|boolean',
         ];
     }
 }

@@ -1,6 +1,6 @@
 <li class="nav-item">
     <a href="{{ $dashboardRoute }}"
-        class="nav-link nav-tab {{ substr($currentRouteName, 0, 9) === 'dashboard' ? 'active' : '' }}">
+        class="nav-link nav-tab {{ str_starts_with($currentRouteName, 'dashboard.') || str_contains($currentRouteName, 'admin.shop.dashboard') ? 'active' : '' }}">
         <i class="nav-icon fa fa-dashboard"></i>
         <p class="brand-text font-weight-light">Dashboard</p>
     </a>
@@ -33,7 +33,7 @@
 @else
     <li class="nav-item">
         <a href="{{ $categoryRoute }}"
-            class="nav-link nav-tab {{ substr($currentRouteName, 0, 8) === 'category' ? 'active' : '' }}">
+            class="nav-link nav-tab {{ str_starts_with($currentRouteName, 'category.') || str_contains($currentRouteName, 'admin.shop.category.') ? 'active' : '' }}">
             <i class="nav-icon fa fa-list" style="font-size: 0.8rem;"></i>
             <p class="brand-text font-weight-light">Categories</p>
         </a>
@@ -41,7 +41,7 @@
 
     <li class="nav-item">
         <a href="{{ $subCategoryRoute }}"
-            class="nav-link nav-tab {{ substr($currentRouteName, 0, 11) === 'subcategory' ? 'active' : '' }}">
+            class="nav-link nav-tab {{ str_starts_with($currentRouteName, 'subcategory.') || str_contains($currentRouteName, 'admin.shop.subcategory.') ? 'active' : '' }}">
             <i class="nav-icon fa fa-sitemap" style="font-size: 0.8rem;"></i>
             <p class="brand-text font-weight-light">Subcategories</p>
         </a>
@@ -49,7 +49,7 @@
 
     <li class="nav-item">
         <a href="{{ $productRoute }}"
-            class="nav-link nav-tab {{ substr($currentRouteName, 0, 7) === 'product' ? 'active' : '' }}">
+            class="nav-link nav-tab {{ str_starts_with($currentRouteName, 'product.') || str_contains($currentRouteName, 'admin.shop.product.') ? 'active' : '' }}">
             <i class="nav-icon fa fa-cubes" style="font-size: 0.8rem;"></i>
             <p class="brand-text font-weight-light">Products</p>
         </a>
@@ -68,6 +68,14 @@
             class="nav-link nav-tab {{ str_contains($currentRouteName, 'order') ? 'active' : '' }}">
             <i class="nav-icon fa fa-shopping-bag" style="font-size: 0.8rem;"></i>
             <p class="brand-text font-weight-light">Orders</p>
+        </a>
+    </li>
+
+    <li class="nav-item">
+        <a href="{{ $settingsRoute }}"
+            class="nav-link nav-tab {{ str_contains($currentRouteName, 'admin.shop.settings') ? 'active' : '' }}">
+            <i class="nav-icon fa fa-cog" style="font-size: 0.8rem;"></i>
+            <p class="brand-text font-weight-light">App Setting</p>
         </a>
     </li>
 @endif

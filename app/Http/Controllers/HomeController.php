@@ -33,6 +33,7 @@ class HomeController extends Controller
                 'id' => $shopId,
             ])
             ->with([
+                'appSettings',
                 'categories' => fn ($query) => $query
                     ->where('is_active', 1)
                     ->orderBy('sort_order')

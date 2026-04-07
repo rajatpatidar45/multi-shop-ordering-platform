@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use App\Utils\AppSettingKeys;
 use App\Utils\Constants;
 
 class Shop extends Model
@@ -54,6 +55,30 @@ class Shop extends Model
     public function orders() 
     { 
         return $this->hasMany(Order::class); 
+    }
+
+    public function appSettings()
+    {
+        return $this->hasMany(AppSetting::class);
+    }
+
+    public function appSettingValue(string $key, mixed $default = null): mixed
+    {
+        if ($this->relationLoaded('appSettings')) {
+            return $this->appSettings->firstWhere('key', $key)?->value ?? $default;
+        }
+
+        return $this->appSettings()->where('key', $key)->value('value') ?? $default;
+    }
+
+    public function pickupLeadDays(): int
+    {
+        $value = (int) $this->appSettingValue(
+            AppSettingKeys::PICKUP_LEAD_DAYS,
+            AppSettingKeys::DEFAULT_PICKUP_LEAD_DAYS
+        );
+
+        return max($value, 0);
     }
 
     protected function heroBannerUrl(): Attribute
