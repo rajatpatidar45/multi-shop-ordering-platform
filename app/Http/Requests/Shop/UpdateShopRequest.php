@@ -19,19 +19,13 @@ class UpdateShopRequest extends FormRequest
 
     public function rules(): array
     {
-        /** @var Shop|null $shop */
-        $shop = $this->route('shop');
-        $heroBannerRule = $shop && $shop->hero_banner
-            ? 'nullable'
-            : 'required';
-
         return [
             'name' => 'required|string|max:255',
-            'hero_banner' => [$heroBannerRule, 'image', 'mimes:jpg,jpeg,png,webp', 'max:20480'],
-            'hero_heading' => 'required|string|max:255',
-            'hero_description' => 'required|string',
+            'hero_banner' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:20480'],
+            'hero_heading' => 'nullable|string|max:255',
+            'hero_description' => 'nullable|string',
             'is_active' => [
-                'required',
+                'nullable',
                 'boolean',
                 Rule::when(
                     $this->user()?->role !== Constants::USER_TYPE_SUPER_ADMIN,

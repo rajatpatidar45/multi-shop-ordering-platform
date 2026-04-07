@@ -188,7 +188,7 @@
                                                             <option value="radio" {{ ($group['type'] ?? '') === 'radio' ? 'selected' : '' }}>Radio</option>
                                                             <option value="checkbox" {{ ($group['type'] ?? '') === 'checkbox' ? 'selected' : '' }}>Checkbox</option>
                                                             <option value="dropdown" {{ ($group['type'] ?? '') === 'dropdown' ? 'selected' : '' }}>Dropdown</option>
-                                                            <option value="text" {{ ($group['type'] ?? '') === 'text' ? 'selected' : '' }}>Text</option>
+                                                            <!-- <option value="text" {{ ($group['type'] ?? '') === 'text' ? 'selected' : '' }}>Text</option> -->
                                                         </select>
                                                         @error("option_groups.$groupIndex.type")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                                                         @error("option_groups.$groupIndex.values")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror

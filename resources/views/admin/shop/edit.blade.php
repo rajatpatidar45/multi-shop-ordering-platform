@@ -16,7 +16,7 @@
                                     <div class="bg_color row">
                                         <div class="col-lg-12 p-0">
                                             <div class="row col-sm-12 col-lg-12 col-md-12">
-                                                <div class="col-sm-12 col-lg-6 col-md-6">
+                                                <div class="col-sm-12 col-lg-6 col-md-6 mx-auto">
                                                     <div class="form-group">
                                                         <label for="name" class="form-label">Name</label>
                                                         <input type="text" class="form-control" id="name" name="name" value="{{ old('name', $shop->name) }}" placeholder="Enter shop name">

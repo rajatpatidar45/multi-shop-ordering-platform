@@ -1,6 +1,16 @@
 @extends('admin.layout.app')
 
 @section('content')
+    @php
+        $placeholderImageUrl = "data:image/svg+xml;base64," . base64_encode(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" viewBox="0 0 320 220">'
+            . '<rect width="320" height="220" fill="#f3f4f6"/>'
+            . '<path d="M105 145l32-38 24 28 22-18 32 28H105z" fill="#cbd5e1"/>'
+            . '<circle cx="132" cy="86" r="14" fill="#d1d5db"/>'
+            . '<text x="160" y="185" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" fill="#6b7280">No Image</text>'
+            . '</svg>'
+        );
+    @endphp
     <div class="row justify-content-around">
         <div class="col-sm-11 col-md-11 col-lg-11 px-0">
             <div class="card">
@@ -39,16 +49,16 @@
                                                         <td>{{ $shop->name }}</td>
                                                         <td>{{ $shop->assigned_shop_admin_email ?: '-' }}</td>
                                                         <td>
-                                                            @if($shop->hero_banner_url)
-                                                                <img src="{{ $shop->hero_banner_url }}"
-                                                                    class="img-fluid edit-qr-image"
-                                                                    onerror="this.onerror=null; this.src='{{ asset('/assets/images/image_placeholder.png') }}';"
-                                                                    alt="hero banner">
-                                                            @else
-                                                                <img src="{{ asset('/assets/images/image_placeholder.png') }}"
-                                                                    class="img-fluid edit-qr-image"
-                                                                    alt="placeholder">
-                                                            @endif
+                                                            @php
+                                                                $imageUrl = $shop->hero_banner_url ?: $placeholderImageUrl;
+                                                            @endphp
+                                                            <img src="{{ $imageUrl }}"
+                                                                alt="{{ $shop->name }}"
+                                                                width="84"
+                                                                height="84"
+                                                                style="width:84px;height:84px;object-fit:cover;border-radius:12px;border:1px solid #dee2e6;"
+                                                                class="shop-index-image {{ $shop->hero_banner_url ? '' : 'shop-index-image--placeholder' }}"
+                                                                onerror="this.onerror=null;this.src='{{ $placeholderImageUrl }}';this.classList.add('shop-index-image--placeholder');">
                                                         </td>
                                                         <td>{{ $shop->hero_heading ?: '-' }}</td>
                                                         <td>{{ $shop->hero_description ?: '-' }}</td>
@@ -109,6 +119,16 @@
 
 @section('scripts')
     <script src="{{ asset('assets/admin/js/action.js') }}"></script>
+    <style>
+        .shop-index-image {
+            display: block;
+            background: #f3f4f6;
+        }
+
+        .shop-index-image--placeholder {
+            opacity: 0.92;
+        }
+    </style>
     <script>
         $(document).ready(function() {
             deleteActionHandler('.delete-shop', {
