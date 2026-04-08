@@ -65,8 +65,9 @@ class ShopController extends Controller
         $isContextShop = true;
         $formAction = route('admin.shop.settings.update', AdminShopRouteId::encode($shop, Auth::user()));
         $pickupLeadDays = $shop->pickupLeadDays();
+        $accentColor = $shop->accentColor();
 
-        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays'));
+        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor'));
     }
 
     public function update(UpdateShopRequest $request, Shop $shop): RedirectResponse
@@ -84,7 +85,8 @@ class ShopController extends Controller
 
         $data = $request->validated();
         $pickupLeadDays = (int) ($data['pickup_lead_days'] ?? AppSettingKeys::DEFAULT_PICKUP_LEAD_DAYS);
-        unset($data['pickup_lead_days']);
+        $accentColor = strtoupper((string) ($data['accent_color'] ?? AppSettingKeys::DEFAULT_ACCENT_COLOR));
+        unset($data['pickup_lead_days'], $data['accent_color']);
 
         $this->shopService->update($shop, $data, Auth::user());
 
@@ -95,6 +97,16 @@ class ShopController extends Controller
             ],
             [
                 'value' => (string) $pickupLeadDays,
+            ]
+        );
+
+        AppSetting::query()->updateOrCreate(
+            [
+                'shop_id' => $shop->id,
+                'key' => AppSettingKeys::ACCENT_COLOR,
+            ],
+            [
+                'value' => $accentColor,
             ]
         );
 

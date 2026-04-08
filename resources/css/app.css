@@ -48,13 +48,13 @@ html, body {
 }
 
 .bg-primary\/10 {
-    background-color: #ffc61a1a;
+    background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
 }
 .bg-primary\/5 {
-    background-color: #ffc61a0d;
+    background-color: color-mix(in srgb, var(--color-primary) 5%, transparent);
 }
 .border-primary-40:hover {
-    border-color: #ffc61a66;
+    border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
 }
 .home-hero-content .bg-accent{
     background-color: var(--color-hover) !important;

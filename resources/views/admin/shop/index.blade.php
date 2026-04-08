@@ -34,6 +34,8 @@
                                                     <th>#</th>
                                                     <th>Name</th>
                                                     <th>Assigned Shop Admin</th>
+                                                    <th>Order / Contact Email</th>
+                                                    <th>Contact Phone</th>
                                                     <th>Banner Image</th>
                                                     <th>Banner Heading</th>
                                                     <th>Banner Description</th>
@@ -47,7 +49,9 @@
                                                     <tr>
                                                         <td>{{ $loop->iteration }}</td>
                                                         <td>{{ $shop->name }}</td>
-                                                        <td>{{ $shop->assigned_shop_admin_email ?: '-' }}</td>
+                                                        <td>{{ $shop->assigned_shop_admin_email ?: '' }}</td>
+                                                        <td>{{ $shop->email ?: '' }}</td>
+                                                        <td>{{ $shop->phone ?: '' }}</td>
                                                         <td>
                                                             @php
                                                                 $imageUrl = $shop->hero_banner_url ?: $placeholderImageUrl;
@@ -60,8 +64,8 @@
                                                                 class="shop-index-image {{ $shop->hero_banner_url ? '' : 'shop-index-image--placeholder' }}"
                                                                 onerror="this.onerror=null;this.src='{{ $placeholderImageUrl }}';this.classList.add('shop-index-image--placeholder');">
                                                         </td>
-                                                        <td>{{ $shop->hero_heading ?: '-' }}</td>
-                                                        <td>{{ $shop->hero_description ?: '-' }}</td>
+                                                        <td>{{ $shop->hero_heading ?: '' }}</td>
+                                                        <td>{{ $shop->hero_description ?: '' }}</td>
                                                         <td>
                                                             @can('update', $shop)
                                                                 <div class="d-inline-flex align-items-center status-switch-wrapper">

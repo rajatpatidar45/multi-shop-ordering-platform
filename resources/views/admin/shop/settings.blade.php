@@ -19,49 +19,124 @@
                                     <div class="bg_color row">
                                         <div class="col-lg-12 p-0">
                                             <div class="row col-sm-12 col-lg-12 col-md-12">
-                                                <div class="col-sm-12 col-lg-6 col-md-6">
-                                                    <div class="form-group">
-                                                        <label for="hero_heading" class="form-label">Banner Heading</label>
-                                                        <input type="text" class="form-control" id="hero_heading" name="hero_heading" value="{{ old('hero_heading', $shop->hero_heading) }}" placeholder="Enter banner heading">
-                                                        @error('hero_heading')<span class="error">{{ $message }}</span>@enderror
+                                                <div class="col-12">
+                                                    <div class="shop-settings-section mb-4">
+                                                        <h6 class="shop-settings-section__title">Banner Settings</h6>
+                                                        <div class="row">
+                                                            <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                <div class="form-group">
+                                                                    <label for="hero_heading" class="form-label">Banner Heading</label>
+                                                                    <input type="text" class="form-control" id="hero_heading" name="hero_heading" value="{{ old('hero_heading', $shop->hero_heading) }}" placeholder="Enter banner heading">
+                                                                    @error('hero_heading')<span class="error">{{ $message }}</span>@enderror
+                                                                </div>
+                                                            </div>
+
+                                                            <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                <div class="form-group">
+                                                                    <label for="hero_description" class="form-label">Banner Description</label>
+                                                                    <textarea class="form-control" id="hero_description" name="hero_description" rows="3" placeholder="Enter banner description">{{ old('hero_description', $shop->hero_description) }}</textarea>
+                                                                    @error('hero_description')<span class="error">{{ $message }}</span>@enderror
+                                                                </div>
+                                                            </div>
+
+                                                            <div class="col-12">
+                                                                <div class="form-group mb-0" id="image">
+                                                                    <label for="hero_banner" class="form-label">
+                                                                        <b>Banner Image</b>&nbsp;<small>(Accepts JPG, PNG, JPEG, WEBP. Max file size 20 MB.)</small>
+                                                                    </label>
+                                                                    <div class="img_box mb-2">
+                                                                        <img id="imagePreview_thumb" src="{{ $shop->hero_banner_url ?: asset('/assets/images/image_placeholder.png') }}"
+                                                                            onerror="this.onerror=null;this.src='{{ asset('assets/images/image_placeholder.png') }}';"
+                                                                            alt="" style="height:100px">
+                                                                    </div>
+                                                                    <input type="file" class="file_bor_none mt-1" id="hero_banner" name="hero_banner" accept="image/*" onchange="previewImage('hero_banner','imagePreview_thumb')">
+                                                                    @error('hero_banner')<div class="error">{{ $message }}</div>@enderror
+                                                                </div>
+                                                            </div>
+                                                        </div>
                                                     </div>
                                                 </div>
 
-                                                <div class="col-sm-12 col-lg-6 col-md-6">
-                                                    <div class="form-group">
-                                                        <label for="hero_description" class="form-label">Banner Description</label>
-                                                        <textarea class="form-control" id="hero_description" name="hero_description" rows="3" placeholder="Enter banner description">{{ old('hero_description', $shop->hero_description) }}</textarea>
-                                                        @error('hero_description')<span class="error">{{ $message }}</span>@enderror
-                                                    </div>
-                                                </div>
+                                                <div class="col-12">
+                                                    <div class="shop-settings-section mb-3">
+                                                        <h6 class="shop-settings-section__title">App Settings</h6>
+                                                        <div class="row">
+                                                            <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                <div class="form-group">
+                                                                    <label for="email" class="form-label">Order / Contact Email</label>
+                                                                    <input type="email"
+                                                                        class="form-control"
+                                                                        id="email"
+                                                                        name="email"
+                                                                        value="{{ old('email', $shop->email) }}"
+                                                                        placeholder="Enter email where orders/contact should go">
+                                                                    @error('email')<span class="error">{{ $message }}</span>@enderror
+                                                                </div>
+                                                            </div>
 
-                                                <div class="col-sm-12 col-lg-6 col-md-6">
-                                                    <div class="form-group">
-                                                        <label for="pickup_lead_days" class="form-label">Minimum Days Before Pickup</label>
-                                                        <input type="number"
-                                                            min="0"
-                                                            max="60"
-                                                            class="form-control"
-                                                            id="pickup_lead_days"
-                                                            name="pickup_lead_days"
-                                                            value="{{ old('pickup_lead_days', $pickupLeadDays) }}"
-                                                            placeholder="Enter number of days">
-                                                        <small class="form-text text-muted">Dates before today + this value will be disabled.</small>
-                                                        @error('pickup_lead_days')<span class="error">{{ $message }}</span>@enderror
-                                                    </div>
-                                                </div>
+                                                            <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                <div class="form-group">
+                                                                    <label for="phone" class="form-label">Contact Phone</label>
+                                                                    <input type="text"
+                                                                        class="form-control"
+                                                                        id="phone"
+                                                                        name="phone"
+                                                                        value="{{ old('phone', $shop->phone) }}"
+                                                                        placeholder="Enter contact phone">
+                                                                    @error('phone')<span class="error">{{ $message }}</span>@enderror
+                                                                </div>
+                                                            </div>
 
-                                                <div class="col-lg-6 mb-2 m-auto" id="image">
-                                                    <label for="hero_banner" class="form-label"><b>Banner Image</b>&nbsp;<small>(Accepts JPG, PNG, JPEG, WEBP. Max file size 20 MB.)</small></label>
-                                                    <div class="img_box">
-                                                        <img id="imagePreview_thumb" src="{{ $shop->hero_banner_url ?: asset('/assets/images/image_placeholder.png') }}"
-                                                            onerror="this.onerror=null;this.src='{{ asset('assets/images/image_placeholder.png') }}';"
-                                                            alt="" style="height:100px">
+                                                            <div class="col-sm-12 col-lg-12 col-md-12">
+                                                                <div class="form-group">
+                                                                    <label for="address" class="form-label">Address</label>
+                                                                    <textarea class="form-control"
+                                                                        id="address"
+                                                                        name="address"
+                                                                        rows="3"
+                                                                        placeholder="Enter shop address">{{ old('address', $shop->address) }}</textarea>
+                                                                    @error('address')<span class="error">{{ $message }}</span>@enderror
+                                                                </div>
+                                                            </div>
+
+                                                            <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                <div class="form-group">
+                                                                    <label for="pickup_lead_days" class="form-label">Minimum Days Before Pickup</label>
+                                                                    <input type="number"
+                                                                        min="0"
+                                                                        max="60"
+                                                                        class="form-control"
+                                                                        id="pickup_lead_days"
+                                                                        name="pickup_lead_days"
+                                                                        value="{{ old('pickup_lead_days', $pickupLeadDays) }}"
+                                                                        placeholder="Enter number of days">
+                                                                    <small class="form-text text-muted">Dates before today + this value will be disabled.</small>
+                                                                    @error('pickup_lead_days')<span class="error">{{ $message }}</span>@enderror
+                                                                </div>
+                                                            </div>
+
+                                                            <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                <div class="form-group">
+                                                                    <label for="accent_color" class="form-label">Accent Color</label>
+                                                                    <div class="d-flex align-items-center">
+                                                                        <input type="color"
+                                                                            class="form-control p-1 mr-2"
+                                                                            style="max-width: 64px;"
+                                                                            id="accent_color"
+                                                                            name="accent_color"
+                                                                            value="{{ old('accent_color', $accentColor) }}">
+                                                                        <input type="text"
+                                                                            class="form-control"
+                                                                            id="accent_color_text"
+                                                                            value="{{ old('accent_color', $accentColor) }}"
+                                                                            readonly>
+                                                                    </div>
+                                                                    <small class="form-text text-muted">This color will be used as the shop primary accent on customer pages.</small>
+                                                                    @error('accent_color')<span class="error">{{ $message }}</span>@enderror
+                                                                </div>
+                                                            </div>
+                                                        </div>
                                                     </div>
-                                                    <div class="form-group">
-                                                        <input type="file" class="file_bor_none mt-1" id="hero_banner" name="hero_banner" accept="image/*" onchange="previewImage('hero_banner','imagePreview_thumb')">
-                                                    </div>
-                                                    @error('hero_banner')<div class="error">{{ $message }}</div>@enderror
                                                 </div>
 
                                                 <div class="col-lg-12 col-md-6 col-sm-6 mt-2">
@@ -84,6 +159,21 @@
 @endsection
 
 @section('scripts')
+    <style>
+        .shop-settings-section {
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 16px;
+            background: #f8fafc;
+        }
+
+        .shop-settings-section__title {
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 14px;
+            color: #0f172a;
+        }
+    </style>
     <script>
         function previewImage(inputId, imgId) {
             const input = document.getElementById(inputId);
@@ -97,6 +187,15 @@
             if (file) {
                 reader.readAsDataURL(file);
             }
+        }
+
+        const accentColorInput = document.getElementById('accent_color');
+        const accentColorText = document.getElementById('accent_color_text');
+
+        if (accentColorInput && accentColorText) {
+            accentColorInput.addEventListener('input', function () {
+                accentColorText.value = this.value.toUpperCase();
+            });
         }
     </script>
 @endsection

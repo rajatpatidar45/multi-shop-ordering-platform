@@ -16,7 +16,7 @@
                                     <div class="bg_color row">
                                         <div class="col-lg-12 p-0">
                                             <div class="row col-sm-12 col-lg-12 col-md-12">
-                                                <div class="col-sm-12 col-lg-6 col-md-6 mx-auto">
+                                                <div class="col-sm-12 col-lg-6 col-md-6">
                                                     <div class="form-group">
                                                         <label for="name" class="form-label">Name</label>
                                                         <input type="text" class="form-control" id="name" name="name" value="{{ old('name', $shop->name) }}" placeholder="Enter shop name">
@@ -26,22 +26,54 @@
 
                                                 <div class="col-sm-12 col-lg-6 col-md-6">
                                                     <div class="form-group">
-                                                        <label for="hero_heading" class="form-label">Hero Heading</label>
-                                                        <input type="text" class="form-control" id="hero_heading" name="hero_heading" value="{{ old('hero_heading', $shop->hero_heading) }}" placeholder="Enter hero heading">
+                                                        <label for="email" class="form-label">Order / Contact Email</label>
+                                                        <input type="email" class="form-control" id="email" name="email" value="{{ old('email', $shop->email) }}" placeholder="Enter email where orders/contact should go">
+                                                        @error('email')<span class="error">{{ $message }}</span>@enderror
+                                                    </div>
+                                                </div>
+
+                                                <div class="col-sm-12 col-lg-6 col-md-6">
+                                                    <div class="form-group">
+                                                        <label for="phone" class="form-label">Contact Phone</label>
+                                                        <input type="text" class="form-control" id="phone" name="phone" value="{{ old('phone', $shop->phone) }}" placeholder="Enter contact phone">
+                                                        @error('phone')<span class="error">{{ $message }}</span>@enderror
+                                                    </div>
+                                                </div>
+
+                                                <div class="col-sm-12 col-lg-6 col-md-6">
+                                                    <div class="form-group">
+                                                        <label for="address" class="form-label">Address</label>
+                                                        <textarea class="form-control" id="address" name="address" rows="3" placeholder="Enter shop address">{{ old('address', $shop->address) }}</textarea>
+                                                        @error('address')<span class="error">{{ $message }}</span>@enderror
+                                                    </div>
+                                                </div>
+
+                                                <div class="col-sm-12 col-lg-6 col-md-6">
+                                                    <div class="form-group">
+                                                        <label for="hero_heading" class="form-label">Banner Heading</label>
+                                                        <input type="text" class="form-control" id="hero_heading" name="hero_heading" value="{{ old('hero_heading', $shop->hero_heading) }}" placeholder="Enter banner heading">
                                                         @error('hero_heading')<span class="error">{{ $message }}</span>@enderror
                                                     </div>
                                                 </div>
 
                                                 <div class="col-sm-12 col-lg-6 col-md-6">
                                                     <div class="form-group">
-                                                        <label for="hero_description" class="form-label">Hero Description</label>
-                                                        <textarea class="form-control" id="hero_description" name="hero_description" rows="3" placeholder="Enter hero description">{{ old('hero_description', $shop->hero_description) }}</textarea>
+                                                        <label for="hero_button_text" class="form-label">Banner Button Text</label>
+                                                        <input type="text" class="form-control" id="hero_button_text" name="hero_button_text" value="{{ old('hero_button_text', $shop->hero_button_text) }}" placeholder="Enter button text (for example: Order Now)">
+                                                        @error('hero_button_text')<span class="error">{{ $message }}</span>@enderror
+                                                    </div>
+                                                </div>
+
+                                                <div class="col-sm-12 col-lg-12 col-md-12">
+                                                    <div class="form-group">
+                                                        <label for="hero_description" class="form-label">Banner Description</label>
+                                                        <textarea class="form-control" id="hero_description" name="hero_description" rows="3" placeholder="Enter banner description">{{ old('hero_description', $shop->hero_description) }}</textarea>
                                                         @error('hero_description')<span class="error">{{ $message }}</span>@enderror
                                                     </div>
                                                 </div>
 
                                                 <div class="col-lg-6 mb-2 m-auto" id="image">
-                                                    <label for="hero_banner" class="form-label"><b>Hero Banner</b>&nbsp;<small>(Accepts JPG, PNG, JPEG, WEBP. Max file size 20 MB.)</small></label>
+                                                    <label for="hero_banner" class="form-label"><b>Banner Image</b>&nbsp;<small>(Accepts JPG, PNG, JPEG, WEBP. Max file size 20 MB.)</small></label>
                                                     <div class="img_box">
                                                         <img id="imagePreview_thumb" src="{{ $shop->hero_banner_url ?: asset('/assets/images/image_placeholder.png') }}"
                                                             onerror="this.onerror=null;this.src='{{ asset('assets/images/image_placeholder.png') }}';"

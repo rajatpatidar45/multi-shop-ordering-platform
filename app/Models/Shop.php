@@ -81,6 +81,20 @@ class Shop extends Model
         return max($value, 0);
     }
 
+    public function accentColor(): string
+    {
+        $value = strtoupper((string) $this->appSettingValue(
+            AppSettingKeys::ACCENT_COLOR,
+            AppSettingKeys::DEFAULT_ACCENT_COLOR
+        ));
+
+        if (!preg_match('/^#[0-9A-F]{6}$/', $value)) {
+            return AppSettingKeys::DEFAULT_ACCENT_COLOR;
+        }
+
+        return $value;
+    }
+
     protected function heroBannerUrl(): Attribute
     {
         return Attribute::make(

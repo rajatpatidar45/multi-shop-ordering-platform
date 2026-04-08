@@ -32,7 +32,11 @@ class UpdateShopBannerSettingsRequest extends FormRequest
             'hero_banner' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:20480',
             'hero_heading' => 'required|string|max:255',
             'hero_description' => 'required|string',
+            'email' => 'nullable|email|max:255',
+            'phone' => 'nullable|string|max:30',
+            'address' => 'nullable|string|max:1000',
             'pickup_lead_days' => 'required|integer|min:0|max:60',
+            'accent_color' => ['required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
         ];
     }
 }
