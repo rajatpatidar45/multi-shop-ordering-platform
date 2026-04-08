@@ -795,7 +795,7 @@ const HomePage = () => {
         {isBasketTabActive && (
           <div className="container mx-auto px-6">
             <div className="max-w-7xl mx-auto">
-              {!isSubcategoryLoading ? (
+              {isSubcategoryLoading ? (
                 <div className="flex items-center justify-center py-14 mb-6" role="status" aria-live="polite">
                   <div className="flex items-center gap-3 text-muted-foreground">
                     <span
