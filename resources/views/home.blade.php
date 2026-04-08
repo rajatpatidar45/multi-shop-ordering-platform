@@ -12,6 +12,7 @@
     <body>
         <script>
             window.shop_data = @json($shop);
+            window.shop_accent_color = @json($accentColor);
         </script>
         <div id="root"></div>
     </body>

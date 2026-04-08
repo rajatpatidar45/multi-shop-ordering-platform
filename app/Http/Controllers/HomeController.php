@@ -50,8 +50,11 @@ class HomeController extends Controller
             ])
             ->first();
 
+        $shopData = $shop ? ShopResource::make($shop)->resolve() : null;
+
         return view('home', [
-            'shop' => $shop ? ShopResource::make($shop)->resolve() : null,
+            'shop' => $shopData,
+            'accentColor' => data_get($shopData, 'accent_color'),
         ]);
     }
 }
