@@ -8,6 +8,9 @@
         $shopRouteValue = $currentShop ? \App\AdminShopRouteId::encode($currentShop, auth()->user()) : null;
         $indexRoute = $currentShop ? route('admin.shop.order.index', $shopRouteValue) : route('order.index');
         $dataRoute = $currentShop ? route('admin.shop.order.data', $shopRouteValue) : route('order.data');
+        $dashboardFilter = $dashboardFilter ?? '';
+        $selectedStatus = $selectedStatus ?? '';
+        $search = $search ?? '';
     @endphp
 
     <div class="row justify-content-around">
@@ -17,6 +20,11 @@
                     <h3 class="card-title">Orders</h3>
                 </div>
                 <div class="card-body">
+                    @if($dashboardFilter === 'orders_today')
+                        <div class="alert alert-info">Showing orders placed today.</div>
+                    @elseif($dashboardFilter === 'pending_pickup')
+                        <div class="alert alert-info">Showing pending pickup orders.</div>
+                    @endif
                     <div class="col-lg-12 col-md-12">
                         <div class="box-bg">
                             <div class="row">
@@ -59,6 +67,10 @@
         $(document).ready(function () {
             const dataRoute = @json($dataRoute);
             const showShopColumn = {{ $showShopColumn ? 'true' : 'false' }};
+            const selectedStatus = @json($selectedStatus);
+            const selectedSearch = @json($search);
+            const dashboardFilter = @json($dashboardFilter);
+            const isDashboardFiltered = dashboardFilter !== '';
 
             const columns = [
                 {
@@ -125,17 +137,19 @@
                 processing: true,
                 serverSide: true,
                 responsive: true,
-                lengthChange: false,
+                lengthChange: !isDashboardFiltered,
                 autoWidth: false,
                 pageLength: 20,
+                paging: !isDashboardFiltered,
                 searching: true,
                 ajax: {
                     url: dataRoute,
                     type: 'GET',
                     data: function (d) {
                         d.shop_id = $('#shop_id').length ? $('#shop_id').val() : '';
-                        d.status = $('#status').val();
-                        d.filter_search = $('#search').val();
+                        d.status = $('#status').length ? $('#status').val() : selectedStatus;
+                        d.filter_search = $('#search').length ? $('#search').val() : selectedSearch;
+                        d.dashboard_filter = dashboardFilter;
                     }
                 },
                 columns: columns,

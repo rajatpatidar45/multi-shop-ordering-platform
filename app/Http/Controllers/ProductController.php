@@ -41,12 +41,14 @@ class ProductController extends Controller
         $selectedCategoryId = (int) $request->integer('category_id');
         $selectedSubCategoryId = (int) $request->integer('subcategory_id');
         $search = trim((string) $request->string('search'));
+        $selectedStatus = trim((string) $request->string('status'));
         $products = $this->productRepository->forAdminList(
             $user,
             $selectedShopId ?: null,
             $selectedCategoryId ?: null,
             $selectedSubCategoryId ?: null,
-            $search !== '' ? $search : null
+            $search !== '' ? $search : null,
+            $selectedStatus !== '' ? $selectedStatus : null
         );
         $shops = $this->shopRepository->active();
         $categories = $this->categoryRepository->forAdminList($user, $selectedShopId ?: null);
@@ -64,6 +66,7 @@ class ProductController extends Controller
             'selectedCategoryId',
             'selectedSubCategoryId',
             'search',
+            'selectedStatus',
             'currentShop',
             'isContextShop',
             'isPreviewOnly'
@@ -79,12 +82,14 @@ class ProductController extends Controller
         $selectedCategoryId = (int) request()->integer('category_id');
         $selectedSubCategoryId = (int) request()->integer('subcategory_id');
         $search = trim((string) request()->string('search'));
+        $selectedStatus = trim((string) request()->string('status'));
         $products = $this->productRepository->forAdminList(
             $user,
             (int) $shop->id,
             $selectedCategoryId ?: null,
             $selectedSubCategoryId ?: null,
-            $search !== '' ? $search : null
+            $search !== '' ? $search : null,
+            $selectedStatus !== '' ? $selectedStatus : null
         );
         $shops = $this->shopRepository->active();
         $categories = Category::query()->where('shop_id', $shop->id)->orderBy('sort_order')->get();
@@ -103,6 +108,7 @@ class ProductController extends Controller
             'selectedCategoryId',
             'selectedSubCategoryId',
             'search',
+            'selectedStatus',
             'currentShop',
             'isContextShop',
             'isPreviewOnly'

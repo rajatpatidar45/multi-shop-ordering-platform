@@ -20,7 +20,14 @@ class ShopRepository implements ShopRepositoryInterface {
     {
         return Shop::query()
             ->with('shopAdmin')
-            ->withCount(['categories', 'products', 'orders'])
+            ->withCount([
+                'categories',
+                'products',
+                'orders',
+                'products as active_products_count' => fn ($query) => $query->where('is_active', true),
+                'orders as pending_orders_count' => fn ($query) => $query->where('status', 'pending'),
+            ])
+            ->withSum('orders as orders_total_amount', 'total_price')
             ->latest()
             ->get();
     }
@@ -29,7 +36,14 @@ class ShopRepository implements ShopRepositoryInterface {
     {
         return Shop::query()
             ->with('shopAdmin')
-            ->withCount(['categories', 'products', 'orders'])
+            ->withCount([
+                'categories',
+                'products',
+                'orders',
+                'products as active_products_count' => fn ($query) => $query->where('is_active', true),
+                'orders as pending_orders_count' => fn ($query) => $query->where('status', 'pending'),
+            ])
+            ->withSum('orders as orders_total_amount', 'total_price')
             ->find($shopId);
     }
 

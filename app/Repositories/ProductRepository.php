@@ -15,7 +15,8 @@ class ProductRepository implements ProductRepositoryInterface
         ?int $shopId = null,
         ?int $categoryId = null,
         ?int $subCategoryId = null,
-        ?string $search = null
+        ?string $search = null,
+        ?string $status = null
     ): Collection
     {
         $query = Product::query()
@@ -44,6 +45,12 @@ class ProductRepository implements ProductRepositoryInterface
                     ->orWhereHas('subCategory', fn ($subCategoryQuery) => $subCategoryQuery->where('name', 'like', '%' . $search . '%'))
                     ->orWhereHas('subCategory.category', fn ($categoryQuery) => $categoryQuery->where('name', 'like', '%' . $search . '%'));
             });
+        }
+
+        if ($status === 'active') {
+            $query->where('is_active', true);
+        } elseif ($status === 'inactive') {
+            $query->where('is_active', false);
         }
 
         return $query->get();

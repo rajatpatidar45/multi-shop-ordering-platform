@@ -6,6 +6,7 @@ use App\AdminShopRouteId;
 use App\Models\Order;
 use App\Models\Shop;
 use App\Utils\Constants;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,6 +20,7 @@ class OrderController extends Controller
 
         $selectedShopId = (int) $request->integer('shop_id');
         $selectedStatus = trim((string) $request->string('status'));
+        $dashboardFilter = trim((string) $request->string('dashboard_filter'));
         $search = trim((string) $request->string('search'));
         $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
         $currentShop = null;
@@ -28,6 +30,7 @@ class OrderController extends Controller
             'shops',
             'selectedShopId',
             'selectedStatus',
+            'dashboardFilter',
             'search',
             'currentShop',
             'isContextShop'
@@ -40,6 +43,7 @@ class OrderController extends Controller
         $this->ensureShopContextAccess($shop);
 
         $selectedStatus = trim((string) $request->string('status'));
+        $dashboardFilter = trim((string) $request->string('dashboard_filter'));
         $search = trim((string) $request->string('search'));
 
         $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
@@ -51,6 +55,7 @@ class OrderController extends Controller
             'shops',
             'selectedShopId',
             'selectedStatus',
+            'dashboardFilter',
             'search',
             'currentShop',
             'isContextShop'
@@ -64,12 +69,14 @@ class OrderController extends Controller
         $user = Auth::user();
         $selectedShopId = (int) $request->integer('shop_id');
         $selectedStatus = trim((string) $request->string('status'));
+        $dashboardFilter = trim((string) $request->string('dashboard_filter'));
         $showShopColumn = $user->role === Constants::USER_TYPE_SUPER_ADMIN;
 
         $baseQuery = $this->buildOrderQuery(
             $user,
             $selectedShopId ?: null,
-            $selectedStatus !== '' ? $selectedStatus : null
+            $selectedStatus !== '' ? $selectedStatus : null,
+            $dashboardFilter !== '' ? $dashboardFilter : null
         );
 
         return $this->toDataTableResponse($request, $baseQuery, $showShopColumn);
@@ -82,11 +89,13 @@ class OrderController extends Controller
 
         $user = Auth::user();
         $selectedStatus = trim((string) $request->string('status'));
+        $dashboardFilter = trim((string) $request->string('dashboard_filter'));
 
         $baseQuery = $this->buildOrderQuery(
             $user,
             (int) $shop->id,
-            $selectedStatus !== '' ? $selectedStatus : null
+            $selectedStatus !== '' ? $selectedStatus : null,
+            $dashboardFilter !== '' ? $dashboardFilter : null
         );
 
         return $this->toDataTableResponse($request, $baseQuery, false, $shop);
@@ -116,7 +125,7 @@ class OrderController extends Controller
         return view('admin.order.show', compact('order', 'currentShop', 'isContextShop'));
     }
 
-    private function buildOrderQuery($user, ?int $shopId = null, ?string $status = null)
+    private function buildOrderQuery($user, ?int $shopId = null, ?string $status = null, ?string $dashboardFilter = null)
     {
         $query = Order::query()
             ->with('shop')
@@ -133,7 +142,24 @@ class OrderController extends Controller
             $query->where('status', $status);
         }
 
+        if ($dashboardFilter) {
+            $this->applyDashboardFilter($query, $dashboardFilter);
+        }
+
         return $query;
+    }
+
+    private function applyDashboardFilter($query, string $dashboardFilter): void
+    {
+        if ($dashboardFilter === 'orders_today') {
+            $query->whereDate('created_at', Carbon::today());
+
+            return;
+        }
+
+        if ($dashboardFilter === 'pending_pickup') {
+            $query->whereIn('status', ['pending', 'confirmed', 'preparing', 'ready', 'new']);
+        }
     }
 
     private function toDataTableResponse(Request $request, $baseQuery, bool $showShopColumn, ?Shop $shop = null): JsonResponse
@@ -158,7 +184,7 @@ class OrderController extends Controller
 
         $start = max((int) $request->input('start', 0), 0);
         $length = (int) $request->input('length', 20);
-        if ($length <= 0) {
+        if ($length === 0) {
             $length = 20;
         }
 
@@ -192,10 +218,9 @@ class OrderController extends Controller
             $filteredQuery->orderBy('created_at', 'desc');
         }
 
-        $rows = $filteredQuery
-            ->skip($start)
-            ->take($length)
-            ->get();
+        $rows = $length < 0
+            ? $filteredQuery->get()
+            : $filteredQuery->skip($start)->take($length)->get();
 
         $user = Auth::user();
         $shopRouteValue = $shop ? AdminShopRouteId::encode($shop, $user) : null;

@@ -20,6 +20,7 @@
         $reorderRoute = $currentShop ? route('admin.shop.product.reorder', $shopRouteValue) : route('product.reorder');
         $selectedCategoryId = (int) ($selectedCategoryId ?? 0);
         $selectedSubCategoryId = (int) ($selectedSubCategoryId ?? 0);
+        $selectedStatus = $selectedStatus ?? '';
         $search = $search ?? '';
     @endphp
 
@@ -81,6 +82,16 @@
                                                         {{ $subcategory->name }}
                                                     </option>
                                                 @endforeach
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-sm-12 col-md-4 col-lg-2 mt-3 mt-md-0">
+                                        <div class="form-group mb-0">
+                                            <label for="status" class="form-label">Filter By Status</label>
+                                            <select class="form-control" id="status" name="status" onchange="this.form.submit()">
+                                                <option value="">All status</option>
+                                                <option value="active" {{ $selectedStatus === 'active' ? 'selected' : '' }}>Active</option>
+                                                <option value="inactive" {{ $selectedStatus === 'inactive' ? 'selected' : '' }}>Inactive</option>
                                             </select>
                                         </div>
                                     </div>

@@ -13,7 +13,8 @@ interface ProductRepositoryInterface
         ?int $shopId = null,
         ?int $categoryId = null,
         ?int $subCategoryId = null,
-        ?string $search = null
+        ?string $search = null,
+        ?string $status = null
     ): Collection;
 
     public function reorderForShop(int $shopId, array $productIds, ?int $subCategoryId = null): void;
