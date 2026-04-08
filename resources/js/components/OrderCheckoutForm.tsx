@@ -6,6 +6,7 @@ import {
   ShoppingBagIcon,
   TrashIcon,
 } from "./icons";
+import APIClient from "../api/ApiClient";
 
 type OrderFormData = {
   name: string;
@@ -407,6 +408,7 @@ const OrderCheckoutForm = ({
   const [isTimeSelectOpen, setIsTimeSelectOpen] = useState(false);
   const datePickerRef = useRef<HTMLDivElement | null>(null);
   const timeSelectRef = useRef<HTMLDivElement | null>(null);
+  const [selectedItems, setSelectedItems] = useState([]);
 
   const totalCartQuantity = useMemo(
     () => cartItems.reduce((sum, item) => sum + Number(item?.quantity ?? 0), 0),
@@ -537,6 +539,31 @@ const OrderCheckoutForm = ({
     onFieldChange("pickupTime", nextValue);
     setIsTimeSelectOpen(false);
   };
+
+  const handlePlaceOrder = () => {
+    const formData = {
+      ...orderFormData,
+      selectedItems,
+    };
+    const payload = {
+      customer_name: formData.name,
+      customer_email: formData.email,
+      customer_phone: formData.phone,
+      pickupDate: formData.pickupDate,
+      pickupTime: formData.pickupTime,
+      notes: formData.note,
+      items: formData.selectedItems
+    };
+    console.log("Plaats bestelling met data:", payload);
+    if (payload !== null) {
+      APIClient.orderApi(payload).then((response) => {
+        console.log("Bestelling succesvol geplaatst:", response);
+      })
+      .catch((error) => {
+        console.error("Fout bij het plaatsen van de bestelling:", error);
+      });
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -828,6 +855,7 @@ const OrderCheckoutForm = ({
         <button
           type="submit"
           className="w-full bg-primary hover:bg-accent font-bold py-3 rounded-lg transition disabled:opacity-60 flex items-center justify-center gap-2"
+          onClick={handlePlaceOrder}
         >
           Afrekenen - {formatCurrency(cartTotal)}
         </button>
