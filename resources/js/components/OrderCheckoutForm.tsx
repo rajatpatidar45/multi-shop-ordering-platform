@@ -178,26 +178,32 @@ function OrderCartItemCard({
   const renderChoiceGroup = (group: ProductExtraGroup, groupIndex: number, type: "checkbox" | "radio") => (
     <div key={group.id ?? `${group.name}-${groupIndex}`} className="space-y-1">
       <p className="font-medium text-foreground text-xs mb-1">{group.name}</p>
-      {group.values.map((value, valueIndex) => {
-        const isChecked = isValueSelected(groupIndex, valueIndex);
-        const isRadio = type === "radio";
-
-        return (
-          <label
+	      {group.values.map((value, valueIndex) => {
+	        const isChecked = isValueSelected(groupIndex, valueIndex);
+	        const isRadio = type === "radio";
+	        const handleChoiceClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+	          event.preventDefault();
+	          event.stopPropagation();
+	          const nextValueIndex = isRadio && isChecked ? -1 : valueIndex;
+	          onToggleCartItemExtra(item.name, groupIndex, nextValueIndex, itemIndex);
+	        };
+	
+	        return (
+	          <label
             key={`${item.name}-${group.id ?? groupIndex}-${value.id ?? valueIndex}`}
             className={`flex items-center gap-2.5 rounded-xl border p-2 cursor-pointer text-xs transition ${
               isChecked ? "border-primary bg-primary/5 shadow-sm" : "border-border hover:border-primary/30"
             }`}
           >
-            <button
-              type="button"
-              role={isRadio ? "radio" : "checkbox"}
-              aria-checked={isChecked}
-              onClick={() => onToggleCartItemExtra(item.name, groupIndex, valueIndex, itemIndex)}
-              className={`peer h-4 w-4 shrink-0 border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=checked]:text-primary-foreground ${
-                isRadio ? "rounded-full" : "rounded"
-              }`}
-            >
+	            <button
+	              type="button"
+	              role={isRadio ? "radio" : "checkbox"}
+	              aria-checked={isChecked}
+	              onClick={handleChoiceClick}
+	              className={`peer h-4 w-4 shrink-0 border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=checked]:text-primary-foreground ${
+	                isRadio ? "rounded-full" : "rounded"
+	              }`}
+	            >
               {isChecked && (
                 <span
                   className={`flex h-4 w-4 items-center bg-primary justify-center text-current pointer-events-none ${
@@ -234,7 +240,8 @@ function OrderCartItemCard({
       (selection) =>
         typeof selection === "object" && selection !== null && (selection as ExtraSelection).groupIndex === groupIndex,
     ) as ExtraSelection | undefined;
-    const selectedIndex = typeof selectedSelection?.valueIndex === "number" ? selectedSelection.valueIndex : -1;
+    const rawSelectedIndex = typeof selectedSelection?.valueIndex === "number" ? selectedSelection.valueIndex : -1;
+    const selectedIndex = rawSelectedIndex >= 0 && rawSelectedIndex < group.values.length ? rawSelectedIndex : -1;
     const selectedValue = selectedIndex >= 0 ? group.values[selectedIndex] : null;
     const optionsListId = `order-extra-options-${itemIndex}-${groupIndex}`;
     const isOpen = openDropdownGroupIndex === groupIndex;
@@ -267,10 +274,17 @@ function OrderCartItemCard({
           </button>
 
           <select
-            value={selectedIndex >= 0 ? String(selectedIndex) : ""}
+            value={selectedValue ? String(selectedIndex) : "-1"}
             onChange={(event) => {
-              const nextIndex = Number.parseInt(event.target.value, 10);
-              if (!Number.isNaN(nextIndex)) {
+              const nextValue = event.target.value;
+
+              if (nextValue === "-1") {
+                onToggleCartItemExtra(item.name, groupIndex, -1, itemIndex);
+                return;
+              }
+
+              const nextIndex = Number.parseInt(nextValue, 10);
+              if (!Number.isNaN(nextIndex) && nextIndex >= 0 && nextIndex < group.values.length) {
                 onToggleCartItemExtra(item.name, groupIndex, nextIndex, itemIndex);
               }
             }}
@@ -278,7 +292,7 @@ function OrderCartItemCard({
             aria-hidden="true"
             className="sr-only"
           >
-            <option value="">Selecteer een optie...</option>
+            <option value="-1">Selecteer een optie...</option>
             {group.values.map((value, valueIndex) => (
               <option key={`${group.id ?? groupIndex}-${value.id ?? valueIndex}`} value={valueIndex}>
                 {value.name} (+{formatCurrency(value.price)})
@@ -293,6 +307,21 @@ function OrderCartItemCard({
               className="absolute z-[1000] mt-2 w-full overflow-hidden rounded-xl bg-white border bg-popover shadow-md"
             >
               <div className="max-h-70 overflow-y-auto p-1">
+                <button
+                  key="dummy-option"
+                  type="button"
+                  role="option"
+                  aria-selected={selectedIndex === -1}
+                  onClick={() => {
+                    onToggleCartItemExtra(item.name, groupIndex, -1, itemIndex);
+                    setOpenDropdownGroupIndex(null);
+                  }}
+                  className={`relative flex w-full cursor-default select-none items-center text-black rounded-lg px-2 py-1.5 text-sm text-left outline-none transition ${
+                    selectedIndex === -1 ? "bg-accent text-accent-foreground" : "text-popover-foreground hover:bg-accent "
+                  }`}
+                >
+                  Selecteer een optie...
+                </button>
                 {group.values.map((value, valueIndex) => {
                   const isSelected = selectedIndex === valueIndex;
                   return (

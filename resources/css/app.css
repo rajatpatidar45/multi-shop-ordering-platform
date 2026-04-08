@@ -52,7 +52,9 @@ html, body {
 .icon-color{
   color: var(--color-primary);
 }
-
+.border-\[\#eeb717\]{
+  border-color: var(--color-primary);
+}
 .bg-primary\/10 {
     background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
 }
