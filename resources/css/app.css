@@ -46,6 +46,9 @@ html, body {
   background-color: var(--color-background);
   height: 100%;
 }
+.bg-primary{
+  background-color: var(--color-primary);
+}
 
 .bg-primary\/10 {
     background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);

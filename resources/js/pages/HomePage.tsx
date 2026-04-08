@@ -407,6 +407,7 @@ const HomePage = () => {
 
   const [activeTab, setActiveTab] = useState(() => orderTabs[0]?.key);
   const [subcategoryData, setSubcategoryData] = useState([]);
+  const [isSubcategoryLoading, setIsSubcategoryLoading] = useState(false);
 
   const [showOrderSection, setShowOrderSection] = useState(false);
   const [cartItems, setCartItems] = useState([]);
@@ -542,12 +543,14 @@ const HomePage = () => {
   useEffect(() => {
     if (!shopData?.id || !activeCategoryId || activeTabType !== "basket") {
       setSubcategoryData([]);
+      setIsSubcategoryLoading(false);
       return;
     }
 
     const controller = new AbortController();
     let isMounted = true;
     setSubcategoryData([]);
+    setIsSubcategoryLoading(true);
 
     async function fetchsubcategory() {
       try {
@@ -559,17 +562,20 @@ const HomePage = () => {
         if (!isMounted) {
           return;
         }
-        // const fetchedSubcategories = Array.isArray(result?.data) ? result.data : [];
-        setSubcategoryData(result?.data);
+        const fetchedSubcategories = Array.isArray(result?.data) ? result.data : [];
+        setSubcategoryData(fetchedSubcategories);
       } catch (error) {
         if (controller.signal.aborted) {
           return;
         }
-        // if (isMounted) {
-        //   setSubcategoryData([]);
-        // }
-        isMounted && setSubcategoryData([]);
+        if (isMounted) {
+          setSubcategoryData([]);
+        }
         console.error("Error fetching subcategory:", error);
+      } finally {
+        if (isMounted) {
+          setIsSubcategoryLoading(false);
+        }
       }
     }
 
@@ -789,16 +795,28 @@ const HomePage = () => {
         {isBasketTabActive && (
           <div className="container mx-auto px-6">
             <div className="max-w-7xl mx-auto">
-              <div className="flex flex-col md:flex-row gap-4 mb-6">
-                {basketSections.map((section) => (
-                  <BasketSection
-                    key={section.title}
-                    section={section}
-                    onAddToCart={openOrderSection}
-                    selectedProducts={cartItems}
-                  />
-                ))}
-              </div>
+              {!isSubcategoryLoading ? (
+                <div className="flex items-center justify-center py-14 mb-6" role="status" aria-live="polite">
+                  <div className="flex items-center gap-3 text-muted-foreground">
+                    <span
+                      className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-border border-t-primary"
+                      aria-hidden="true"
+                    />
+                    <span className="text-sm font-medium">Producten laden...</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col md:flex-row gap-4 mb-6">
+                  {basketSections.map((section) => (
+                    <BasketSection
+                      key={section.title}
+                      section={section}
+                      onAddToCart={openOrderSection}
+                      selectedProducts={cartItems}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
