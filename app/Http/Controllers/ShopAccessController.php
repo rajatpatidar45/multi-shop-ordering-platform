@@ -1,0 +1,105 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AppSetting;
+use App\Models\Shop;
+use App\Utils\AppSettingKeys;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\View\View;
+
+class ShopAccessController extends Controller
+{
+    public function show(Request $request): View|RedirectResponse
+    {
+        /** @var Shop|null $shop */
+        $shop = $request->attributes->get('shop');
+        abort_unless($shop instanceof Shop, 404, 'Shop not found.');
+
+        if (! $shop->isRestrictedAccess()) {
+            return redirect()->route('home');
+        }
+
+        if ($this->hasAccess($request, $shop)) {
+            return $this->redirectToIntended($request);
+        }
+
+        return view('shop.access', compact('shop'));
+    }
+
+    public function verify(Request $request): RedirectResponse
+    {
+        /** @var Shop|null $shop */
+        $shop = $request->attributes->get('shop');
+        abort_unless($shop instanceof Shop, 404, 'Shop not found.');
+
+        if (! $shop->isRestrictedAccess()) {
+            return redirect()->route('home');
+        }
+
+        $validated = $request->validate([
+            'shop_pass' => 'required|digits:4',
+        ]);
+
+        $savedPass = $shop->accessPass();
+        $enteredPass = (string) $validated['shop_pass'];
+        $isValid = false;
+
+        if ($savedPass && $enteredPass === $savedPass) {
+            $isValid = true;
+        } elseif ($savedPass && Hash::check($enteredPass, $savedPass)) {
+            // Backward compatibility: migrate old hashed value to plain 4-digit pass.
+            AppSetting::query()->updateOrCreate(
+                [
+                    'shop_id' => $shop->id,
+                    'key' => AppSettingKeys::SHOP_ACCESS_PASS_HASH,
+                ],
+                [
+                    'value' => $enteredPass,
+                ]
+            );
+            $isValid = true;
+        }
+
+        if (! $isValid) {
+            return redirect()
+                ->back()
+                ->withErrors(['shop_pass' => 'Invalid pass.'])
+                ->withInput();
+        }
+
+        if ($request->hasSession()) {
+            $request->session()->put($this->sessionKey((int) $shop->id), true);
+        }
+
+        return $this->redirectToIntended($request);
+    }
+
+    private function hasAccess(Request $request, Shop $shop): bool
+    {
+        if (! $request->hasSession()) {
+            return false;
+        }
+
+        return (bool) $request->session()->get($this->sessionKey((int) $shop->id), false);
+    }
+
+    private function redirectToIntended(Request $request): RedirectResponse
+    {
+        if ($request->hasSession()) {
+            $intended = (string) $request->session()->pull('shop_access_intended_url', '');
+            if ($intended !== '') {
+                return redirect()->to($intended);
+            }
+        }
+
+        return redirect()->route('home');
+    }
+
+    private function sessionKey(int $shopId): string
+    {
+        return 'shop_access_granted_' . $shopId;
+    }
+}

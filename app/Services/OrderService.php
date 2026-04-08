@@ -26,14 +26,28 @@ class OrderService
     public function createOrder(Shop $shop, array $payload): array
     {
         return DB::transaction(function () use ($shop, $payload) {
+            $pickupDate = isset($payload['pickup_date']) ? trim((string) $payload['pickup_date']) : null;
+            $pickupTime = isset($payload['pickup_time']) ? trim((string) $payload['pickup_time']) : null;
+            $pickupInfo = isset($payload['pickup_info']) ? trim((string) $payload['pickup_info']) : null;
+
+            $pickupDate = $pickupDate === '' ? null : $pickupDate;
+            $pickupTime = $pickupTime === '' ? null : $pickupTime;
+            $pickupInfo = $pickupInfo === '' ? null : $pickupInfo;
+
+            if (! $pickupInfo) {
+                $pickupInfoParts = array_values(array_filter([$pickupDate, $pickupTime], fn ($value) => $value !== null && $value !== ''));
+                $pickupInfo = count($pickupInfoParts) ? implode(' ', $pickupInfoParts) : null;
+            }
+
             $order = $this->orderRepository->create([
                 'shop_id' => $shop->id,
                 'order_number' => $this->generateOrderNumber(),
                 'customer_name' => $payload['customer_name'],
                 'customer_email' => $payload['customer_email'],
                 'customer_phone' => $payload['customer_phone'],
-                'pickup_info' => $payload['pickup_info'] ?? null,
-                'notes' => $payload['notes'] ?? null,
+                'pickup_date' => $pickupDate,
+                'pickup_time' => $pickupTime,
+                'notes' => $payload['notes'] ??  null,
                 'total_price' => 0,
                 'status' => 'pending',
             ]);

@@ -13,14 +13,7 @@
             default => 'primary',
         };
 
-        $itemBaseSubtotal = (float) $order->items->sum(fn ($item) => ((float) $item->base_price) * ((int) $item->quantity));
-        $itemExtrasSubtotal = (float) $order->items->sum(function ($item) {
-            $optionUnitTotal = (float) $item->options->sum('price_impact');
-            return $optionUnitTotal * (int) $item->quantity;
-        });
-        $grandTotal = (float) $order->total_price;
-
-        $pickupDateTime = $order->pickup_info ?: '-';
+        $pickupDateTime = $order->pickup_info ?: 'Pickup info not provided';
         $pickupLocation = null;
         if (is_string($order->pickup_info) && str_contains($order->pickup_info, '|')) {
             $pickupParts = array_values(array_filter(array_map('trim', explode('|', $order->pickup_info))));
@@ -31,83 +24,78 @@
                 $pickupLocation = $pickupParts[1];
             }
         }
+
     @endphp
 
     <div class="row justify-content-around">
         <div class="col-sm-11 col-md-11 col-lg-11 px-0">
-            <div class="order-detail-wrapper">
-                <div class="order-detail-card mb-4">
+            <div class="order-page-wrap">
+                <div class="order-card order-card--header mb-3">
                     <div class="d-flex flex-wrap justify-content-between align-items-start">
                         <div>
                             <div class="d-flex flex-wrap align-items-center mb-2">
-                                <h2 class="order-title mb-0 mr-2">Order #{{ $order->order_number }}</h2>
-                                <span class="order-status-badge status-pill status-pill--{{ $statusTone }}">{{ ucfirst($order->status) }}</span>
+                                <h2 class="order-headline mb-0 mr-2">Order #{{ $order->order_number }}</h2>
+                                <span class="status-pill status-pill--{{ $statusTone }}">{{ ucfirst($order->status) }}</span>
                             </div>
 
-                            <div class="order-meta-line">
-                                <i class="fa fa-map-marker mr-2"></i>
+                            <div class="order-meta-row">
+                                <i class="fas fa-map-marker-alt order-meta-icon"></i>
                                 <span>{{ $order->shop?->name ?: '-' }}</span>
                             </div>
-                            <div class="order-meta-line">
-                                <i class="fa fa-clock-o mr-2"></i>
+                            <div class="order-meta-row">
+                                <i class="far fa-clock order-meta-icon"></i>
                                 <span>{{ $order->created_at?->format('d M Y - h:i A') ?: '-' }}</span>
                             </div>
                         </div>
 
-                        <div class="text-right mt-2 mt-md-0">
-                            <div class="order-total-label">Total: {!! $formatCurrency($grandTotal) !!}</div>
-                            <a href="{{ $backRoute }}" class="btn btn-light btn-sm border mt-2">Back</a>
+                        <div class="order-header-right mt-2 mt-lg-0">
+                            <div class="order-grand-total">Total: {!! $formatCurrency($order->total_price) !!}</div>
+                            <a href="{{ $backRoute }}" class="btn btn-back">Back</a>
                         </div>
                     </div>
                 </div>
 
                 <div class="row">
                     <div class="col-lg-5">
-                        <div class="order-detail-card mb-3">
-                            <h4 class="section-title">Customer</h4>
-                            <p class="mb-1 font-weight-bold">{{ $order->customer_name ?: '-' }}</p>
+                        <div class="order-card mb-3">
+                            <h3 class="order-section-title">Customer</h3>
+                            <p class="mb-1 font-weight-bold text-dark">{{ $order->customer_name ?: '-' }}</p>
                             <p class="mb-1 text-muted">{{ $order->customer_email ?: '-' }}</p>
                             <p class="mb-0 text-muted">{{ $order->customer_phone ?: '-' }}</p>
                         </div>
 
-                        <div class="order-detail-card mb-3">
-                            <h4 class="section-title">Order Items</h4>
+                        <div class="order-card mb-3">
+                            <h3 class="order-section-title">Order Items</h3>
 
                             @forelse($order->items as $item)
                                 @php
                                     $quantity = (int) $item->quantity;
                                     $basePrice = (float) $item->base_price;
-                                    $optionUnitTotal = (float) $item->options->sum('price_impact');
-                                    $extrasPerItem = $optionUnitTotal;
-                                    $extrasLineTotal = $optionUnitTotal * $quantity;
-                                    $lineTotal = (float) $item->line_total;
+                                    $extrasPerItem = (float) $item->options->sum('price_impact');
                                 @endphp
 
-                                <div class="order-item-block {{ $loop->last ? 'mb-0' : '' }}">
-                                    <h5 class="item-name mb-2">{{ $item->product_name_snapshot }}</h5>
-                                    <div class="item-meta">Base price: {!! $formatCurrency($basePrice) !!}</div>
-                                    <div class="item-meta">Quantity: {{ $quantity }}</div>
+                                <div class="item-card {{ $loop->last ? 'mb-0' : '' }}">
+                                    <h4 class="item-title mb-2">{{ $item->product_name_snapshot }}</h4>
+                                    <div class="item-text-line">Base price: {!! $formatCurrency($basePrice) !!}</div>
+                                    <div class="item-text-line">Quantity: {{ $quantity }}</div>
 
-                                    @if($item->options->isNotEmpty())
-                                        <div class="item-subheading mt-2">Extras:</div>
-                                        @foreach($item->options as $option)
-                                            <div class="d-flex justify-content-between align-items-start item-extra-row">
-                                                <div class="pr-2">
-                                                    <span class="item-extra-plus">+</span>
-                                                    {{ $option->option_value_name_snapshot ?: ($option->text_value ?: '-') }}
-                                                </div>
-                                                <strong>{!! $formatCurrency($option->price_impact) !!}</strong>
+                                    <div class="item-subheading mt-2">Extras:</div>
+                                    @forelse($item->options as $option)
+                                        <div class="item-extra-row">
+                                            <div class="item-extra-name">
+                                                <span class="item-plus">+</span>
+                                                {{ $option->option_value_name_snapshot ?: ($option->text_value ?: '-') }}
                                             </div>
-                                        @endforeach
-                                        <div class="d-flex justify-content-between align-items-center item-extra-subtotal">
-                                            <span>Extras subtotal (per item): {!! $formatCurrency($extrasPerItem) !!}</span>
-                                            <strong>{!! $formatCurrency($extrasLineTotal) !!}</strong>
+                                            <strong class="item-extra-price">{!! $formatCurrency($option->price_impact) !!}</strong>
                                         </div>
-                                    @endif
+                                    @empty
+                                        <div class="item-extra-line text-muted">No extras selected</div>
+                                    @endforelse
 
-                                    <div class="d-flex justify-content-between align-items-center item-line-total mt-2">
-                                        <span>Item total:</span>
-                                        <strong>{!! $formatCurrency($lineTotal) !!}</strong>
+                                    <div class="item-divider"></div>
+                                    <div class="summary-row item-extra-subtotal-row">
+                                        <span>Extras subtotal (per item): {!! $formatCurrency($extrasPerItem) !!}</span>
+                                        <strong>{!! $formatCurrency($extrasPerItem) !!}</strong>
                                     </div>
                                 </div>
                             @empty
@@ -117,38 +105,81 @@
                     </div>
 
                     <div class="col-lg-7">
-                        <div class="order-detail-card mb-3">
-                            <h4 class="section-title">Pickup</h4>
-                            <div class="order-meta-line">
-                                <i class="fa fa-calendar-o mr-2"></i>
+                        <div class="order-card mb-3">
+                            <h3 class="order-section-title">Pickup</h3>
+                            <div class="order-meta-row mb-1">
+                                <i class="far fa-calendar-alt order-meta-icon"></i>
                                 <span>{{ $pickupDateTime }}</span>
                             </div>
                             @if($pickupLocation)
-                                <div class="order-meta-line">
-                                    <i class="fa fa-map-marker mr-2"></i>
+                                <div class="order-meta-row">
+                                    <i class="fas fa-map-marker-alt order-meta-icon"></i>
                                     <span>{{ $pickupLocation }}</span>
                                 </div>
                             @endif
 
-                            <hr class="my-3">
+                            <hr class="order-sep">
 
-                            <h5 class="item-subheading mb-2">Note</h5>
-                            <p class="mb-0 text-muted">{{ $order->notes ?: '-' }}</p>
+                            <h4 class="item-subheading mb-2">Note</h4>
+                            <p class="mb-0 text-muted">{{ $order->notes ?: 'No note added' }}</p>
                         </div>
 
-                        <div class="order-detail-card mb-3">
-                            <h4 class="section-title">Summary</h4>
-                            <div class="summary-row">
-                                <span>Items subtotal:</span>
-                                <strong>{!! $formatCurrency($itemBaseSubtotal) !!}</strong>
-                            </div>
-                            <div class="summary-row">
-                                <span>Extras subtotal:</span>
-                                <strong>{!! $formatCurrency($itemExtrasSubtotal) !!}</strong>
-                            </div>
-                            <div class="summary-row summary-row-total">
-                                <span>Total:</span>
-                                <strong>{!! $formatCurrency($grandTotal) !!}</strong>
+                        <div class="order-card mb-3">
+                            <h3 class="order-summary-title">Order Summary</h3>
+                            @forelse($order->items as $item)
+                                @php
+                                    $quantity = (int) $item->quantity;
+                                    $basePrice = (float) $item->base_price;
+                                    $baseLineTotal = $basePrice * $quantity;
+                                    $extrasPerItem = (float) $item->options->sum('price_impact');
+                                    $extrasLineTotal = $extrasPerItem * $quantity;
+                                @endphp
+
+                                <div class="order-summary-item {{ $loop->last ? 'order-summary-item-last' : '' }}">
+                                    <div class="order-summary-item-head">
+                                        <h4 class="order-summary-item-name">{{ $item->product_name_snapshot }}</h4>
+                                        <span class="order-summary-item-qty">Qty: {{ $quantity }}</span>
+                                    </div>
+
+                                    <div class="order-summary-row">
+                                        <span>Base price</span>
+                                        <strong>{!! $formatCurrency($basePrice) !!}</strong>
+                                    </div>
+
+                                    @foreach($item->options as $option)
+                                        <div class="order-summary-row order-summary-row-extra">
+                                            <span><span class="item-plus">+</span>{{ $option->option_value_name_snapshot ?: ($option->text_value ?: '-') }}</span>
+                                            <strong>{!! $formatCurrency($option->price_impact) !!}</strong>
+                                        </div>
+                                    @endforeach
+
+                                    <div class="order-summary-row order-summary-row-emphasis">
+                                        <span>Extras per item</span>
+                                        <strong>{!! $formatCurrency($extrasPerItem) !!}</strong>
+                                    </div>
+
+                                    <div class="order-sep"></div>
+
+                                    <div class="order-summary-calc-box">
+                                        <div class="order-summary-row">
+                                            <span>Base total ({{ $quantity }} x {!! $formatCurrency($basePrice) !!})</span>
+                                            <strong>{!! $formatCurrency($baseLineTotal) !!}</strong>
+                                        </div>
+                                        <div class="order-summary-row">
+                                            <span>Extras total ({{ $quantity }} x {!! $formatCurrency($extrasPerItem) !!})</span>
+                                            <strong>{!! $formatCurrency($extrasLineTotal) !!}</strong>
+                                        </div>
+                                    </div>
+                                </div>
+                            @empty
+                                <p class="text-muted mb-0">No items found for this order.</p>
+                            @endforelse
+
+                            <div class="order-sep"></div>
+
+                            <div class="order-summary-total">
+                                <span>Total</span>
+                                <strong>{!! $formatCurrency($order->total_price) !!}</strong>
                             </div>
                         </div>
                     </div>
@@ -160,32 +191,32 @@
 
 @section('scripts')
     <style>
-        .order-detail-wrapper {
-            padding: 0.4rem;
+        .order-page-wrap {
+            padding: 0.35rem;
         }
 
-        .order-detail-card {
+        .order-card {
             background: #fff;
             border: 1px solid #e5e7eb;
-            border-radius: 12px;
-            padding: 22px 24px;
+            border-radius: 10px;
+            padding: 22px;
             box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
         }
 
-        .order-title {
+        .order-headline {
             font-size: 2rem;
             font-weight: 700;
-            color: #111827;
+            color: #0f172a;
             line-height: 1.2;
         }
 
-        .order-status-badge {
-            font-size: 0.95rem;
-            font-weight: 600;
-            border-radius: 8px;
-            padding: 0.45rem 0.75rem;
+        .status-pill {
             display: inline-flex;
             align-items: center;
+            border-radius: 7px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            padding: 0.45rem 0.75rem;
             line-height: 1;
         }
 
@@ -209,48 +240,72 @@
             color: #1e40af;
         }
 
-        .order-total-label {
+        .order-grand-total {
             font-size: 2rem;
             font-weight: 700;
-            color: #111827;
-            line-height: 1.2;
+            color: #0f172a;
         }
 
-        .order-meta-line {
+        .order-header-right {
             display: flex;
             align-items: center;
-            color: #4b5563;
-            margin-bottom: 0.35rem;
-            font-size: 1.1rem;
+            justify-content: flex-end;
+            gap: 10px;
         }
 
-        .section-title {
+        .btn-back {
+            border: 1px solid #d1d5db;
+            background: #f8fafc;
+            color: #6b7280;
+            font-size: 0.95rem;
+            padding: 0.3rem 0.7rem;
+            font-style: italic;
+            line-height: 1.15;
+        }
+
+        .order-meta-row {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            color: #4b5563;
+            font-size: 1.1rem;
+            margin-bottom: 0.35rem;
+        }
+
+        .order-meta-icon {
+            width: 18px;
+            text-align: center;
+            flex-shrink: 0;
+            margin-right: 8px;
+        }
+
+        .order-section-title {
             font-size: 2rem;
             font-weight: 700;
-            color: #111827;
-            margin-bottom: 1rem;
+            color: #0f172a;
+            margin-bottom: 0.95rem;
         }
 
-        .order-item-block {
+        .item-card {
             border: 1px solid #e5e7eb;
             border-radius: 10px;
+            background: #fcfcfd;
             padding: 14px;
             margin-bottom: 12px;
-            background: #fcfcfd;
         }
 
-        .item-name {
+        .item-title {
             font-size: 1.3rem;
             font-weight: 700;
             color: #111827;
         }
 
-        .item-meta,
+        .item-text-line,
         .item-subheading,
-        .item-extra-row,
-        .item-extra-subtotal,
-        .item-line-total,
-        .summary-row {
+        .item-extra-line,
+        .summary-row,
+        .summary-extra-line,
+        .item-total-line {
             font-size: 1.05rem;
             color: #374151;
         }
@@ -260,60 +315,211 @@
             color: #111827;
         }
 
-        .item-extra-plus {
+        .item-extra-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+            margin-bottom: 8px;
+            color: #1f2937;
+            font-size: 1.05rem;
+        }
+
+        .item-extra-name {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.25rem;
+            padding-right: 8px;
+        }
+
+        .item-extra-price {
+            white-space: nowrap;
+        }
+
+        .item-extra-subtotal-row {
+            margin-top: 2px;
+        }
+
+        .item-plus {
             color: #2563eb;
             font-weight: 700;
             margin-right: 0.35rem;
         }
 
-        .item-extra-subtotal {
-            margin-top: 8px;
-            padding-top: 10px;
+        .item-divider,
+        .order-sep {
             border-top: 1px solid #e5e7eb;
+            margin: 10px 0;
         }
 
-        .item-line-total {
-            padding-top: 10px;
-            margin-top: 8px;
-            border-top: 1px solid #e5e7eb;
+        .item-total-line {
             font-weight: 700;
-            color: #111827;
+            color: #0f172a;
+            font-size: 1.1rem;
+        }
+
+        .summary-item {
+            margin-bottom: 14px;
+        }
+
+        .summary-item-last {
+            margin-bottom: 0;
         }
 
         .summary-row {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 0.45rem 0;
-            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .summary-row-head {
+            margin-bottom: 10px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .summary-extra-line {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
         }
 
         .summary-row-total {
-            border-bottom: 0;
-            padding-top: 0.9rem;
-            font-size: 1.25rem;
             font-weight: 700;
-            color: #111827;
+            color: #0f172a;
+            font-size: 1.1rem;
+        }
+
+        .order-summary-title {
+            font-size: 1.65rem;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 1rem;
+            line-height: 1.2;
+        }
+
+        .order-summary-item {
+            margin-bottom: 1.1rem;
+        }
+
+        .order-summary-item-last {
+            margin-bottom: 0;
+        }
+
+        .order-summary-item-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 12px;
+            margin-bottom: 0.9rem;
+        }
+
+        .order-summary-item-name {
+            font-size: 1.85rem;
+            font-weight: 700;
+            color: #0f172a;
+            margin: 0;
+            line-height: 1.3;
+        }
+
+        .order-summary-item-qty {
+            color: #64748b;
+            font-size: 1.45rem;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .order-summary-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            font-size: 1.4rem;
+            color: #1f2937;
+            margin-bottom: 0.5rem;
+            line-height: 1.35;
+        }
+
+        .order-summary-row strong {
+            color: #0f172a;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .order-summary-row-extra .item-plus {
+            margin-right: 0.45rem;
+        }
+
+        .order-summary-row-emphasis {
+            font-weight: 700;
+            color: #0f172a;
+            margin-top: 0.25rem;
+            margin-bottom: 0;
+        }
+
+        .order-summary-calc-box {
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            background: #f8fafc;
+            padding: 12px 14px 6px;
+            margin-top: 0.65rem;
+        }
+
+        .order-summary-total {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            font-size: 1.9rem;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .order-summary-total strong {
+            white-space: nowrap;
         }
 
         @media (max-width: 991.98px) {
-            .order-title,
-            .order-total-label {
+            .order-headline,
+            .order-grand-total,
+            .order-section-title {
                 font-size: 1.45rem;
             }
 
-            .section-title {
+            .order-summary-title {
                 font-size: 1.5rem;
             }
 
-            .order-meta-line,
-            .item-meta,
-            .item-subheading,
-            .item-extra-row,
-            .item-extra-subtotal,
-            .item-line-total,
-            .summary-row {
+            .order-summary-item-name {
+                font-size: 1.35rem;
+            }
+
+            .order-summary-item-qty {
                 font-size: 1.05rem;
+            }
+
+            .order-summary-row {
+                font-size: 1rem;
+            }
+
+            .order-summary-total {
+                font-size: 1.45rem;
+            }
+
+            .order-header-right {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .order-meta-row,
+            .item-text-line,
+            .item-subheading,
+            .item-extra-line,
+            .summary-row,
+            .summary-extra-line,
+            .item-total-line {
+                font-size: 1rem;
             }
         }
     </style>

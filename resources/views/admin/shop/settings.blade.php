@@ -130,9 +130,47 @@
                                                                             id="accent_color_text"
                                                                             value="{{ old('accent_color', $accentColor) }}"
                                                                             readonly>
+                                                                        <button type="button"
+                                                                            class="btn btn-outline-secondary ml-2"
+                                                                            id="accent_color_default_btn">Default</button>
                                                                     </div>
-                                                                    <small class="form-text text-muted">This color will be used as the shop primary accent on customer pages.</small>
+                                                                    <small class="form-text text-muted">This color will be used as the shop primary accent on customer pages. Default: {{ $defaultAccentColor }}</small>
                                                                     @error('accent_color')<span class="error">{{ $message }}</span>@enderror
+                                                                </div>
+                                                            </div>
+
+                                                            <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                <div class="form-group">
+                                                                    <label for="shop_access_type" class="form-label">Shop Access</label>
+                                                                    <select class="form-control" id="shop_access_type" name="shop_access_type">
+                                                                        <option value="public" {{ old('shop_access_type', $shopAccessType) === 'public' ? 'selected' : '' }}>Public</option>
+                                                                        <option value="restricted" {{ old('shop_access_type', $shopAccessType) === 'restricted' ? 'selected' : '' }}>Restricted (Pass Protected)</option>
+                                                                    </select>
+                                                                    @error('shop_access_type')<span class="error">{{ $message }}</span>@enderror
+                                                                </div>
+                                                            </div>
+
+                                                            <div class="col-sm-12 col-lg-6 col-md-6" id="shop_access_pass_wrap">
+                                                                <div class="form-group">
+                                                                    <label for="shop_access_pass" class="form-label">Shop Passcode</label>
+                                                                    <input type="text"
+                                                                        class="form-control"
+                                                                        id="shop_access_pass"
+                                                                        name="shop_access_pass"
+                                                                        value="{{ old('shop_access_pass', $shopAccessPassValue ?? '') }}"
+                                                                        inputmode="numeric"
+                                                                        pattern="[0-9]{4}"
+                                                                        maxlength="4"
+                                                                        autocomplete="off"
+                                                                        placeholder="Enter 4-digit passcode">
+                                                                    @if($hasShopAccessPass)
+                                                                        <small class="form-text text-muted" id="shop_access_pass_status">Current pass is saved.</small>
+                                                                    @endif
+                                                                    @if(!empty($shopAccessPassNeedsReset))
+                                                                        <small class="form-text text-warning">Please set a new 4-digit passcode for this shop.</small>
+                                                                    @endif
+                                                                    <small class="form-text text-muted">Use only a 4-digit number. Leave empty to keep current pass. Required if restricted is enabled for the first time.</small>
+                                                                    @error('shop_access_pass')<span class="error">{{ $message }}</span>@enderror
                                                                 </div>
                                                             </div>
                                                         </div>
@@ -191,11 +229,41 @@
 
         const accentColorInput = document.getElementById('accent_color');
         const accentColorText = document.getElementById('accent_color_text');
+        const accentColorDefaultBtn = document.getElementById('accent_color_default_btn');
+        const defaultAccentColor = @json($defaultAccentColor);
 
         if (accentColorInput && accentColorText) {
             accentColorInput.addEventListener('input', function () {
                 accentColorText.value = this.value.toUpperCase();
             });
+
+            if (accentColorDefaultBtn) {
+                accentColorDefaultBtn.addEventListener('click', function () {
+                    accentColorInput.value = defaultAccentColor;
+                    accentColorText.value = defaultAccentColor;
+                });
+            }
+        }
+
+        const shopAccessTypeInput = document.getElementById('shop_access_type');
+        const shopAccessPassWrap = document.getElementById('shop_access_pass_wrap');
+        const shopAccessPassStatus = document.getElementById('shop_access_pass_status');
+
+        function toggleShopPassVisibility() {
+            if (!shopAccessTypeInput || !shopAccessPassWrap) {
+                return;
+            }
+
+            const isRestricted = shopAccessTypeInput.value === 'restricted';
+            shopAccessPassWrap.style.display = isRestricted ? '' : 'none';
+            if (shopAccessPassStatus) {
+                shopAccessPassStatus.style.display = isRestricted ? '' : 'none';
+            }
+        }
+
+        if (shopAccessTypeInput) {
+            shopAccessTypeInput.addEventListener('change', toggleShopPassVisibility);
+            toggleShopPassVisibility();
         }
     </script>
 @endsection
