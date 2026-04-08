@@ -629,31 +629,45 @@ const HomePage = () => {
         const optionGroups = getProductExtras(item);
         const group = optionGroups[groupIndex];
         const selected = Array.isArray(item.selectedExtraIndices) ? item.selectedExtraIndices : [];
-        
-        let newSelected;
-        
-        if (group?.type === 'radio') {
-          // For radio, replace any existing selection in this group
-          newSelected = selected.filter(s => !(typeof s === 'object' && s.groupIndex === groupIndex));
-          newSelected.push({ groupIndex, valueIndex });
-        } else if (group?.type === 'checkbox') {
-          // For checkbox, toggle the specific value
-          const existingIndex = selected.findIndex(s => 
-            typeof s === 'object' && s.groupIndex === groupIndex && s.valueIndex === valueIndex
-          );
-          if (existingIndex >= 0) {
-            newSelected = selected.filter((_, i) => i !== existingIndex);
+        const normalizedSelected = selected.filter(
+          (selection) =>
+            typeof selection === "object" &&
+            selection !== null &&
+            typeof selection.groupIndex === "number" &&
+            typeof selection.valueIndex === "number",
+        );
+        const selectedWithoutGroup = normalizedSelected.filter((selection) => selection.groupIndex !== groupIndex);
+
+        if (!group) {
+          return {
+            ...item,
+            selectedExtraIndices: normalizedSelected,
+          };
+        }
+
+        const values = Array.isArray(group.values) ? group.values : [];
+        const hasValidValueIndex = Number.isInteger(valueIndex) && valueIndex >= 0 && valueIndex < values.length;
+        const isClearSelection = valueIndex === -1;
+
+        let newSelected = normalizedSelected;
+
+        if (group.type === "checkbox") {
+          if (!hasValidValueIndex) {
+            newSelected = normalizedSelected;
           } else {
-            newSelected = [...selected, { groupIndex, valueIndex }];
+            const existingIndex = normalizedSelected.findIndex(
+              (selection) => selection.groupIndex === groupIndex && selection.valueIndex === valueIndex,
+            );
+            if (existingIndex >= 0) {
+              newSelected = normalizedSelected.filter((_, selectedIndex) => selectedIndex !== existingIndex);
+            } else {
+              newSelected = [...normalizedSelected, { groupIndex, valueIndex }];
+            }
           }
-        } else if (group?.type === 'dropdown') {
-          // For dropdown, replace any existing selection in this group
-          newSelected = selected.filter(s => !(typeof s === 'object' && s.groupIndex === groupIndex));
-          newSelected.push({ groupIndex, valueIndex });
+        } else if (isClearSelection || !hasValidValueIndex) {
+          newSelected = selectedWithoutGroup;
         } else {
-          // For text or other types, similar to dropdown
-          newSelected = selected.filter(s => !(typeof s === 'object' && s.groupIndex === groupIndex));
-          newSelected.push({ groupIndex, valueIndex });
+          newSelected = [...selectedWithoutGroup, { groupIndex, valueIndex }];
         }
 
         return {
