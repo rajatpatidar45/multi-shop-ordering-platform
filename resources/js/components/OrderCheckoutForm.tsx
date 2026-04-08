@@ -1,6 +1,11 @@
-import React from "react";
-import PickupDatePicker from "./PickupDatePicker";
-import PickupTimeSelect from "./PickupTimeSelect";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ShoppingBagIcon,
+  TrashIcon,
+} from "./icons";
 
 type OrderFormData = {
   name: string;
@@ -11,10 +16,48 @@ type OrderFormData = {
   note: string;
 };
 
+type ExtraSelection = {
+  groupIndex: number;
+  valueIndex: number;
+};
+
+type ProductExtraValue = {
+  id?: string | number;
+  name: string;
+  price: number;
+};
+
+type ProductExtraGroup = {
+  id?: string | number;
+  name: string;
+  type?: string;
+  values: ProductExtraValue[];
+};
+
+type CartItem = {
+  name: string;
+  quantity: number;
+  selectedExtraIndices?: ExtraSelection[];
+  [key: string]: unknown;
+};
+
+type CalendarCell = {
+  date: Date;
+  isCurrentMonth: boolean;
+};
+
 type OrderCheckoutFormProps = {
+  cartItems: CartItem[];
   orderFormData: OrderFormData;
   onFieldChange: (field: keyof OrderFormData, value: string) => void;
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
+  onRemoveCartItem: (itemName: string, itemIndex: number) => void;
+  onToggleCartItemExtra: (
+    itemName: string,
+    groupIndex: number,
+    valueIndex: number,
+    itemIndex: number,
+  ) => void;
   selectedPickupDate: Date | null;
   minimumPickupDate: Date;
   todayDate: Date;
@@ -23,12 +66,327 @@ type OrderCheckoutFormProps = {
   pickupTimeOptions: string[];
   cartTotal: number;
   formatCurrency: (amount: number) => string;
+  getCartItemLineTotal: (item: CartItem) => number;
+  getProductExtras: (item: CartItem) => ProductExtraGroup[];
 };
 
+const WEEKDAY_LABELS = ["ma", "di", "wo", "do", "vr", "za", "zo"];
+
+function startOfLocalDay(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function isSameDay(a: Date, b: Date) {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+function toYmd(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function buildCalendarCells(monthDate: Date) {
+  const year = monthDate.getFullYear();
+  const month = monthDate.getMonth();
+  const firstOfMonth = new Date(year, month, 1);
+  const mondayStartIndex = (firstOfMonth.getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const totalCells = Math.ceil((mondayStartIndex + daysInMonth) / 7) * 7;
+  const firstCellDate = new Date(year, month, 1 - mondayStartIndex);
+
+  return Array.from({ length: totalCells }, (_, index) => {
+    const date = new Date(firstCellDate.getFullYear(), firstCellDate.getMonth(), firstCellDate.getDate() + index);
+    return {
+      date,
+      isCurrentMonth: date.getMonth() === month,
+    };
+  });
+}
+
+type OrderCartItemCardProps = {
+  item: CartItem;
+  itemIndex: number;
+  onRemoveCartItem: (itemName: string, itemIndex: number) => void;
+  onToggleCartItemExtra: (
+    itemName: string,
+    groupIndex: number,
+    valueIndex: number,
+    itemIndex: number,
+  ) => void;
+  formatCurrency: (amount: number) => string;
+  getCartItemLineTotal: (item: CartItem) => number;
+  getProductExtras: (item: CartItem) => ProductExtraGroup[];
+};
+
+function OrderCartItemCard({
+  item,
+  itemIndex,
+  onRemoveCartItem,
+  onToggleCartItemExtra,
+  formatCurrency,
+  getCartItemLineTotal,
+  getProductExtras,
+}: OrderCartItemCardProps) {
+  const [openDropdownGroupIndex, setOpenDropdownGroupIndex] = useState<number | null>(null);
+  const dropdownContainerRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const optionGroups = getProductExtras(item);
+  const selectedExtraIndices = Array.isArray(item.selectedExtraIndices) ? item.selectedExtraIndices : [];
+  const lineTotal = getCartItemLineTotal(item);
+
+  useEffect(() => {
+    if (openDropdownGroupIndex === null) {
+      return;
+    }
+
+    const handleDocumentClick = (event: MouseEvent) => {
+      const currentContainer = dropdownContainerRefs.current[openDropdownGroupIndex];
+      if (currentContainer && !currentContainer.contains(event.target as Node)) {
+        setOpenDropdownGroupIndex(null);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenDropdownGroupIndex(null);
+      }
+    };
+
+    document.addEventListener("mousedown", handleDocumentClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleDocumentClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [openDropdownGroupIndex]);
+
+  const isValueSelected = (groupIndex: number, valueIndex: number) => {
+    return selectedExtraIndices.some(
+      (selection) =>
+        typeof selection === "object" &&
+        selection !== null &&
+        (selection as ExtraSelection).groupIndex === groupIndex &&
+        (selection as ExtraSelection).valueIndex === valueIndex,
+    );
+  };
+
+  const renderChoiceGroup = (group: ProductExtraGroup, groupIndex: number, type: "checkbox" | "radio") => (
+    <div key={group.id ?? `${group.name}-${groupIndex}`} className="space-y-1">
+      <p className="font-medium text-foreground text-xs mb-1">{group.name}</p>
+      {group.values.map((value, valueIndex) => {
+        const isChecked = isValueSelected(groupIndex, valueIndex);
+        const isRadio = type === "radio";
+
+        return (
+          <label
+            key={`${item.name}-${group.id ?? groupIndex}-${value.id ?? valueIndex}`}
+            className={`flex items-center gap-2.5 rounded-xl border p-2 cursor-pointer text-xs transition ${
+              isChecked ? "border-primary bg-primary/5 shadow-sm" : "border-border hover:border-primary/30"
+            }`}
+          >
+            <button
+              type="button"
+              role={isRadio ? "radio" : "checkbox"}
+              aria-checked={isChecked}
+              onClick={() => onToggleCartItemExtra(item.name, groupIndex, valueIndex, itemIndex)}
+              className={`peer h-4 w-4 shrink-0 border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=checked]:text-primary-foreground ${
+                isRadio ? "rounded-full" : "rounded"
+              }`}
+            >
+              {isChecked && (
+                <span
+                  className={`flex h-4 w-4 items-center bg-primary justify-center text-current pointer-events-none ${
+                    isRadio ? "rounded-full" : "rounded"
+                  }`}
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-3 w-3 text-black"
+                  >
+                    <path d="M20 6 9 17l-5-5" />
+                  </svg>
+                </span>
+              )}
+            </button>
+            <span className="flex-1">{value.name}</span>
+            <span className="font-bold text-secondary">+{formatCurrency(value.price)}</span>
+          </label>
+        );
+      })}
+    </div>
+  );
+
+  const renderDropdownGroup = (group: ProductExtraGroup, groupIndex: number) => {
+    const selectedSelection = selectedExtraIndices.find(
+      (selection) =>
+        typeof selection === "object" && selection !== null && (selection as ExtraSelection).groupIndex === groupIndex,
+    ) as ExtraSelection | undefined;
+    const selectedIndex = typeof selectedSelection?.valueIndex === "number" ? selectedSelection.valueIndex : -1;
+    const selectedValue = selectedIndex >= 0 ? group.values[selectedIndex] : null;
+    const optionsListId = `order-extra-options-${itemIndex}-${groupIndex}`;
+    const isOpen = openDropdownGroupIndex === groupIndex;
+
+    return (
+      <div key={group.id ?? `${group.name}-${groupIndex}`} className="space-y-1">
+        <p className="font-medium text-foreground text-xs mb-1">{group.name}</p>
+        <div
+          className="relative"
+          ref={(node) => {
+            dropdownContainerRefs.current[groupIndex] = node;
+          }}
+        >
+          <button
+            type="button"
+            role="combobox"
+            aria-controls={optionsListId}
+            aria-expanded={isOpen}
+            aria-autocomplete="none"
+            data-state={isOpen ? "open" : "closed"}
+            onClick={() => setOpenDropdownGroupIndex((prev) => (prev === groupIndex ? null : groupIndex))}
+            className="flex h-10 items-center justify-between rounded-xl border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 w-full"
+          >
+            <span className={selectedValue ? "text-black" : "text-muted-foreground"}>
+              {selectedValue
+                ? `${selectedValue.name} (+${formatCurrency(selectedValue.price)})`
+                : "Selecteer een optie..."}
+            </span>
+            <ChevronDownIcon className="h-4 w-4 opacity-50" />
+          </button>
+
+          <select
+            value={selectedIndex >= 0 ? String(selectedIndex) : ""}
+            onChange={(event) => {
+              const nextIndex = Number.parseInt(event.target.value, 10);
+              if (!Number.isNaN(nextIndex)) {
+                onToggleCartItemExtra(item.name, groupIndex, nextIndex, itemIndex);
+              }
+            }}
+            tabIndex={-1}
+            aria-hidden="true"
+            className="sr-only"
+          >
+            <option value="">Selecteer een optie...</option>
+            {group.values.map((value, valueIndex) => (
+              <option key={`${group.id ?? groupIndex}-${value.id ?? valueIndex}`} value={valueIndex}>
+                {value.name} (+{formatCurrency(value.price)})
+              </option>
+            ))}
+          </select>
+
+          {isOpen && (
+            <div
+              id={optionsListId}
+              role="listbox"
+              className="absolute z-[1000] mt-2 w-full overflow-hidden rounded-xl bg-white border bg-popover shadow-md"
+            >
+              <div className="max-h-70 overflow-y-auto p-1">
+                {group.values.map((value, valueIndex) => {
+                  const isSelected = selectedIndex === valueIndex;
+                  return (
+                    <button
+                      key={`${group.id ?? groupIndex}-${value.id ?? valueIndex}`}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => {
+                        onToggleCartItemExtra(item.name, groupIndex, valueIndex, itemIndex);
+                        setOpenDropdownGroupIndex(null);
+                      }}
+                      className={`relative flex w-full cursor-default select-none items-center text-black rounded-lg px-2 py-1.5 text-sm text-left outline-none transition ${
+                        isSelected ? "bg-accent text-accent-foreground" : "text-popover-foreground hover:bg-accent "
+                      }`}
+                    >
+                      {value.name} (+{formatCurrency(value.price)})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const renderTextGroup = (group: ProductExtraGroup, groupIndex: number) => {
+    const selectedValue = group.values.find((value, valueIndex) => isValueSelected(groupIndex, valueIndex));
+
+    return (
+      <div key={group.id ?? `${group.name}-${groupIndex}`} className="space-y-1">
+        <p className="font-medium text-foreground text-xs mb-1">{group.name}</p>
+        <input
+          type="text"
+          placeholder={group.values[0]?.name ?? ""}
+          value={selectedValue?.name ?? ""}
+          onChange={() => onToggleCartItemExtra(item.name, groupIndex, 0, itemIndex)}
+          className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+        />
+        {group.values[0] && <p className="text-xs text-muted-foreground">+{formatCurrency(group.values[0].price)}</p>}
+      </div>
+    );
+  };
+
+  return (
+    <div className="bg-card border border-border rounded-xl p-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-foreground text-sm">{item.name}</p>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="font-bold text-secondary text-sm">{formatCurrency(lineTotal)}</span>
+          <button
+            type="button"
+            onClick={() => onRemoveCartItem(item.name, itemIndex)}
+            className="text-muted-foreground hover:text-destructive transition"
+            aria-label="Verwijder product"
+          >
+            <TrashIcon />
+          </button>
+        </div>
+      </div>
+
+      {optionGroups.length > 0 && (
+        <div className="mt-3 space-y-3">
+          {optionGroups.map((group, groupIndex) => {
+            switch (group.type) {
+              case "radio":
+                return renderChoiceGroup(group, groupIndex, "radio");
+              case "dropdown":
+                return renderDropdownGroup(group, groupIndex);
+              case "text":
+                return renderTextGroup(group, groupIndex);
+              case "checkbox":
+              default:
+                return renderChoiceGroup(group, groupIndex, "checkbox");
+            }
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const OrderCheckoutForm = ({
+  cartItems,
   orderFormData,
   onFieldChange,
   onSubmit,
+  onRemoveCartItem,
+  onToggleCartItemExtra,
   selectedPickupDate,
   minimumPickupDate,
   todayDate,
@@ -37,93 +395,444 @@ const OrderCheckoutForm = ({
   pickupTimeOptions,
   cartTotal,
   formatCurrency,
+  getCartItemLineTotal,
+  getProductExtras,
 }: OrderCheckoutFormProps) => {
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+  const [calendarPlacement, setCalendarPlacement] = useState<"top" | "bottom">("bottom");
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const startDate = selectedPickupDate ?? minimumPickupDate;
+    return new Date(startDate.getFullYear(), startDate.getMonth(), 1);
+  });
+  const [isTimeSelectOpen, setIsTimeSelectOpen] = useState(false);
+  const datePickerRef = useRef<HTMLDivElement | null>(null);
+  const timeSelectRef = useRef<HTMLDivElement | null>(null);
+
+  const totalCartQuantity = useMemo(
+    () => cartItems.reduce((sum, item) => sum + Number(item?.quantity ?? 0), 0),
+    [cartItems],
+  );
+
+  useEffect(() => {
+    if (!selectedPickupDate) {
+      return;
+    }
+
+    setCalendarMonth(new Date(selectedPickupDate.getFullYear(), selectedPickupDate.getMonth(), 1));
+  }, [selectedPickupDate]);
+
+  useEffect(() => {
+    if (!isDatePickerOpen) {
+      return;
+    }
+
+    const handleDocumentClick = (event: MouseEvent) => {
+      if (datePickerRef.current && !datePickerRef.current.contains(event.target as Node)) {
+        setIsDatePickerOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsDatePickerOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleDocumentClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleDocumentClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isDatePickerOpen]);
+
+  useEffect(() => {
+    if (!isTimeSelectOpen) {
+      return;
+    }
+
+    const handleDocumentClick = (event: MouseEvent) => {
+      if (timeSelectRef.current && !timeSelectRef.current.contains(event.target as Node)) {
+        setIsTimeSelectOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsTimeSelectOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleDocumentClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleDocumentClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isTimeSelectOpen]);
+
+  const calendarCells = useMemo(() => buildCalendarCells(calendarMonth), [calendarMonth]);
+  const calendarRows = useMemo(() => {
+    const rows: CalendarCell[][] = [];
+    for (let index = 0; index < calendarCells.length; index += 7) {
+      rows.push(calendarCells.slice(index, index + 7));
+    }
+    return rows;
+  }, [calendarCells]);
+  const monthLabel = useMemo(
+    () =>
+      calendarMonth.toLocaleDateString("nl-BE", {
+        month: "long",
+        year: "numeric",
+      }),
+    [calendarMonth],
+  );
+
+  const dateButtonLabel = useMemo(() => {
+    if (!selectedPickupDate) {
+      return "Kies een datum";
+    }
+
+    return selectedPickupDate.toLocaleDateString("nl-BE", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+  }, [selectedPickupDate]);
+
+  const toggleDatePicker = () => {
+    if (isDatePickerOpen) {
+      setIsDatePickerOpen(false);
+      return;
+    }
+
+    const containerRect = datePickerRef.current?.getBoundingClientRect();
+    if (!containerRect) {
+      setCalendarPlacement("bottom");
+      setIsDatePickerOpen(true);
+      setIsTimeSelectOpen(false);
+      return;
+    }
+
+    const estimatedPopupHeight = 380;
+    const spaceBelow = window.innerHeight - containerRect.bottom;
+    const spaceAbove = containerRect.top;
+    const shouldOpenTop = spaceBelow < estimatedPopupHeight && spaceAbove > spaceBelow;
+
+    setCalendarPlacement(shouldOpenTop ? "top" : "bottom");
+    setIsDatePickerOpen(true);
+    setIsTimeSelectOpen(false);
+  };
+
+  const handleDateSelect = (date: Date) => {
+    if (!isPickupDateSelectable(date)) {
+      return;
+    }
+
+    onFieldChange("pickupDate", toYmd(date));
+    setCalendarMonth(new Date(date.getFullYear(), date.getMonth(), 1));
+    setIsDatePickerOpen(false);
+  };
+
+  const handleTimeSelect = (nextValue: string) => {
+    onFieldChange("pickupTime", nextValue);
+    setIsTimeSelectOpen(false);
+  };
+
   return (
-    <form className="space-y-4" onSubmit={onSubmit}>
-      <div>
-        <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-name">
-          Naam
-        </label>
-        <input
-          id="order-name"
-          type="text"
-          placeholder="Volledige naam"
-          value={orderFormData.name}
-          onChange={(event) => onFieldChange("name", event.target.value)}
-          className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-          required
-        />
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 mb-3">
+        <ShoppingBagIcon />
+        <h3 className="text-base font-bold text-foreground">
+          Uw bestelling ({totalCartQuantity} item{totalCartQuantity > 1 ? "s" : ""})
+        </h3>
       </div>
 
-      <div>
-        <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-email">
-          E-mailadres
-        </label>
-        <input
-          id="order-email"
-          type="email"
-          placeholder="jouw@email.be"
-          value={orderFormData.email}
-          onChange={(event) => onFieldChange("email", event.target.value)}
-          className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-          required
-        />
+      <div className="space-y-3">
+        {cartItems.map((item, index) => (
+          <OrderCartItemCard
+            key={`${item.name}-${index}`}
+            item={item}
+            itemIndex={index}
+            onRemoveCartItem={onRemoveCartItem}
+            onToggleCartItemExtra={onToggleCartItemExtra}
+            formatCurrency={formatCurrency}
+            getCartItemLineTotal={getCartItemLineTotal}
+            getProductExtras={getProductExtras}
+          />
+        ))}
       </div>
 
-      <div>
-        <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-phone">
-          Telefoonnummer
-        </label>
-        <input
-          id="order-phone"
-          type="tel"
-          placeholder="+32 ..."
-          value={orderFormData.phone}
-          onChange={(event) => onFieldChange("phone", event.target.value)}
-          className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-          required
-        />
+      <div className="border-t border-border mt-3 pt-3 flex justify-between">
+        <span className="font-bold text-foreground">Totaal</span>
+        <span className="font-extrabold text-secondary text-lg">{formatCurrency(cartTotal)}</span>
       </div>
 
-      <PickupDatePicker
-        value={orderFormData.pickupDate}
-        selectedDate={selectedPickupDate}
-        onChange={(value) => onFieldChange("pickupDate", value)}
-        isDateSelectable={isPickupDateSelectable}
-        rangeHint={pickupRangeHint}
-        todayDate={todayDate}
-        initialMonthDate={minimumPickupDate}
-      />
+      <form className="space-y-4" onSubmit={onSubmit}>
+        <div>
+          <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-name">
+            Naam
+          </label>
+          <input
+            id="order-name"
+            type="text"
+            placeholder="Volledige naam"
+            value={orderFormData.name}
+            onChange={(event) => onFieldChange("name", event.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            required
+          />
+        </div>
 
-      <PickupTimeSelect
-        value={orderFormData.pickupTime}
-        options={pickupTimeOptions}
-        onChange={(value) => onFieldChange("pickupTime", value)}
-      />
+        <div>
+          <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-email">
+            E-mailadres
+          </label>
+          <input
+            id="order-email"
+            type="email"
+            placeholder="jouw@email.be"
+            value={orderFormData.email}
+            onChange={(event) => onFieldChange("email", event.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            required
+          />
+        </div>
 
-      <div>
-        <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-note">
-          Opmerking <span className="text-muted-foreground font-normal">(optioneel)</span>
-        </label>
-        <textarea
-          id="order-note"
-          placeholder="Bijv. 'Graag een kaartje met Gelukkige Verjaardag'"
-          rows={2}
-          value={orderFormData.note}
-          onChange={(event) => onFieldChange("note", event.target.value)}
-          className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
-        />
-      </div>
+        <div>
+          <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-phone">
+            Telefoonnummer
+          </label>
+          <input
+            id="order-phone"
+            type="tel"
+            placeholder="+32 ..."
+            value={orderFormData.phone}
+            onChange={(event) => onFieldChange("phone", event.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            required
+          />
+        </div>
 
-      <p className="text-xs text-muted-foreground text-center">Bestellingen zijn niet annuleerbaar na betaling.</p>
+        <div>
+          <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-pickup-date">
+            Gewenste ophaaldatum
+          </label>
+          <div className="relative" ref={datePickerRef}>
+            <button
+              type="button"
+              className={`w-full px-3 py-2 rounded-xl border border-input bg-background text-left flex items-center gap-2 focus:outline-none focus:ring-2 focus:ring-ring transition ${
+                selectedPickupDate ? "text-foreground" : "text-muted-foreground"
+              }`}
+              aria-haspopup="dialog"
+              aria-expanded={isDatePickerOpen}
+              aria-controls="order-pickup-calendar"
+              data-state={isDatePickerOpen ? "open" : "closed"}
+              onClick={toggleDatePicker}
+            >
+              {dateButtonLabel}
+            </button>
+            <input
+              id="order-pickup-date"
+              value={orderFormData.pickupDate}
+              onChange={(event) => onFieldChange("pickupDate", event.target.value)}
+              required
+              tabIndex={-1}
+              className="sr-only"
+            />
 
-      <button
-        type="submit"
-        className="w-full bg-primary hover:bg-accent font-bold py-3 rounded-lg transition disabled:opacity-60 flex items-center justify-center gap-2"
-      >
-        Afrekenen - {formatCurrency(cartTotal)}
-      </button>
-    </form>
+            {isDatePickerOpen && (
+              <div
+                id="order-pickup-calendar"
+                role="dialog"
+                className={`absolute left-0 z-[1000] rounded-md border bg-popover text-popover-foreground shadow-md outline-none p-0 min-w-[280px] sm:min-w-[280px] max-w-[calc(100vw-3rem)] bg-white ${
+                  calendarPlacement === "top" ? "bottom-full mb-2" : "top-full mt-2"
+                }`}
+              >
+                <div className="rdp p-3 pointer-events-auto">
+                  <div className="flex flex-col space-y-4">
+                    <div className="space-y-4">
+                      <div className="flex justify-center pt-1 relative items-center">
+                        <div className="text-sm font-medium ">{monthLabel}</div>
+                        <div className="space-x-1 flex items-center">
+                          <button
+                            type="button"
+                            aria-label="Vorige maand"
+                            className="inline-flex items-center justify-center rounded-md text-sm border border-input hover:bg-accent hover:text-accent-foreground h-7 w-7 bg-transparent p-0 opacity-80 hover:opacity-100 absolute left-1"
+                            onClick={() => setCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))}
+                          >
+                            <ChevronLeftIcon className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Volgende maand"
+                            className="inline-flex items-center justify-center rounded-md text-sm border border-input hover:bg-accent hover:text-accent-foreground h-7 w-7 bg-transparent p-0 opacity-80 hover:opacity-100 absolute right-1"
+                            onClick={() => setCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))}
+                          >
+                            <ChevronRightIcon className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <table className="w-full border-collapse space-y-1" role="grid">
+                        <thead>
+                          <tr className="flex">
+                            {WEEKDAY_LABELS.map((weekday) => (
+                              <th
+                                key={weekday}
+                                scope="col"
+                                className="text-muted-foreground rounded-md w-9 font-normal text-[0.8rem]"
+                              >
+                                {weekday}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {calendarRows.map((week, rowIndex) => (
+                            <tr key={`week-${rowIndex}`} className="flex w-full mt-2">
+                              {week.map((cell) => {
+                                const day = startOfLocalDay(cell.date);
+                                const isDisabled = !isPickupDateSelectable(day);
+                                const isSelected = selectedPickupDate ? isSameDay(day, selectedPickupDate) : false;
+                                const isToday = isSameDay(day, todayDate);
+
+                                return (
+                                  <td
+                                    key={toYmd(cell.date)}
+                                    className="h-9 w-9 text-center text-sm p-0 relative"
+                                    role="presentation"
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDateSelect(cell.date)}
+                                      disabled={isDisabled}
+                                      aria-disabled={isDisabled}
+                                      className={`inline-flex items-center justify-center rounded-md text-sm h-9 w-9 p-0 font-normal transition ${
+                                        cell.isCurrentMonth ? "text-foreground" : "text-muted-foreground opacity-50"
+                                      } ${
+                                        isSelected
+                                          ? "bg-primary text-black"
+                                          : isToday
+                                          ? "bg-accent text-black text-muted-foreground opacity-40 cursor-not-allowed "
+                                          : isDisabled
+                                          ? "text-muted-foreground opacity-40 cursor-not-allowed hover:bg-transparent"
+                                          : "hover:bg-accent"
+                                      }`}
+                                    >
+                                      {cell.date.getDate()}
+                                    </button>
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground px-3 pb-3">{pickupRangeHint}</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-pickup-time">
+            Gewenst afhaaltijdstip
+          </label>
+          <div className="relative" ref={timeSelectRef}>
+            <button
+              type="button"
+              role="combobox"
+              aria-controls="order-pickup-time-options"
+              aria-expanded={isTimeSelectOpen}
+              aria-autocomplete="none"
+              data-state={isTimeSelectOpen ? "open" : "closed"}
+              onClick={() => {
+                setIsTimeSelectOpen((prev) => !prev);
+                setIsDatePickerOpen(false);
+              }}
+              className="flex h-10 items-center justify-between rounded-xl border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 w-full"
+            >
+              <span className={orderFormData.pickupTime ? "text-black" : "text-muted-foreground"}>
+                {orderFormData.pickupTime || "Kies een tijdstip"}
+              </span>
+              <ChevronDownIcon className="h-4 w-4 opacity-50" />
+            </button>
+
+            <select
+              id="order-pickup-time"
+              value={orderFormData.pickupTime}
+              onChange={(event) => onFieldChange("pickupTime", event.target.value)}
+              tabIndex={-1}
+              aria-hidden="true"
+              className="sr-only"
+            >
+              <option value="">Kies een tijdstip</option>
+              {pickupTimeOptions.map((timeOption) => (
+                <option key={timeOption} value={timeOption}>
+                  {timeOption}
+                </option>
+              ))}
+            </select>
+
+            {isTimeSelectOpen && (
+              <div
+                id="order-pickup-time-options"
+                role="listbox"
+                className="absolute z-[1000] mt-2 w-full overflow-hidden rounded-xl bg-white border bg-popover shadow-md"
+              >
+                <div className="max-h-70 overflow-y-auto p-1">
+                  {pickupTimeOptions.map((timeOption) => {
+                    const isSelected = orderFormData.pickupTime === timeOption;
+                    return (
+                      <button
+                        key={timeOption}
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        onClick={() => handleTimeSelect(timeOption)}
+                        className={`relative flex w-full cursor-default select-none items-center text-black rounded-lg px-2 py-1.5 text-sm text-left outline-none transition ${
+                          isSelected
+                            ? "bg-accent text-accent-foreground"
+                            : "text-popover-foreground hover:bg-accent "
+                        }`}
+                      >
+                        {timeOption}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-note">
+            Opmerking <span className="text-muted-foreground font-normal">(optioneel)</span>
+          </label>
+          <textarea
+            id="order-note"
+            placeholder="Bijv. 'Graag een kaartje met Gelukkige Verjaardag'"
+            rows={2}
+            value={orderFormData.note}
+            onChange={(event) => onFieldChange("note", event.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
+          />
+        </div>
+
+        <p className="text-xs text-muted-foreground text-center">Bestellingen zijn niet annuleerbaar na betaling.</p>
+
+        <button
+          type="submit"
+          className="w-full bg-primary hover:bg-accent font-bold py-3 rounded-lg transition disabled:opacity-60 flex items-center justify-center gap-2"
+        >
+          Afrekenen - {formatCurrency(cartTotal)}
+        </button>
+      </form>
+    </div>
   );
 };
 

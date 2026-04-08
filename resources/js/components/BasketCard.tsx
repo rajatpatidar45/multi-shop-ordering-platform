@@ -1,9 +1,31 @@
-import { useState } from "react";
-import { ChevronDownIcon, PlusIcon } from "./icons";
+import { useEffect, useState } from "react";
+import { ChevronDownIcon, CloseIcon, PlusIcon } from "./icons";
 import { showToast } from "./Toaster";
 
 export default function BasketCard({ product, onAddToCart, isSelected, selectionNumber }) {
   const [showContents, setShowContents] = useState(false);
+  const [isImagePreviewOpen, setIsImagePreviewOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isImagePreviewOpen) {
+      return undefined;
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setIsImagePreviewOpen(false);
+      }
+    };
+
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isImagePreviewOpen]);
   
   const handleAdd = () => {
     onAddToCart && onAddToCart(product);
@@ -16,15 +38,20 @@ export default function BasketCard({ product, onAddToCart, isSelected, selection
           <span className="text-xs font-bold">{selectionNumber}</span>
         </div>
       )}
-      <div className="relative rounded-lg overflow-hidden mb-3 group">
-        <div className="relative h-36">
+      <div className="relative rounded-lg overflow-hidden mb-3">
+        <button
+          type="button"
+          onClick={() => setIsImagePreviewOpen(true)}
+          className="relative h-36 w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
+          aria-label={`${product.name} afbeelding vergroten`}
+        >
           <img
             src={product.image}
-            alt={`${product.name} 1`}
-            className="absolute inset-0 w-full h-full object-cover transition-opacity duration-500 opacity-100"
+            alt={product.name}
+            className="absolute inset-0 w-full h-full object-cover"
             loading="lazy"
           />
-        </div>
+        </button>
       </div>
       <h3 className="text-lg font-bold text-card-foreground mb-0.5">{product.name}</h3>
       <p className="text-xl font-extrabold text-secondary mb-2">vanaf {product.priceLabel}</p>
@@ -64,6 +91,30 @@ export default function BasketCard({ product, onAddToCart, isSelected, selection
         <PlusIcon className="w-4 h-4" />
         Toevoegen
       </button>
+      {isImagePreviewOpen && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center"
+          onClick={() => setIsImagePreviewOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${product.name} afbeelding preview`}
+        >
+          <button
+            type="button"
+            className="absolute top-4 right-4 text-white/90 text-sm font-semibold px-3 py-1.5 rounded-full transition"
+            onClick={() => setIsImagePreviewOpen(false)}
+          >
+            <CloseIcon className="w-4 h-4 icon-color hover:opacity-80 " />
+          </button>
+          <img
+            src={product.image}
+            alt={product.name}
+            className="max-h-[90vh] max-w-[min(92vw,960px)] object-contain rounded-xl shadow-2xl"
+            loading="eager"
+            onClick={(event) => event.stopPropagation()}
+          />
+        </div>
+      )}
     </div>
   );
 }

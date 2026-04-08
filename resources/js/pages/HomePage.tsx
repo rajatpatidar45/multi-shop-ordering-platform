@@ -1,55 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import BasketSection from "../components/BasketSection";
-import CartItemCard from "../components/CartItemCard";
 import OrderCheckoutForm from "../components/OrderCheckoutForm";
 import { DONUT_PRICE,formatCurrency } from "../data";
 import { ShopHomeData } from "../helper/Constant";
 import APIClient from "../api/ApiClient";
-
-function ShoppingBagIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="w-5 h-5 text-primary"
-    >
-      <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path>
-      <path d="M3 6h18"></path>
-      <path d="M16 10a4 4 0 0 1-8 0"></path>
-    </svg>
-  );
-}
-
-function TrashIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="w-4 h-4"
-    >
-      <path d="M3 6h18"></path>
-      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
-      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
-      <line x1="10" x2="10" y1="11" y2="17"></line>
-      <line x1="14" x2="14" y1="11" y2="17"></line>
-    </svg>
-  );
-}
 
 function getProductUnitPrice(product) {
   if (typeof product.basePrice === "number") {
@@ -637,11 +592,6 @@ const HomePage = () => {
   // const donutTotalAmount = useMemo(() => orderForm.quantity * DONUT_PRICE, [orderForm.quantity]);
   // const formattedDonutTotal = useMemo(() => formatCurrency(donutTotalAmount), [donutTotalAmount]);
 
-  const totalCartQuantity = useMemo(
-    () => cartItems.reduce((sum, item) => sum + item.quantity, 0),
-    [cartItems],
-  );
-
   const cartTotal = useMemo(
     () => cartItems.reduce((sum, item) => sum + getCartItemLineTotal(item), 0),
     [cartItems],
@@ -823,50 +773,27 @@ const HomePage = () => {
 
         {isBasketTabActive && showOrderSection && cartItems.length > 0 && (
           <div id="order-section" className="bg-background">
-            <div className="container mx-auto px-6">
-              <div className="max-w-md mx-auto mb-6">
-                <div className="flex items-center gap-2 mb-3">
-                  <ShoppingBagIcon />
-                  <h3 className="text-base font-bold text-foreground">
-                    Uw bestelling ({totalCartQuantity} item{totalCartQuantity > 1 ? "s" : ""})
-                  </h3>
-                </div>
-
-                <div className="space-y-3">
-                  {cartItems.map((item, index) => (
-                    <CartItemCard
-                      key={`${item.name}-${index}`}
-                      item={item}
-                      onRemove={() => removeCartItem(item.name, index)}
-                      onToggleExtra={(name, groupIndex, valueIndex) => toggleCartItemExtra(name, groupIndex, valueIndex, index)}
-                      formatCurrency={formatCurrency}
-                      getCartItemLineTotal={getCartItemLineTotal}
-                      getProductExtras={getProductExtras}
-                    />
-                  ))}
-                </div>
-
-                <div className="border-t border-border mt-3 pt-3 flex justify-between">
-                  <span className="font-bold text-foreground">Totaal</span>
-                  <span className="font-extrabold text-secondary text-lg">{formatCurrency(cartTotal)}</span>
-                </div>
+            <div className="container mx-auto px-6 pb-12">
+              <div className="max-w-md mx-auto">
+                <OrderCheckoutForm
+                  cartItems={cartItems}
+                  orderFormData={orderFormData}
+                  onFieldChange={updateOrderFormField}
+                  onSubmit={handleOrderSubmit}
+                  onRemoveCartItem={removeCartItem}
+                  onToggleCartItemExtra={toggleCartItemExtra}
+                  selectedPickupDate={selectedPickupDate}
+                  minimumPickupDate={minimumPickupDate}
+                  todayDate={todayDate}
+                  isPickupDateSelectable={isPickupDateSelectable}
+                  pickupRangeHint={pickupRangeHint}
+                  pickupTimeOptions={PICKUP_TIME_OPTIONS}
+                  cartTotal={cartTotal}
+                  formatCurrency={formatCurrency}
+                  getCartItemLineTotal={getCartItemLineTotal}
+                  getProductExtras={getProductExtras}
+                />
               </div>
-            </div>
-
-            <div className="max-w-md mx-auto px-6 pb-12">
-              <OrderCheckoutForm
-                orderFormData={orderFormData}
-                onFieldChange={updateOrderFormField}
-                onSubmit={handleOrderSubmit}
-                selectedPickupDate={selectedPickupDate}
-                minimumPickupDate={minimumPickupDate}
-                todayDate={todayDate}
-                isPickupDateSelectable={isPickupDateSelectable}
-                pickupRangeHint={pickupRangeHint}
-                pickupTimeOptions={PICKUP_TIME_OPTIONS}
-                cartTotal={cartTotal}
-                formatCurrency={formatCurrency}
-              />
             </div>
           </div>
         )}
