@@ -8,6 +8,7 @@ use App\Http\Controllers\ShopController;
 use App\Http\Controllers\SubCategoryController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\ShopAccessController;
 use App\Http\Controllers\ShopLegalPageController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -148,6 +149,14 @@ Route::get('/login', function () {
            
         });
     });
+
+Route::get('/shop-access', [ShopAccessController::class, 'show'])
+    ->middleware('resolve.shop')
+    ->name('shop.access.show');
+
+Route::post('/shop-access', [ShopAccessController::class, 'verify'])
+    ->middleware('resolve.shop')
+    ->name('shop.access.verify');
 
 Route::any('{any?}', [HomeController::class, 'index'])
     ->middleware('resolve.shop')

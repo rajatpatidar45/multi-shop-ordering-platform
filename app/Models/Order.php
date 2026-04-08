@@ -13,6 +13,8 @@ class Order extends Model
         'customer_name',
         'customer_email',
         'customer_phone',
+        'pickup_date',
+        'pickup_time',
         'pickup_info',
         'notes',
         'total_price',

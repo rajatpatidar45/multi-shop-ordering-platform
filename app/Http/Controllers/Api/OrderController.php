@@ -32,6 +32,8 @@ class OrderController extends Controller
             'customer_name' => 'required|string|max:255',
             'customer_email' => 'required|email|max:255',
             'customer_phone' => 'required|string|max:50',
+            'pickup_date' => 'nullable|string',
+            'pickup_time' => 'nullable|string',
             'pickup_info' => 'nullable|string',
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
@@ -40,7 +42,6 @@ class OrderController extends Controller
             'items.*.options' => 'nullable|array',
             'items.*.options.*.option_group_id' => $optionGroupIdRule,
             'items.*.options.*.option_value_id' => $nullableIdRule,
-            'items.*.options.*.text_value' => 'nullable|string',
         ]);
 
         if ($validator->fails()) {

@@ -66,8 +66,16 @@ class ShopController extends Controller
         $formAction = route('admin.shop.settings.update', AdminShopRouteId::encode($shop, Auth::user()));
         $pickupLeadDays = $shop->pickupLeadDays();
         $accentColor = $shop->accentColor();
+        $defaultAccentColor = AppSettingKeys::DEFAULT_ACCENT_COLOR;
+        $shopAccessType = $shop->shopAccessType();
+        $storedShopAccessPass = $shop->accessPass();
+        $hasShopAccessPass = $storedShopAccessPass !== null;
+        $shopAccessPassValue = $hasShopAccessPass && preg_match('/^\d{4}$/', $storedShopAccessPass)
+            ? $storedShopAccessPass
+            : '';
+        $shopAccessPassNeedsReset = $hasShopAccessPass && $shopAccessPassValue === '';
 
-        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor'));
+        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor', 'defaultAccentColor', 'shopAccessType', 'shopAccessPassValue', 'hasShopAccessPass', 'shopAccessPassNeedsReset'));
     }
 
     public function update(UpdateShopRequest $request, Shop $shop): RedirectResponse
@@ -86,7 +94,16 @@ class ShopController extends Controller
         $data = $request->validated();
         $pickupLeadDays = (int) ($data['pickup_lead_days'] ?? AppSettingKeys::DEFAULT_PICKUP_LEAD_DAYS);
         $accentColor = strtoupper((string) ($data['accent_color'] ?? AppSettingKeys::DEFAULT_ACCENT_COLOR));
-        unset($data['pickup_lead_days'], $data['accent_color']);
+        $shopAccessType = strtolower((string) ($data['shop_access_type'] ?? AppSettingKeys::DEFAULT_SHOP_ACCESS_TYPE));
+        $shopAccessPass = trim((string) ($data['shop_access_pass'] ?? ''));
+        unset($data['pickup_lead_days'], $data['accent_color'], $data['shop_access_type'], $data['shop_access_pass']);
+
+        if ($shopAccessType === AppSettingKeys::SHOP_ACCESS_RESTRICTED && $shopAccessPass === '' && ! $shop->accessPass()) {
+            return redirect()
+                ->back()
+                ->withErrors(['shop_access_pass' => 'Pass is required when shop access is Restricted.'])
+                ->withInput();
+        }
 
         $this->shopService->update($shop, $data, Auth::user());
 
@@ -109,6 +126,35 @@ class ShopController extends Controller
                 'value' => $accentColor,
             ]
         );
+
+        AppSetting::query()->updateOrCreate(
+            [
+                'shop_id' => $shop->id,
+                'key' => AppSettingKeys::SHOP_ACCESS_TYPE,
+            ],
+            [
+                'value' => $shopAccessType,
+            ]
+        );
+
+        if ($shopAccessType === AppSettingKeys::SHOP_ACCESS_RESTRICTED) {
+            if ($shopAccessPass !== '') {
+                AppSetting::query()->updateOrCreate(
+                    [
+                        'shop_id' => $shop->id,
+                        'key' => AppSettingKeys::SHOP_ACCESS_PASS_HASH,
+                    ],
+                    [
+                        'value' => $shopAccessPass,
+                    ]
+                );
+            }
+        } else {
+            AppSetting::query()
+                ->where('shop_id', $shop->id)
+                ->where('key', AppSettingKeys::SHOP_ACCESS_PASS_HASH)
+                ->delete();
+        }
 
         return redirect()
             ->route('admin.shop.settings.edit', AdminShopRouteId::encode($shop, Auth::user()))

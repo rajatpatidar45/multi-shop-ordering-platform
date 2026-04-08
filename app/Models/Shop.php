@@ -95,6 +95,35 @@ class Shop extends Model
         return $value;
     }
 
+    public function shopAccessType(): string
+    {
+        $value = strtolower((string) $this->appSettingValue(
+            AppSettingKeys::SHOP_ACCESS_TYPE,
+            AppSettingKeys::DEFAULT_SHOP_ACCESS_TYPE
+        ));
+
+        return in_array($value, [AppSettingKeys::SHOP_ACCESS_PUBLIC, AppSettingKeys::SHOP_ACCESS_RESTRICTED], true)
+            ? $value
+            : AppSettingKeys::DEFAULT_SHOP_ACCESS_TYPE;
+    }
+
+    public function isRestrictedAccess(): bool
+    {
+        return $this->shopAccessType() === AppSettingKeys::SHOP_ACCESS_RESTRICTED;
+    }
+
+    public function accessPass(): ?string
+    {
+        $value = trim((string) $this->appSettingValue(AppSettingKeys::SHOP_ACCESS_PASS_HASH, ''));
+
+        return $value !== '' ? $value : null;
+    }
+
+    public function accessPassHash(): ?string
+    {
+        return $this->accessPass();
+    }
+
     protected function heroBannerUrl(): Attribute
     {
         return Attribute::make(
