@@ -811,6 +811,15 @@ height: auto;
 .campaignborder{
   border-radius: 0px 5px 5px 0px !important;
 }
+.option-icon-button{
+    min-width: unset !important;
+    min-height: unset !important;
+    font-weight: 700;
+    font-size: 0.70rem !important;
+    padding: 5px 15px !important;
+    line-height: 1.5 !important;
+    border-radius: .25rem !important;
+}
 
 
 /* action button sticky css  start  */

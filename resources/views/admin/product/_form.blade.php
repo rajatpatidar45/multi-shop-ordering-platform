@@ -156,7 +156,7 @@
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <div class="d-flex align-items-center">
                                     <h5 class="mb-0 mr-2">Option Groups</h5>
-                                    <button type="button" class="btn btn-primary btn-sm option-icon-button" id="add-option-group" title="Add option group">+</button>
+                                    <button type="button" class="btn btn-primary btn-sm option-icon-button" id="add-option-group" title="Add option group">+ Add</button>
                                 </div>
                             </div>
 
@@ -166,7 +166,7 @@
                                         <div class="card-header d-flex justify-content-between align-items-center">
                                             <div class="d-flex align-items-center">
                                                 <strong class="mr-2">Option Group</strong>
-                                                <button type="button" class="btn btn-danger btn-sm option-icon-button remove-option-group" title="Remove option group">-</button>
+                                                <button type="button" class="btn btn-danger btn-sm option-icon-button remove-option-group" title="Remove option group">- Remove</button>
                                             </div>
                                         </div>
                                         <div class="card-body">
@@ -214,7 +214,7 @@
                                             <div class="d-flex justify-content-between align-items-center mb-2">
                                                 <div class="d-flex align-items-center">
                                                     <h6 class="mb-0 mr-2">Option Values</h6>
-                                                    <button type="button" class="btn btn-secondary btn-sm option-icon-button add-option-value" title="Add option value">+</button>
+                                                    <button type="button" class="btn btn-secondary btn-sm option-icon-button add-option-value" title="Add option value">+ Add</button>
                                                 </div>
                                             </div>
 
@@ -236,7 +236,7 @@
                                                             @error("option_groups.$groupIndex.values.$valueIndex.price_impact")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                                                         </div>
                                                         <div class="col-sm-12 col-md-2 d-flex align-items-center justify-content-end">
-                                                            <button type="button" class="btn btn-danger btn-sm option-icon-button remove-option-value" title="Remove option value">-</button>
+                                                            <button type="button" class="btn btn-danger btn-sm option-icon-button remove-option-value" title="Remove option value">- Remove</button>
                                                         </div>
                                                     </div>
                                                 @endforeach
@@ -389,7 +389,7 @@
                             <input type="number" step="0.01" class="form-control" name="option_groups[${groupIndex}][values][${valueIndex}][price_impact]" value="0.00" placeholder="Price impact">
                         </div>
                         <div class="col-sm-12 col-md-2 d-flex align-items-center justify-content-end">
-                            <button type="button" class="btn btn-danger btn-sm option-icon-button remove-option-value" title="Remove option value">-</button>
+                            <button type="button" class="btn btn-danger btn-sm option-icon-button remove-option-value" title="Remove option value">- Remove</button>
                         </div>
                     </div>
                 `;
@@ -401,7 +401,7 @@
                         <div class="card-header d-flex justify-content-between align-items-center">
                             <div class="d-flex align-items-center">
                                 <strong class="mr-2">Option Group</strong>
-                                <button type="button" class="btn btn-danger btn-sm option-icon-button remove-option-group" title="Remove option group">-</button>
+                                <button type="button" class="btn btn-danger btn-sm option-icon-button remove-option-group" title="Remove option group">- Remove</button>
                             </div>
                         </div>
                         <div class="card-body">
@@ -437,7 +437,7 @@
                             <div class="d-flex justify-content-between align-items-center mb-2">
                                 <div class="d-flex align-items-center">
                                     <h6 class="mb-0 mr-2">Option Values</h6>
-                                    <button type="button" class="btn btn-secondary btn-sm option-icon-button add-option-value" title="Add option value">+</button>
+                                    <button type="button" class="btn btn-secondary btn-sm option-icon-button add-option-value" title="Add option value">+ Add</button>
                                 </div>
                             </div>
                             <div class="option-values-wrapper">
