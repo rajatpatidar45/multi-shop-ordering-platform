@@ -74,8 +74,11 @@ class ShopController extends Controller
             ? $storedShopAccessPass
             : '';
         $shopAccessPassNeedsReset = $hasShopAccessPass && $shopAccessPassValue === '';
+        $paymentMode = $shop->paymentMode();
+        $stripePublishableKey = $shop->stripePublishableKey();
+        $stripeSecretKey = $shop->stripeSecretKey();
 
-        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor', 'defaultAccentColor', 'shopAccessType', 'shopAccessPassValue', 'hasShopAccessPass', 'shopAccessPassNeedsReset'));
+        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor', 'defaultAccentColor', 'shopAccessType', 'shopAccessPassValue', 'hasShopAccessPass', 'shopAccessPassNeedsReset', 'paymentMode', 'stripePublishableKey', 'stripeSecretKey'));
     }
 
     public function update(UpdateShopRequest $request, Shop $shop): RedirectResponse
@@ -96,13 +99,34 @@ class ShopController extends Controller
         $accentColor = strtoupper((string) ($data['accent_color'] ?? AppSettingKeys::DEFAULT_ACCENT_COLOR));
         $shopAccessType = strtolower((string) ($data['shop_access_type'] ?? AppSettingKeys::DEFAULT_SHOP_ACCESS_TYPE));
         $shopAccessPass = trim((string) ($data['shop_access_pass'] ?? ''));
-        unset($data['pickup_lead_days'], $data['accent_color'], $data['shop_access_type'], $data['shop_access_pass']);
+        $paymentMode = strtolower((string) ($data['payment_mode'] ?? AppSettingKeys::DEFAULT_SHOP_PAYMENT_MODE));
+        $stripePublishableKey = trim((string) ($data['stripe_publishable_key'] ?? ''));
+        $stripeSecretKey = trim((string) ($data['stripe_secret_key'] ?? ''));
+        unset(
+            $data['pickup_lead_days'],
+            $data['accent_color'],
+            $data['shop_access_type'],
+            $data['shop_access_pass'],
+            $data['payment_mode'],
+            $data['stripe_publishable_key'],
+            $data['stripe_secret_key']
+        );
 
         if ($shopAccessType === AppSettingKeys::SHOP_ACCESS_RESTRICTED && $shopAccessPass === '' && ! $shop->accessPass()) {
             return redirect()
                 ->back()
                 ->withErrors(['shop_access_pass' => 'Pass is required when shop access is Restricted.'])
                 ->withInput();
+        }
+
+        if ($paymentMode === AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE) {
+            $effectiveSecretKey = $stripeSecretKey !== '' ? $stripeSecretKey : ($shop->stripeSecretKey() ?? '');
+            if ($effectiveSecretKey === '') {
+                return redirect()
+                    ->back()
+                    ->withErrors(['stripe_secret_key' => 'Stripe Secret Key is required when payment mode is Stripe.'])
+                    ->withInput();
+            }
         }
 
         $this->shopService->update($shop, $data, Auth::user());
@@ -136,6 +160,40 @@ class ShopController extends Controller
                 'value' => $shopAccessType,
             ]
         );
+
+        AppSetting::query()->updateOrCreate(
+            [
+                'shop_id' => $shop->id,
+                'key' => AppSettingKeys::SHOP_PAYMENT_MODE,
+            ],
+            [
+                'value' => $paymentMode,
+            ]
+        );
+
+        if ($stripePublishableKey !== '') {
+            AppSetting::query()->updateOrCreate(
+                [
+                    'shop_id' => $shop->id,
+                    'key' => AppSettingKeys::SHOP_STRIPE_PUBLISHABLE_KEY,
+                ],
+                [
+                    'value' => $stripePublishableKey,
+                ]
+            );
+        }
+
+        if ($stripeSecretKey !== '') {
+            AppSetting::query()->updateOrCreate(
+                [
+                    'shop_id' => $shop->id,
+                    'key' => AppSettingKeys::SHOP_STRIPE_SECRET_KEY,
+                ],
+                [
+                    'value' => $stripeSecretKey,
+                ]
+            );
+        }
 
         if ($shopAccessType === AppSettingKeys::SHOP_ACCESS_RESTRICTED) {
             if ($shopAccessPass !== '') {
