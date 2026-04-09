@@ -38,7 +38,7 @@ class OrderService
             );
 
             if (! in_array($paymentMode, $availablePaymentModes, true)) {
-                throw new RuntimeException('Selected payment mode is not enabled for this shop.');
+                throw new RuntimeException('De gekozen betaalmethode is niet ingeschakeld voor deze winkel.');
             }
             $pickupDate = isset($payload['pickup_date']) ? trim((string) $payload['pickup_date']) : null;
             $pickupTime = isset($payload['pickup_time']) ? trim((string) $payload['pickup_time']) : null;
