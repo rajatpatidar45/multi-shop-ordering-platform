@@ -75,7 +75,7 @@
 
                         <div class="order-header-right mt-2 mt-lg-0">
                             <div class="order-grand-total">Total: {{ $formatCurrency($order->total_price) }}</div>
-                            <a href="{{ $backRoute }}" class="btn btn-back">Back</a>
+                          
                         </div>
                     </div>
                 </div>

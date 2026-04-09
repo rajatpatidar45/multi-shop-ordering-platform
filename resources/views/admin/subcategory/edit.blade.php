@@ -14,7 +14,7 @@
 
     <section class="section">
         <div class="wrapper p-4">
-            <div class="container">
+            <div class="container-fluid">
                 <div class="card">
                     <div class="card-header">
                         <h5 class="card-title">Edit Subcategory</h5>
