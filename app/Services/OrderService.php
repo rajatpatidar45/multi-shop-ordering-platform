@@ -123,9 +123,9 @@ class OrderService
             return $this->formatOrderResponse($order, $paymentMode, $stripeCheckoutUrl, $stripePublishableKey, $stripeSessionId);
         });
 
-        if ($createdOrderId !== null) {
-            $this->orderMailService->queueOrderPlaced($createdOrderId);
-        }
+        // if ($createdOrderId !== null) {
+        //     $this->orderMailService->queueOrderPlaced($createdOrderId);
+        // }
 
         return $response;
     }
