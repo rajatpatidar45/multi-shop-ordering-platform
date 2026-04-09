@@ -139,7 +139,7 @@
                 responsive: true,
                 lengthChange: !isDashboardFiltered,
                 autoWidth: false,
-                pageLength: 20,
+                pageLength: 10,
                 paging: !isDashboardFiltered,
                 searching: true,
                 ajax: {

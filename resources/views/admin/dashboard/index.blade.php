@@ -169,17 +169,17 @@
                                             <p>Orders Today</p>
                                         </div>
                                         <div class="icon"><i class="fa fa-shopping-bag"></i></div>
-                                        <div class="small-box-footer">Open orders table <i class="fa fa-arrow-circle-right"></i></div>
+                                        <div class="small-box-footer text-white">Open orders table <i class="fa fa-arrow-circle-right"></i></div>
                                     </a>
                                 </div>
                                 <div class="col-lg-3 col-md-6 col-sm-12 mb-3">
-                                    <a href="{{ $pendingPickupRoute }}" class="small-box bg-warning dashboard-kpi-link">
+                                    <a href="{{ $pendingPickupRoute }}" class="small-box bg-warning dashboard-kpi-link text-white">
                                         <div class="inner">
                                             <h3>{{ (int) data_get($shopDashboardData, 'stats.pending_pickup', 0) }}</h3>
                                             <p>Pending Pickup</p>
                                         </div>
                                         <div class="icon"><i class="fa fa-clock"></i></div>
-                                        <div class="small-box-footer">Open pending orders <i class="fa fa-arrow-circle-right"></i></div>
+                                        <div class="small-box-footer text-white">Open pending orders <i class="fa fa-arrow-circle-right"></i></div>
                                     </a>
                                 </div>
                                 <div class="col-lg-3 col-md-6 col-sm-12 mb-3">
@@ -189,7 +189,7 @@
                                             <p>Active Products</p>
                                         </div>
                                         <div class="icon"><i class="fa fa-box-open"></i></div>
-                                        <div class="small-box-footer">Open active products <i class="fa fa-arrow-circle-right"></i></div>
+                                        <div class="small-box-footer text-white">Open active products <i class="fa fa-arrow-circle-right"></i></div>
                                     </a>
                                 </div>
                                 <div class="col-lg-3 col-md-6 col-sm-12 mb-3">
@@ -199,7 +199,7 @@
                                             <p>Revenue Today</p>
                                         </div>
                                         <div class="icon"><i class="fa fa-euro-sign"></i></div>
-                                        <div class="small-box-footer">Open today's orders <i class="fa fa-arrow-circle-right"></i></div>
+                                        <div class="small-box-footer text-white">Open today's orders <i class="fa fa-arrow-circle-right"></i></div>
                                     </a>
                                 </div>
                             </div>
@@ -252,9 +252,9 @@
                             <div class="row">
                                 <div class="col-xl-8">
                                     <div class="card border border-light mb-4">
-                                        <div class="card-header d-flex justify-content-between align-items-center">
+                                        <div class="card-header d-flex justify-content-between align-items-center position-relative ">
                                             <h3 class="card-title font-weight-bold mb-0"><i class="fa fa-shopping-cart mr-2 text-primary"></i>Recent Orders</h3>
-                                            <a href="{{ route('admin.shop.order.index', $selectedShopRouteValue) }}" class="btn btn-sm btn-outline-secondary">View All</a>
+                                            <a href="{{ route('admin.shop.order.index', $selectedShopRouteValue) }}" class="btn btn-sm btn-outline-secondary position-absolute right-20">View All</a>
                                         </div>
                                         <div class="card-body p-0">
                                             <div class="table-responsive">
@@ -417,233 +417,4 @@
             @endif
         </div>
     </div>
-@endsection
-
-@section('scripts')
-    <style>
-        .dashboard-shop-card {
-            border-radius: 18px;
-            transition: transform 0.18s ease, box-shadow 0.18s ease;
-        }
-
-        .dashboard-shop-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 1rem 2rem rgba(15, 23, 42, 0.08) !important;
-        }
-
-        .dashboard-metric-grid {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 12px;
-            margin-top: 18px;
-        }
-
-        .dashboard-summary-card {
-            border: 1px solid #e5e7eb;
-            border-radius: 14px;
-            background: #f8fafc;
-            padding: 14px 16px;
-            height: 100%;
-        }
-
-        .dashboard-summary-card--highlight,
-        .dashboard-stat-card--highlight {
-            border-color: #bfdbfe;
-            background: #eff6ff;
-        }
-
-        .dashboard-summary-label {
-            display: block;
-            font-size: 0.8rem;
-            font-weight: 600;
-            color: #475569;
-            margin-bottom: 6px;
-            text-transform: uppercase;
-            letter-spacing: .02em;
-        }
-
-        .dashboard-summary-value {
-            display: block;
-            font-size: 1.3rem;
-            font-weight: 700;
-            color: #0f172a;
-            line-height: 1.1;
-        }
-
-        .dashboard-summary-footnote {
-            display: block;
-            margin-top: 5px;
-            color: #64748b;
-            font-size: 0.78rem;
-        }
-
-        .dashboard-metric-link {
-            color: #111827;
-            transition: border-color 0.15s ease, background-color 0.15s ease;
-        }
-
-        .dashboard-metric-link:hover {
-            color: #111827;
-            border-color: #cbd5e1;
-            background: #f1f5f9;
-        }
-
-        .dashboard-metric-box,
-        .dashboard-stat-card {
-            background: #f8fafc;
-            border: 1px solid #e5e7eb;
-            border-radius: 14px;
-            padding: 16px;
-        }
-
-        .dashboard-metric-value,
-        .dashboard-stat-value {
-            display: block;
-            font-size: 1.75rem;
-            font-weight: 700;
-            color: #111827;
-        }
-
-        .dashboard-metric-label,
-        .dashboard-stat-label {
-            display: block;
-            color: #6b7280;
-            font-size: 0.92rem;
-            margin-top: 4px;
-        }
-
-        .dashboard-shop-card-footer {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            color: #1d4ed8;
-            font-weight: 600;
-            margin-top: 22px;
-        }
-
-        .dashboard-shop-card-footer a {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            color: #1d4ed8;
-        }
-
-        .dashboard-shop-extra {
-            margin-top: 14px;
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 8px;
-        }
-
-        .dashboard-shop-extra-item {
-            border: 1px solid #e5e7eb;
-            border-radius: 10px;
-            padding: 10px;
-            background: #fff;
-        }
-
-        .dashboard-shop-extra-item span {
-            display: block;
-            font-size: .75rem;
-            color: #64748b;
-            margin-bottom: 4px;
-            text-transform: uppercase;
-            letter-spacing: .02em;
-        }
-
-        .dashboard-shop-extra-item strong {
-            color: #0f172a;
-            font-size: .95rem;
-            font-weight: 700;
-        }
-
-        .dashboard-action-card {
-            display: block;
-            height: 100%;
-            padding: 20px;
-            border-radius: 16px;
-            background: #ffffff;
-            border: 1px solid #e5e7eb;
-            color: #111827;
-            text-decoration: none !important;
-            box-shadow: 0 0.5rem 1rem rgba(15, 23, 42, 0.05);
-        }
-
-        .dashboard-action-card:hover {
-            color: #111827;
-            border-color: #cbd5e1;
-        }
-
-        .dashboard-action-title {
-            display: block;
-            font-size: 1.05rem;
-            font-weight: 700;
-            margin-bottom: 6px;
-        }
-
-        .dashboard-action-text {
-            display: block;
-            color: #6b7280;
-            line-height: 1.5;
-        }
-
-        .dashboard-list-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 10px 12px;
-            border: 1px solid #e5e7eb;
-            border-radius: 10px;
-            background: #f8fafc;
-            margin-bottom: 10px;
-            gap: 8px;
-        }
-
-        .dashboard-mini-stat {
-            background: #f8fafc;
-            border: 1px solid #e5e7eb;
-            border-radius: 10px;
-            padding: 10px 12px;
-            text-align: left;
-            height: 100%;
-        }
-
-        .dashboard-mini-stat small {
-            display: block;
-            color: #64748b;
-            font-size: 0.78rem;
-        }
-
-        .dashboard-mini-stat strong {
-            display: block;
-            margin-top: 4px;
-            font-size: 1.2rem;
-            color: #0f172a;
-            line-height: 1.1;
-        }
-
-        .dashboard-kpi-link {
-            display: block;
-            text-decoration: none !important;
-            color: inherit;
-            transition: transform 0.15s ease, box-shadow 0.15s ease;
-        }
-
-        .dashboard-kpi-link:hover,
-        .dashboard-kpi-link:focus {
-            color: inherit;
-            transform: translateY(-2px);
-            box-shadow: 0 0.5rem 1rem rgba(15, 23, 42, 0.14);
-        }
-
-        @media (max-width: 767.98px) {
-            .dashboard-metric-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .dashboard-shop-extra {
-                grid-template-columns: 1fr;
-            }
-        }
-    </style>
 @endsection

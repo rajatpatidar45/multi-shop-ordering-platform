@@ -30,7 +30,10 @@
     <div class="row justify-content-around">
         <div class="col-sm-11 col-md-11 col-lg-11 px-0">
             <div class="order-page-wrap">
-                <div class="order-card order-card--header mb-3">
+                <div class="d-flex justify-content-end mb-3">
+                    <a href="{{ $backRoute }}" class="btn btn-back">Back</a>
+                </div>
+                <div class="order-card order-card--header mb-2">
                     <div class="d-flex flex-wrap justify-content-between align-items-start">
                         <div>
                             <div class="d-flex flex-wrap align-items-center mb-2">
@@ -50,7 +53,6 @@
 
                         <div class="order-header-right mt-2 mt-lg-0">
                             <div class="order-grand-total">Total: {!! $formatCurrency($order->total_price) !!}</div>
-                            <a href="{{ $backRoute }}" class="btn btn-back">Back</a>
                         </div>
                     </div>
                 </div>
