@@ -9,6 +9,7 @@ use App\Http\Controllers\SubCategoryController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ShopAccessController;
+use App\Http\Controllers\ShopMailTemplateController;
 use App\Http\Controllers\ShopLegalPageController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -144,6 +145,16 @@ Route::get('/login', function () {
             Route::prefix('settings')->group(function () {
                 Route::get('/', [ShopController::class, 'editSettingsForShop'])->name('admin.shop.settings.edit');
                 Route::post('/update', [ShopController::class, 'updateSettingsForShop'])->name('admin.shop.settings.update');
+            });
+
+            Route::prefix('mail-templates')->group(function () {
+                Route::get('/', [ShopMailTemplateController::class, 'index'])->name('admin.shop.mail-template.index');
+                Route::post('/store', [ShopMailTemplateController::class, 'store'])->name('admin.shop.mail-template.store');
+                Route::post('/{template}/update', [ShopMailTemplateController::class, 'update'])->name('admin.shop.mail-template.update');
+                Route::get('/{template}/edit', [ShopMailTemplateController::class, 'edit'])->name('admin.shop.mail-template.edit');
+                Route::post('/{template}/update-builder', [ShopMailTemplateController::class, 'updateBuilder'])->name('admin.shop.mail-template.update-builder');
+                Route::get('/{template}/preview', [ShopMailTemplateController::class, 'preview'])->name('admin.shop.mail-template.preview');
+                Route::delete('/{template}/delete', [ShopMailTemplateController::class, 'destroy'])->name('admin.shop.mail-template.delete');
             });
         });
            

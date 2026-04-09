@@ -129,57 +129,14 @@
                                                                             class="form-control"
                                                                             id="accent_color_text"
                                                                             value="{{ old('accent_color', $accentColor) }}"
-                                                                            readonly>
+                                                                            maxlength="7"
+                                                                            placeholder="#FFC61A">
                                                                         <button type="button"
                                                                             class="btn btn-outline-secondary ml-2"
                                                                             id="accent_color_default_btn">Default</button>
                                                                     </div>
                                                                     <small class="form-text text-muted">This color will be used as the shop primary accent on customer pages. Default: {{ $defaultAccentColor }}</small>
                                                                     @error('accent_color')<span class="error">{{ $message }}</span>@enderror
-                                                                </div>
-                                                            </div>
-
-                                                            <div class="col-sm-12 col-lg-6 col-md-6">
-                                                                <div class="form-group">
-                                                                    <label for="payment_mode" class="form-label">Payment Mode</label>
-                                                                    <select class="form-control" id="payment_mode" name="payment_mode">
-                                                                        <option value="normal" {{ old('payment_mode', $paymentMode) === 'normal' ? 'selected' : '' }}>Normal (Order only)</option>
-                                                                        <option value="stripe" {{ old('payment_mode', $paymentMode) === 'stripe' ? 'selected' : '' }}>Stripe Checkout</option>
-                                                                    </select>
-                                                                    <small class="form-text text-muted">Normal: customer places order and receives invoice/contact follow-up. Stripe: customer is redirected to Stripe payment page.</small>
-                                                                    @error('payment_mode')<span class="error">{{ $message }}</span>@enderror
-                                                                </div>
-                                                            </div>
-
-                                                            <div class="col-12 payment-stripe-wrap">
-                                                                <div class="shop-settings-section shop-settings-section--sub mb-3">
-                                                                    <h6 class="shop-settings-section__title mb-3">Stripe Settings</h6>
-                                                                    <div class="row">
-                                                                        <div class="col-sm-12 col-lg-6 col-md-6">
-                                                                            <div class="form-group mb-0">
-                                                                                <label for="stripe_publishable_key" class="form-label">Stripe Publishable Key</label>
-                                                                                <input type="text"
-                                                                                    class="form-control"
-                                                                                    id="stripe_publishable_key"
-                                                                                    name="stripe_publishable_key"
-                                                                                    value="{{ old('stripe_publishable_key', $stripePublishableKey) }}"
-                                                                                    placeholder="pk_live_...">
-                                                                                @error('stripe_publishable_key')<span class="error">{{ $message }}</span>@enderror
-                                                                            </div>
-                                                                        </div>
-                                                                        <div class="col-sm-12 col-lg-6 col-md-6">
-                                                                            <div class="form-group mb-0">
-                                                                                <label for="stripe_secret_key" class="form-label">Stripe Secret Key</label>
-                                                                                <input type="text"
-                                                                                    class="form-control"
-                                                                                    id="stripe_secret_key"
-                                                                                    name="stripe_secret_key"
-                                                                                    value="{{ old('stripe_secret_key', $stripeSecretKey) }}"
-                                                                                    placeholder="sk_live_...">
-                                                                                @error('stripe_secret_key')<span class="error">{{ $message }}</span>@enderror
-                                                                            </div>
-                                                                        </div>
-                                                                    </div>
                                                                 </div>
                                                             </div>
 
@@ -215,6 +172,50 @@
                                                                     @endif
                                                                     <small class="form-text text-muted">Use only a 4-digit number. Leave empty to keep current pass. Required if restricted is enabled for the first time.</small>
                                                                     @error('shop_access_pass')<span class="error">{{ $message }}</span>@enderror
+                                                                </div>
+                                                            </div>
+
+                                                            <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                <div class="form-group">
+                                                                    <label for="payment_mode" class="form-label">Payment Mode</label>
+                                                                    <select class="form-control" id="payment_mode" name="payment_mode">
+                                                                        <option value="normal" {{ old('payment_mode', $paymentMode) === 'normal' ? 'selected' : '' }}>Normal (Order only)</option>
+                                                                        <option value="stripe" {{ old('payment_mode', $paymentMode) === 'stripe' ? 'selected' : '' }}>Stripe Checkout</option>
+                                                                    </select>
+                                                                    <small class="form-text text-muted">Normal: customer places order and receives invoice/contact follow-up. Stripe: customer is redirected to Stripe payment page.</small>
+                                                                    @error('payment_mode')<span class="error">{{ $message }}</span>@enderror
+                                                                </div>
+                                                            </div>
+
+                                                            <div class="col-12 payment-stripe-wrap">
+                                                                <div class="shop-settings-section shop-settings-section--sub mb-3">
+                                                                    <h6 class="shop-settings-section__title mb-3">Stripe Settings</h6>
+                                                                    <div class="row">
+                                                                        <div class="col-sm-12 col-lg-12 col-md-12">
+                                                                            <div class="form-group mb-0">
+                                                                                <label for="stripe_publishable_key" class="form-label">Stripe Publishable Key</label>
+                                                                                <input type="text"
+                                                                                    class="form-control"
+                                                                                    id="stripe_publishable_key"
+                                                                                    name="stripe_publishable_key"
+                                                                                    value="{{ old('stripe_publishable_key', $stripePublishableKey) }}"
+                                                                                    placeholder="pk_live_...">
+                                                                                @error('stripe_publishable_key')<span class="error">{{ $message }}</span>@enderror
+                                                                            </div>
+                                                                        </div>
+                                                                        <div class="col-sm-12 col-lg-12 col-md-12">
+                                                                            <div class="form-group mb-0">
+                                                                                <label for="stripe_secret_key" class="form-label">Stripe Secret Key</label>
+                                                                                <input type="text"
+                                                                                    class="form-control"
+                                                                                    id="stripe_secret_key"
+                                                                                    name="stripe_secret_key"
+                                                                                    value="{{ old('stripe_secret_key', $stripeSecretKey) }}"
+                                                                                    placeholder="sk_live_...">
+                                                                                @error('stripe_secret_key')<span class="error">{{ $message }}</span>@enderror
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
                                                                 </div>
                                                             </div>
                                                         </div>
@@ -281,11 +282,47 @@
         const accentColorText = document.getElementById('accent_color_text');
         const accentColorDefaultBtn = document.getElementById('accent_color_default_btn');
         const defaultAccentColor = @json($defaultAccentColor);
+        const settingsForm = document.querySelector('form[action="{{ $formAction }}"]');
+        const accentColorPattern = /^#[0-9A-F]{6}$/;
+
+        function normalizeAccentColor(value) {
+            const trimmed = (value || '').trim().toUpperCase();
+            if (trimmed === '') {
+                return null;
+            }
+
+            const withHash = trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
+
+            return accentColorPattern.test(withHash) ? withHash : null;
+        }
 
         if (accentColorInput && accentColorText) {
             accentColorInput.addEventListener('input', function () {
                 accentColorText.value = this.value.toUpperCase();
             });
+
+            accentColorText.addEventListener('input', function () {
+                const normalized = normalizeAccentColor(this.value);
+                if (normalized) {
+                    accentColorInput.value = normalized;
+                    accentColorText.value = normalized;
+                }
+            });
+
+            if (settingsForm) {
+                settingsForm.addEventListener('submit', function (event) {
+                    const normalized = normalizeAccentColor(accentColorText.value);
+                    if (!normalized) {
+                        event.preventDefault();
+                        alert('Please enter a valid accent color in HEX format, for example: #FFC61A');
+                        accentColorText.focus();
+                        return;
+                    }
+
+                    accentColorInput.value = normalized;
+                    accentColorText.value = normalized;
+                });
+            }
 
             if (accentColorDefaultBtn) {
                 accentColorDefaultBtn.addEventListener('click', function () {

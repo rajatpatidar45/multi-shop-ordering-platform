@@ -9,4 +9,5 @@ Route::middleware(['XssSanitizer','resolve.shop'])->group(function () {
     Route::get('/fetch-subcategory',[SubCategoryController::class,'indexAction']);
     Route::post('/order',[OrderController::class,'indexAction']);
     Route::get('/legal-page',[LegalPageController::class,'showAction']);
+    Route::post('/create-checkout-session', [PaymentController::class, 'create']);
 });

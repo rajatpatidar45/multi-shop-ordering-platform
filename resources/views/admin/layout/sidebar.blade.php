@@ -32,6 +32,9 @@
         $settingsRoute = $currentShop
             ? route('admin.shop.settings.edit', $shopRouteValue)
             : '#';
+        $mailTemplateRoute = $currentShop
+            ? route('admin.shop.mail-template.index', $shopRouteValue)
+            : '#';
     @endphp
 
     <a href="{{ $dashboardRoute }}" class="brand-link" style="text-decoration: none;">
@@ -52,6 +55,7 @@
                         'orderRoute' => $orderRoute,
                         'legalPageRoute' => $legalPageRoute,
                         'settingsRoute' => $settingsRoute,
+                        'mailTemplateRoute' => $mailTemplateRoute,
                         'selectedShopId' => $selectedShopId,
                     ])
                 @elseif($currentUser?->role === Constants::USER_TYPE_SHOP_ADMIN)
@@ -64,6 +68,7 @@
                         'orderRoute' => $orderRoute,
                         'legalPageRoute' => $legalPageRoute,
                         'settingsRoute' => $settingsRoute,
+                        'mailTemplateRoute' => $mailTemplateRoute,
                     ])
                 @endif
         </ul>

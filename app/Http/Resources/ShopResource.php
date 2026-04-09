@@ -18,7 +18,7 @@ class ShopResource extends JsonResource
         return [
             'id' => ApiId::encode($this->id),
             'name' => $this->name,
-            'hero_banner' => $this->hero_banner,
+            'hero_banner' => 'storage/' . $this->hero_banner,
             'hero_heading' => $this->hero_heading,
             'hero_description' => $this->hero_description,
             'hero_button_text' => $this->hero_button_text,

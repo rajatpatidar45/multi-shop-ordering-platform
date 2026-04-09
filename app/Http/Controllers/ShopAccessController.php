@@ -49,24 +49,26 @@ class ShopAccessController extends Controller
 
         if ($savedPass && $enteredPass === $savedPass) {
             $isValid = true;
-        } elseif ($savedPass && Hash::check($enteredPass, $savedPass)) {
-            // Backward compatibility: migrate old hashed value to plain 4-digit pass.
-            AppSetting::query()->updateOrCreate(
-                [
-                    'shop_id' => $shop->id,
-                    'key' => AppSettingKeys::SHOP_ACCESS_PASS_HASH,
-                ],
-                [
-                    'value' => $enteredPass,
-                ]
-            );
-            $isValid = true;
+        } elseif ($savedPass && $this->looksLikeBcryptHash($savedPass)) {
+            if (Hash::check($enteredPass, $savedPass)) {
+                // Backward compatibility: migrate old hashed value to plain 4-digit pass.
+                AppSetting::query()->updateOrCreate(
+                    [
+                        'shop_id' => $shop->id,
+                        'key' => AppSettingKeys::SHOP_ACCESS_PASS_HASH,
+                    ],
+                    [
+                        'value' => $enteredPass,
+                    ]
+                );
+                $isValid = true;
+            }
         }
 
         if (! $isValid) {
             return redirect()
                 ->back()
-                ->withErrors(['shop_pass' => 'Invalid pass.'])
+                ->withErrors(['shop_pass' => 'Invalid passcode.'])
                 ->withInput();
         }
 
@@ -90,7 +92,7 @@ class ShopAccessController extends Controller
     {
         if ($request->hasSession()) {
             $intended = (string) $request->session()->pull('shop_access_intended_url', '');
-            if ($intended !== '') {
+            if ($intended !== '' && ! $this->isAssetLikeUrl($intended)) {
                 return redirect()->to($intended);
             }
         }
@@ -101,5 +103,22 @@ class ShopAccessController extends Controller
     private function sessionKey(int $shopId): string
     {
         return 'shop_access_granted_' . $shopId;
+    }
+
+    private function looksLikeBcryptHash(string $value): bool
+    {
+        return preg_match('/^\$2[ayb]\$/', $value) === 1;
+    }
+
+    private function isAssetLikeUrl(string $url): bool
+    {
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        $trimmedPath = trim($path, '/');
+
+        if ($trimmedPath === '' || $trimmedPath === 'shop-access') {
+            return true;
+        }
+
+        return preg_match('/\.[a-z0-9]{2,8}$/i', $trimmedPath) === 1;
     }
 }

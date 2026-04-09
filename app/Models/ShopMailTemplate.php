@@ -1,0 +1,32 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class ShopMailTemplate extends Model
+{
+    protected $table = 'shop_mail_templates';
+
+    protected $fillable = [
+        'shop_id',
+        'name',
+        'type',
+        'subject',
+        'content',
+        'html_content',
+        'gp_data',
+        'is_active',
+    ];
+
+    protected $casts = [
+        'is_active' => 'boolean',
+    ];
+
+    public function shop(): BelongsTo
+    {
+        return $this->belongsTo(Shop::class);
+    }
+}
+

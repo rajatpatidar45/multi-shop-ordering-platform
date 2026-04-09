@@ -41,7 +41,7 @@ class ResolveShop
             $isGranted = $request->hasSession() && (bool) $request->session()->get($sessionKey, false);
 
             if (! $isGranted) {
-                if ($request->hasSession()) {
+                if ($request->hasSession() && $this->shouldRememberIntendedUrl($request)) {
                     $request->session()->put('shop_access_intended_url', $request->fullUrl());
                 }
 
@@ -52,5 +52,24 @@ class ResolveShop
         $request->attributes->set('shop', $shop);
 
         return $next($request);
+    }
+
+    private function shouldRememberIntendedUrl(Request $request): bool
+    {
+        if (! $request->isMethod('GET')) {
+            return false;
+        }
+
+        $path = trim($request->path(), '/');
+        if ($path !== '' && preg_match('/\.[a-z0-9]{2,8}$/i', $path) === 1) {
+            return false;
+        }
+
+        $fetchDest = strtolower((string) $request->header('Sec-Fetch-Dest', ''));
+        if ($fetchDest !== '' && ! in_array($fetchDest, ['document', 'empty'], true)) {
+            return false;
+        }
+
+        return true;
     }
 }

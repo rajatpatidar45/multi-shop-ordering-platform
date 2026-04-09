@@ -62,6 +62,11 @@ class Shop extends Model
         return $this->hasMany(AppSetting::class);
     }
 
+    public function mailTemplates()
+    {
+        return $this->hasMany(ShopMailTemplate::class);
+    }
+
     public function appSettingValue(string $key, mixed $default = null): mixed
     {
         if ($this->relationLoaded('appSettings')) {
