@@ -12,9 +12,9 @@
                 <div class="card">
                     <div class="card-header">
                         <h5 class="card-title">Edit {{ ShopLegalPage::labelForType($legalPage->type) }}</h5>
-                        <div class="justify-content-end d-flex">
+                        <!-- <div class="justify-content-end d-flex">
                             <a href="{{ $backRoute }}" class="btn btn-secondary">Go Back</a>
-                        </div>
+                        </div> -->
 
                     </div>
                     <div class="card-body">

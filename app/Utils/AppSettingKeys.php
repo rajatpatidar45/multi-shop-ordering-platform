@@ -11,6 +11,12 @@ class AppSettingKeys
     public const SHOP_PAYMENT_MODE = 'shop_payment_mode';
     public const SHOP_STRIPE_PUBLISHABLE_KEY = 'shop_stripe_publishable_key';
     public const SHOP_STRIPE_SECRET_KEY = 'shop_stripe_secret_key';
+    public const SHOP_STRIPE_BACKGROUND_COLOR = 'shop_stripe_background_color';
+    public const SHOP_STRIPE_BUTTON_COLOR = 'shop_stripe_button_color';
+    public const SHOP_STRIPE_DISPLAY_NAME = 'shop_stripe_display_name';
+    public const SHOP_STRIPE_ICON_PATH = 'shop_stripe_icon_path';
+    public const SHOP_STRIPE_LOGO_PATH = 'shop_stripe_logo_path';
+    public const SHOP_STRIPE_PREFER_LOGO_OVER_ICON = 'shop_stripe_prefer_logo_over_icon';
 
     public const DEFAULT_PICKUP_LEAD_DAYS = 3;
     public const DEFAULT_ACCENT_COLOR = '#FFC61A';
@@ -19,5 +25,8 @@ class AppSettingKeys
     public const DEFAULT_SHOP_ACCESS_TYPE = self::SHOP_ACCESS_PUBLIC;
     public const SHOP_PAYMENT_MODE_NORMAL = 'normal';
     public const SHOP_PAYMENT_MODE_STRIPE = 'stripe';
+    public const SHOP_PAYMENT_MODE_BOTH = 'both';
     public const DEFAULT_SHOP_PAYMENT_MODE = self::SHOP_PAYMENT_MODE_NORMAL;
+    public const DEFAULT_STRIPE_BACKGROUND_COLOR = '#FFFFFF';
+    public const DEFAULT_SHOP_STRIPE_PREFER_LOGO_OVER_ICON = true;
 }

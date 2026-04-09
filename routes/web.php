@@ -91,6 +91,7 @@ Route::get('/login', function () {
             Route::get('/', [OrderController::class, 'index'])->name('order.index')->middleware('admin.shop.context')->can('viewAny', Order::class);
             Route::get('/data', [OrderController::class, 'data'])->name('order.data')->middleware('admin.shop.context')->can('viewAny', Order::class);
             Route::get('/{order}', [OrderController::class, 'show'])->name('order.show')->can('view', 'order');
+            Route::post('/{order}/status', [OrderController::class, 'updateStatus'])->name('order.status.update')->can('update', 'order');
         });
 
         Route::prefix('shops/{shop}')->middleware('admin.shop.context')->group(function () {
@@ -140,6 +141,7 @@ Route::get('/login', function () {
                 Route::get('/', [OrderController::class, 'indexByShop'])->name('admin.shop.order.index')->can('viewAny', Order::class);
                 Route::get('/data', [OrderController::class, 'dataByShop'])->name('admin.shop.order.data')->can('viewAny', Order::class);
                 Route::get('/{order}', [OrderController::class, 'showForShop'])->name('admin.shop.order.show')->can('view', 'order');
+                Route::post('/{order}/status', [OrderController::class, 'updateStatusForShop'])->name('admin.shop.order.status.update')->can('update', 'order');
             });
 
             Route::prefix('settings')->group(function () {
@@ -161,15 +163,15 @@ Route::get('/login', function () {
         });
     });
 
-Route::get('/shop-access', [ShopAccessController::class, 'show'])
-    ->middleware('resolve.shop')
-    ->name('shop.access.show');
+    Route::get('/shop-access', [ShopAccessController::class, 'show'])
+        ->middleware('resolve.shop')
+        ->name('shop.access.show');
 
-Route::post('/shop-access', [ShopAccessController::class, 'verify'])
-    ->middleware('resolve.shop')
-    ->name('shop.access.verify');
+    Route::post('/shop-access', [ShopAccessController::class, 'verify'])
+        ->middleware('resolve.shop')
+        ->name('shop.access.verify');
 
-Route::any('{any?}', [HomeController::class, 'index'])
-    ->middleware('resolve.shop')
-    ->where('any', '.*')
-    ->name('home');
+    Route::any('{any?}', [HomeController::class, 'index'])
+        ->middleware('resolve.shop')
+        ->where('any', '.*')
+        ->name('home');

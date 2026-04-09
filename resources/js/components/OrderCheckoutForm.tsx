@@ -8,6 +8,7 @@ import {
   TrashIcon,
 } from "./icons";
 import APIClient from "../api/ApiClient";
+import { showToast } from "./Toaster";
 
 type OrderFormData = {
   name: string;
@@ -68,10 +69,15 @@ type OrderCheckoutFormProps = {
   pickupRangeHint: string;
   pickupTimeOptions: string[];
   cartTotal: number;
+  paymentModes: string[];
   formatCurrency: (amount: number) => string;
   getCartItemLineTotal: (item: CartItem) => number;
   getProductExtras: (item: CartItem) => ProductExtraGroup[];
 };
+
+const PAYMENT_MODE_NORMAL = "normal";
+const PAYMENT_MODE_STRIPE = "stripe";
+const PAYMENT_MODE_NOT_AVAILABLE_MESSAGE = "Betaalmethode niet beschikbaar. Vernieuw de pagina en probeer opnieuw.";
 
 const WEEKDAY_LABELS = ["ma", "di", "wo", "do", "vr", "za", "zo"];
 
@@ -92,6 +98,40 @@ function toYmd(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function translateOrderErrorMessage(message: unknown): string {
+  const normalizedMessage = typeof message === "string" ? message.trim() : "";
+  if (!normalizedMessage) {
+    return "Bestelling plaatsen is mislukt. Probeer het opnieuw.";
+  }
+
+  if (
+    normalizedMessage === "Selected payment mode is not enabled for this shop." ||
+    normalizedMessage === "De gekozen betaalmethode is niet ingeschakeld voor deze winkel."
+  ) {
+    return PAYMENT_MODE_NOT_AVAILABLE_MESSAGE;
+  }
+
+  return normalizedMessage;
+}
+
+function buildStripeReturnUrls() {
+  const currentUrl = new URL(window.location.href);
+  const shopId = currentUrl.searchParams.get("shop_id");
+
+  const successUrl = new URL("/thank-you", window.location.origin);
+  const cancelUrl = new URL("/payment-cancelled", window.location.origin);
+
+  if (shopId) {
+    successUrl.searchParams.set("shop_id", shopId);
+    cancelUrl.searchParams.set("shop_id", shopId);
+  }
+
+  return {
+    successUrl: successUrl.toString(),
+    cancelUrl: cancelUrl.toString(),
+  };
 }
 
 function buildCalendarCells(monthDate: Date) {
@@ -125,7 +165,6 @@ type OrderCartItemCardProps = {
   formatCurrency: (amount: number) => string;
   getCartItemLineTotal: (item: CartItem) => number;
   getProductExtras: (item: CartItem) => ProductExtraGroup[];
-  setSelectedItemId: (itemId: []) => void;
 };
 
 function OrderCartItemCard({
@@ -136,7 +175,6 @@ function OrderCartItemCard({
   formatCurrency,
   getCartItemLineTotal,
   getProductExtras,
-  setSelectedItemId,
 }: OrderCartItemCardProps) {
   const [openDropdownGroupIndex, setOpenDropdownGroupIndex] = useState<number | null>(null);
   const dropdownContainerRefs = useRef<Record<number, HTMLDivElement | null>>({});
@@ -428,6 +466,7 @@ const OrderCheckoutForm = ({
   pickupRangeHint,
   pickupTimeOptions,
   cartTotal,
+  paymentModes,
   formatCurrency,
   getCartItemLineTotal,
   getProductExtras,
@@ -441,7 +480,19 @@ const OrderCheckoutForm = ({
   });
   const [isTimeSelectOpen, setIsTimeSelectOpen] = useState(false);
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
-  const [orderErrorMessage, setOrderErrorMessage] = useState("");
+  const availablePaymentModes = useMemo(() => {
+    const sanitizedModes = Array.isArray(paymentModes)
+      ? paymentModes
+          .map((mode) => String(mode ?? "").toLowerCase().trim())
+          .filter((mode) => mode === PAYMENT_MODE_NORMAL || mode === PAYMENT_MODE_STRIPE)
+      : [];
+
+    const uniqueModes = Array.from(new Set(sanitizedModes));
+    return uniqueModes.length > 0 ? uniqueModes : [PAYMENT_MODE_NORMAL];
+  }, [paymentModes]);
+  const [selectedPaymentMode, setSelectedPaymentMode] = useState<string>(
+    availablePaymentModes.includes(PAYMENT_MODE_NORMAL) ? PAYMENT_MODE_NORMAL : availablePaymentModes[0],
+  );
   const datePickerRef = useRef<HTMLDivElement | null>(null);
   const timeSelectRef = useRef<HTMLDivElement | null>(null);
 
@@ -505,6 +556,16 @@ const OrderCheckoutForm = ({
       document.removeEventListener("keydown", handleEscape);
     };
   }, [isTimeSelectOpen]);
+
+  useEffect(() => {
+    if (availablePaymentModes.includes(selectedPaymentMode)) {
+      return;
+    }
+
+    setSelectedPaymentMode(
+      availablePaymentModes.includes(PAYMENT_MODE_NORMAL) ? PAYMENT_MODE_NORMAL : availablePaymentModes[0],
+    );
+  }, [availablePaymentModes, selectedPaymentMode]);
 
   const calendarCells = useMemo(() => buildCalendarCells(calendarMonth), [calendarMonth]);
   const calendarRows = useMemo(() => {
@@ -582,7 +643,6 @@ const OrderCheckoutForm = ({
       return;
     }
 
-    setOrderErrorMessage("");
     setIsPlacingOrder(true);
 
     // Transform cart items into API format
@@ -604,7 +664,7 @@ const OrderCheckoutForm = ({
       };
     });
 
-    const payload = {
+    const payload: Record<string, unknown> = {
       customer_name: orderFormData.name,
       customer_email: orderFormData.email,
       customer_phone: orderFormData.phone,
@@ -612,8 +672,15 @@ const OrderCheckoutForm = ({
       pickup_time: orderFormData.pickupTime,
       pickup_info: '', // Add if you have this field
       notes: orderFormData.note,
+      payment_mode: selectedPaymentMode,
       items: items
     };
+
+    if (selectedPaymentMode === PAYMENT_MODE_STRIPE) {
+      const { successUrl, cancelUrl } = buildStripeReturnUrls();
+      payload.success_url = successUrl;
+      payload.cancel_url = cancelUrl;
+    }
 
     try {
       console.log("Plaats bestelling met data:", payload);
@@ -641,9 +708,15 @@ const OrderCheckoutForm = ({
       });
     } catch (error: any) {
       console.error("Fout bij het plaatsen van de bestelling:", error);
-      const fallbackMessage = "Bestelling plaatsen is mislukt. Probeer het opnieuw.";
       const apiMessage = error?.response?.data?.message;
-      setOrderErrorMessage(typeof apiMessage === "string" && apiMessage ? apiMessage : fallbackMessage);
+      const localizedMessage = translateOrderErrorMessage(apiMessage);
+      showToast(localizedMessage, "error");
+
+      if (localizedMessage === PAYMENT_MODE_NOT_AVAILABLE_MESSAGE) {
+        window.setTimeout(() => {
+          window.location.reload();
+        }, 3200);
+      }
     } finally {
       setIsPlacingOrder(false);
     }
@@ -934,17 +1007,77 @@ const OrderCheckoutForm = ({
           />
         </div>
 
-        <p className="text-xs text-muted-foreground text-center">Bestellingen zijn niet annuleerbaar na betaling.</p>
-        {orderErrorMessage ? (
-          <p className="text-sm text-red-600 text-center">{orderErrorMessage}</p>
+        {availablePaymentModes.length > 1 ? (
+          <div>
+            <p className="block text-sm font-semibold text-foreground mb-2">Betaalmethode</p>
+            <div className="space-y-2">
+              {[
+                {
+                  value: PAYMENT_MODE_NORMAL,
+                  label: "Bestellen zonder online betaling",
+                },
+                {
+                  value: PAYMENT_MODE_STRIPE,
+                  label: "Online betalen met Stripe",
+                },
+              ]
+                .filter((option) => availablePaymentModes.includes(option.value))
+                .map((option) => {
+                  const isChecked = selectedPaymentMode === option.value;
+
+                  return (
+                    <label
+                      key={option.value}
+                      onClick={() => setSelectedPaymentMode(option.value)}
+                      className={`flex items-center gap-2.5 rounded-xl border p-2 cursor-pointer text-xs transition ${
+                        isChecked ? "border-primary bg-primary/5 shadow-sm" : "border-border hover:border-primary/30"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={isChecked}
+                        onClick={() => setSelectedPaymentMode(option.value)}
+                        className="peer h-4 w-4 shrink-0 border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-full"
+                      >
+                        {isChecked && (
+                          <span className="flex h-4 w-4 items-center bg-primary justify-center text-current pointer-events-none rounded-full">
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="24"
+                              height="24"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="h-3 w-3 text-black"
+                            >
+                              <path d="M20 6 9 17l-5-5" />
+                            </svg>
+                          </span>
+                        )}
+                      </button>
+                      <span className="flex-1 text-sm text-foreground font-medium">{option.label}</span>
+                    </label>
+                  );
+                })}
+            </div>
+          </div>
         ) : null}
 
+        <p className="text-xs text-muted-foreground text-center">Bestellingen zijn niet annuleerbaar na betaling.</p>
         <button
           type="submit"
           className="w-full bg-primary hover:bg-accent font-bold py-3 rounded-lg transition disabled:opacity-60 flex items-center justify-center gap-2"
           disabled={isPlacingOrder}
         >
-          {isPlacingOrder ? "Bestelling plaatsen..." : `Afrekenen - ${formatCurrency(cartTotal)}`}
+          {isPlacingOrder
+            ? "Bestelling plaatsen..."
+            : `${
+                selectedPaymentMode === PAYMENT_MODE_STRIPE ? "Verder naar betaling" : "Bestelling plaatsen"
+              } - ${formatCurrency(cartTotal)}`}
         </button>
       </form>
     </div>

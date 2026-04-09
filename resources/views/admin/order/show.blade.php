@@ -4,7 +4,7 @@
     @php
         $shopRouteValue = $currentShop ? \App\AdminShopRouteId::encode($currentShop, auth()->user()) : null;
         $backRoute = $currentShop ? route('admin.shop.order.index', $shopRouteValue) : route('order.index');
-        $formatCurrency = static fn ($amount) => '&euro;' . number_format((float) $amount, 2);
+        $formatCurrency = static fn ($amount) => '€ ' . number_format((float) $amount, 2, ',', '.');
         $status = strtolower((string) $order->status);
         $statusTone = match ($status) {
             'pending', 'new', 'preparing', 'confirmed' => 'warning',
@@ -12,7 +12,32 @@
             'cancelled' => 'danger',
             default => 'primary',
         };
-
+        $paymentProvider = strtolower(trim((string) $order->payment_provider));
+        $isStripePayment = $paymentProvider === 'stripe';
+        $paymentStatus = strtolower(trim((string) $order->payment_status));
+        $paymentStatusLabel = match ($paymentStatus) {
+            'paid' => 'Paid',
+            'unpaid' => 'Unpaid',
+            'failed' => 'Failed',
+            'not_required', '' => 'Not required',
+            default => ucfirst($paymentStatus),
+        };
+        $paymentStatusTone = match ($paymentStatus) {
+            'paid' => 'success',
+            'unpaid' => 'warning',
+            'failed' => 'danger',
+            default => 'primary',
+        };
+        $stripeSessionId = (string) ($order->payment_reference ?: data_get($order->payment_response, 'id', '-'));
+        if ($stripeSessionId === '') {
+            $stripeSessionId = '-';
+        }
+        $stripePaymentIntent = (string) (data_get($order->payment_response, 'payment_intent.id')
+            ?: data_get($order->payment_response, 'payment_intent')
+            ?: '-');
+        $stripeSessionStatus = (string) (data_get($order->payment_response, 'status') ?: '-');
+        $stripePaymentStatus = (string) (data_get($order->payment_response, 'payment_status') ?: '-');
+        $paidAtLabel = $order->paid_at?->format('d M Y - h:i A') ?: '-';
         $pickupDateTime = $order->pickup_info ?: 'Pickup info not provided';
         $pickupLocation = null;
         if (is_string($order->pickup_info) && str_contains($order->pickup_info, '|')) {
@@ -30,9 +55,6 @@
     <div class="row justify-content-around">
         <div class="col-sm-11 col-md-11 col-lg-11 px-0">
             <div class="order-page-wrap">
-                <div class="d-flex justify-content-end mb-3">
-                    <a href="{{ $backRoute }}" class="btn btn-back">Back</a>
-                </div>
                 <div class="order-card order-card--header mb-2">
                     <div class="d-flex flex-wrap justify-content-between align-items-start">
                         <div>
@@ -52,7 +74,8 @@
                         </div>
 
                         <div class="order-header-right mt-2 mt-lg-0">
-                            <div class="order-grand-total">Total: {!! $formatCurrency($order->total_price) !!}</div>
+                            <div class="order-grand-total">Total: {{ $formatCurrency($order->total_price) }}</div>
+                          
                         </div>
                     </div>
                 </div>
@@ -78,7 +101,7 @@
 
                                 <div class="item-card {{ $loop->last ? 'mb-0' : '' }}">
                                     <h4 class="item-title mb-2">{{ $item->product_name_snapshot }}</h4>
-                                    <div class="item-text-line">Base price: {!! $formatCurrency($basePrice) !!}</div>
+                                    <div class="item-text-line">Base price: {{ $formatCurrency($basePrice) }}</div>
                                     <div class="item-text-line">Quantity: {{ $quantity }}</div>
 
                                     <div class="item-subheading mt-2">Extras:</div>
@@ -88,7 +111,7 @@
                                                 <span class="item-plus">+</span>
                                                 {{ $option->option_value_name_snapshot ?: ($option->text_value ?: '-') }}
                                             </div>
-                                            <strong class="item-extra-price">{!! $formatCurrency($option->price_impact) !!}</strong>
+                                            <strong class="item-extra-price">{{ $formatCurrency($option->price_impact) }}</strong>
                                         </div>
                                     @empty
                                         <div class="item-extra-line text-muted">No extras selected</div>
@@ -96,8 +119,8 @@
 
                                     <div class="item-divider"></div>
                                     <div class="summary-row item-extra-subtotal-row">
-                                        <span>Extras subtotal (per item): {!! $formatCurrency($extrasPerItem) !!}</span>
-                                        <strong>{!! $formatCurrency($extrasPerItem) !!}</strong>
+                                        <span>Extras subtotal (per item): {{ $formatCurrency($extrasPerItem) }}</span>
+                                        <strong>{{ $formatCurrency($extrasPerItem) }}</strong>
                                     </div>
                                 </div>
                             @empty
@@ -127,6 +150,43 @@
                         </div>
 
                         <div class="order-card mb-3">
+                            <h3 class="order-section-title">Payment</h3>
+                            <div class="summary-row mb-2">
+                                <span>Order type</span>
+                                <strong>{{ $isStripePayment ? 'Online' : 'Offline' }}</strong>
+                            </div>
+                            <div class="summary-row">
+                                <span>Payment status</span>
+                                <span class="status-pill status-pill--{{ $paymentStatusTone }}">{{ $paymentStatusLabel }}</span>
+                            </div>
+
+                            @if($isStripePayment)
+                                <hr class="order-sep">
+                                <h4 class="item-subheading mb-2">Stripe Details</h4>
+                                <div class="summary-row mb-2">
+                                    <span>Checkout session</span>
+                                    <strong>{{ $stripeSessionId }}</strong>
+                                </div>
+                                <div class="summary-row mb-2">
+                                    <span>Payment intent</span>
+                                    <strong>{{ $stripePaymentIntent }}</strong>
+                                </div>
+                                <div class="summary-row mb-2">
+                                    <span>Session status</span>
+                                    <strong>{{ strtoupper($stripeSessionStatus) }}</strong>
+                                </div>
+                                <div class="summary-row mb-2">
+                                    <span>Stripe payment status</span>
+                                    <strong>{{ strtoupper($stripePaymentStatus) }}</strong>
+                                </div>
+                                <div class="summary-row mb-0">
+                                    <span>Paid at</span>
+                                    <strong>{{ $paidAtLabel }}</strong>
+                                </div>
+                            @endif
+                        </div>
+
+                        <div class="order-card mb-3">
                             <h3 class="order-summary-title">Order Summary</h3>
                             @forelse($order->items as $item)
                                 @php
@@ -145,31 +205,31 @@
 
                                     <div class="order-summary-row">
                                         <span>Base price</span>
-                                        <strong>{!! $formatCurrency($basePrice) !!}</strong>
+                                        <strong>{{ $formatCurrency($basePrice) }}</strong>
                                     </div>
 
                                     @foreach($item->options as $option)
                                         <div class="order-summary-row order-summary-row-extra">
                                             <span><span class="item-plus">+</span>{{ $option->option_value_name_snapshot ?: ($option->text_value ?: '-') }}</span>
-                                            <strong>{!! $formatCurrency($option->price_impact) !!}</strong>
+                                            <strong>{{ $formatCurrency($option->price_impact) }}</strong>
                                         </div>
                                     @endforeach
 
                                     <div class="order-summary-row order-summary-row-emphasis">
                                         <span>Extras per item</span>
-                                        <strong>{!! $formatCurrency($extrasPerItem) !!}</strong>
+                                        <strong>{{ $formatCurrency($extrasPerItem) }}</strong>
                                     </div>
 
                                     <div class="order-sep"></div>
 
                                     <div class="order-summary-calc-box">
                                         <div class="order-summary-row">
-                                            <span>Base total ({{ $quantity }} x {!! $formatCurrency($basePrice) !!})</span>
-                                            <strong>{!! $formatCurrency($baseLineTotal) !!}</strong>
+                                            <span>Base total ({{ $quantity }} x {{ $formatCurrency($basePrice) }})</span>
+                                            <strong>{{ $formatCurrency($baseLineTotal) }}</strong>
                                         </div>
                                         <div class="order-summary-row">
-                                            <span>Extras total ({{ $quantity }} x {!! $formatCurrency($extrasPerItem) !!})</span>
-                                            <strong>{!! $formatCurrency($extrasLineTotal) !!}</strong>
+                                            <span>Extras total ({{ $quantity }} x {{ $formatCurrency($extrasPerItem) }})</span>
+                                            <strong>{{ $formatCurrency($extrasLineTotal) }}</strong>
                                         </div>
                                     </div>
                                 </div>
@@ -181,7 +241,7 @@
 
                             <div class="order-summary-total">
                                 <span>Total</span>
-                                <strong>{!! $formatCurrency($order->total_price) !!}</strong>
+                                <strong>{{ $formatCurrency($order->total_price) }}</strong>
                             </div>
                         </div>
                     </div>
@@ -512,6 +572,7 @@
             .order-header-right {
                 width: 100%;
                 justify-content: space-between;
+                flex-wrap: wrap;
             }
 
             .order-meta-row,

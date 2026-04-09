@@ -19,6 +19,16 @@ class Order extends Model
         'notes',
         'total_price',
         'status',
+        'payment_provider',
+        'payment_status',
+        'payment_reference',
+        'payment_response',
+        'paid_at',
+    ];
+
+    protected $casts = [
+        'payment_response' => 'array',
+        'paid_at' => 'datetime',
     ];
 
     public function shop() 

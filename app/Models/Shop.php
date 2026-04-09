@@ -136,14 +136,30 @@ class Shop extends Model
             AppSettingKeys::DEFAULT_SHOP_PAYMENT_MODE
         ));
 
-        return in_array($value, [AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL, AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE], true)
+        return in_array($value, [
+            AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL,
+            AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE,
+            AppSettingKeys::SHOP_PAYMENT_MODE_BOTH,
+        ], true)
             ? $value
             : AppSettingKeys::DEFAULT_SHOP_PAYMENT_MODE;
     }
 
+    public function paymentModes(): array
+    {
+        return match ($this->paymentMode()) {
+            AppSettingKeys::SHOP_PAYMENT_MODE_BOTH => [
+                AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL,
+                AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE,
+            ],
+            AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE => [AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE],
+            default => [AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL],
+        };
+    }
+
     public function isStripePaymentEnabled(): bool
     {
-        return $this->paymentMode() === AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE;
+        return in_array(AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE, $this->paymentModes(), true);
     }
 
     public function stripePublishableKey(): ?string
@@ -158,6 +174,82 @@ class Shop extends Model
         $value = trim((string) $this->appSettingValue(AppSettingKeys::SHOP_STRIPE_SECRET_KEY, ''));
 
         return $value !== '' ? $value : null;
+    }
+
+    public function stripeBackgroundColor(): string
+    {
+        $value = strtoupper((string) $this->appSettingValue(
+            AppSettingKeys::SHOP_STRIPE_BACKGROUND_COLOR,
+            AppSettingKeys::DEFAULT_STRIPE_BACKGROUND_COLOR
+        ));
+
+        if (!preg_match('/^#[0-9A-F]{6}$/', $value)) {
+            return AppSettingKeys::DEFAULT_STRIPE_BACKGROUND_COLOR;
+        }
+
+        return $value;
+    }
+
+    public function stripeButtonColor(): string
+    {
+        $value = strtoupper((string) $this->appSettingValue(
+            AppSettingKeys::SHOP_STRIPE_BUTTON_COLOR,
+            $this->accentColor()
+        ));
+
+        if (!preg_match('/^#[0-9A-F]{6}$/', $value)) {
+            return $this->accentColor();
+        }
+
+        return $value;
+    }
+
+    public function stripeDisplayName(): string
+    {
+        $value = trim((string) $this->appSettingValue(
+            AppSettingKeys::SHOP_STRIPE_DISPLAY_NAME,
+            $this->name
+        ));
+
+        return $value !== '' ? $value : (string) $this->name;
+    }
+
+    public function stripeIconPath(): ?string
+    {
+        $value = trim((string) $this->appSettingValue(AppSettingKeys::SHOP_STRIPE_ICON_PATH, ''));
+
+        return $value !== '' ? ltrim($value, '/') : null;
+    }
+
+    public function stripeLogoPath(): ?string
+    {
+        $value = trim((string) $this->appSettingValue(AppSettingKeys::SHOP_STRIPE_LOGO_PATH, ''));
+
+        return $value !== '' ? ltrim($value, '/') : null;
+    }
+
+    public function stripeIconUrl(): ?string
+    {
+        $path = $this->stripeIconPath();
+
+        return $path ? asset('storage/' . $path) : null;
+    }
+
+    public function stripeLogoUrl(): ?string
+    {
+        $path = $this->stripeLogoPath();
+
+        return $path ? asset('storage/' . $path) : null;
+    }
+
+    public function stripePreferLogoOverIcon(): bool
+    {
+        $value = strtolower(trim((string) $this->appSettingValue(
+            AppSettingKeys::SHOP_STRIPE_PREFER_LOGO_OVER_ICON,
+            AppSettingKeys::DEFAULT_SHOP_STRIPE_PREFER_LOGO_OVER_ICON ? '1' : '0'
+        )));
+
+        return in_array($value, ['1', 'true', 'yes', 'on'], true);
     }
 
     protected function heroBannerUrl(): Attribute

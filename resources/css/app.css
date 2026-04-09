@@ -49,6 +49,12 @@ html, body {
 .bg-primary{
   background-color: var(--color-primary);
 }
+.min-h-\[35vh\] {
+    min-height: 40vh;
+}
+.bg-foreground\/60 {
+    background-color: #1f292e99;
+}
 .icon-color{
   color: var(--color-primary);
 }

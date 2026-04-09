@@ -24,7 +24,7 @@ class ShopMailTemplateController extends Controller
 
         $shopRouteValue = AdminShopRouteId::encode($shop, Auth::user());
 
-        return view('admin.shop.mail-template.index', compact('shop', 'templates', 'shopRouteValue'));
+        return view('admin.mail-template.index', compact('shop', 'templates', 'shopRouteValue'));
     }
 
     public function store(Request $request, Shop $shop): RedirectResponse
@@ -50,7 +50,7 @@ class ShopMailTemplateController extends Controller
         ]);
 
         return redirect()
-            ->route('admin.shop.mail-template.index', AdminShopRouteId::encode($shop, Auth::user()))
+            ->route('admin.mail-template.index', AdminShopRouteId::encode($shop, Auth::user()))
             ->with('success', 'Mail template created successfully.');
     }
 
@@ -74,7 +74,7 @@ class ShopMailTemplateController extends Controller
         ]);
 
         return redirect()
-            ->route('admin.shop.mail-template.index', AdminShopRouteId::encode($shop, Auth::user()))
+            ->route('admin.mail-template.index', AdminShopRouteId::encode($shop, Auth::user()))
             ->with('success', 'Mail template updated successfully.');
     }
 
@@ -86,7 +86,7 @@ class ShopMailTemplateController extends Controller
         $shopRouteValue = AdminShopRouteId::encode($shop, Auth::user());
         $projectData = $template->gp_data ?: '{}';
 
-        return view('admin.shop.mail-template.builder', compact('shop', 'template', 'shopRouteValue', 'projectData'));
+        return view('admin.mail-template.builder', compact('shop', 'template', 'shopRouteValue', 'projectData'));
     }
 
     public function updateBuilder(Request $request, Shop $shop, ShopMailTemplate $template): RedirectResponse
@@ -107,7 +107,7 @@ class ShopMailTemplateController extends Controller
         ]);
 
         return redirect()
-            ->route('admin.shop.mail-template.edit', [AdminShopRouteId::encode($shop, Auth::user()), $template])
+            ->route('admin.mail-template.edit', [AdminShopRouteId::encode($shop, Auth::user()), $template])
             ->with('success', 'Template builder content saved successfully.');
     }
 
@@ -118,7 +118,7 @@ class ShopMailTemplateController extends Controller
 
         $content = $template->html_content ?: '<html><body><p>No HTML content found.</p></body></html>';
 
-        return view('admin.shop.mail-template.preview', compact('shop', 'template', 'content'));
+        return view('admin.mail-template.preview', compact('shop', 'template', 'content'));
     }
 
     public function destroy(Shop $shop, ShopMailTemplate $template): RedirectResponse
@@ -129,7 +129,7 @@ class ShopMailTemplateController extends Controller
         $template->delete();
 
         return redirect()
-            ->route('admin.shop.mail-template.index', AdminShopRouteId::encode($shop, Auth::user()))
+            ->route('admin.mail-template.index', AdminShopRouteId::encode($shop, Auth::user()))
             ->with('success', 'Mail template deleted successfully.');
     }
 
