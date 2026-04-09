@@ -36,6 +36,7 @@ class OrderController extends Controller
             'pickup_time' => 'nullable|string',
             'notes' => 'nullable|string',
             'remark' => 'nullable|string',
+            'payment_mode' => 'nullable|in:normal,stripe',
             'success_url' => 'nullable|url|max:1000',
             'cancel_url' => 'nullable|url|max:1000',
             'items' => 'required|array|min:1',

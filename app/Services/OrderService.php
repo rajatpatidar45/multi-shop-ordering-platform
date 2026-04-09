@@ -11,6 +11,7 @@ use App\Models\ProductOptionGroup;
 use App\Models\ProductOptionValue;
 use App\Models\Shop;
 use App\Utils\AppSettingKeys;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Collection;
@@ -28,7 +29,17 @@ class OrderService
     public function createOrder(Shop $shop, array $payload): array
     {
         return DB::transaction(function () use ($shop, $payload) {
-            $paymentMode = $shop->paymentMode();
+            $availablePaymentModes = $shop->paymentModes();
+            $requestedPaymentMode = strtolower(trim((string) ($payload['payment_mode'] ?? '')));
+            $paymentMode = $requestedPaymentMode !== '' ? $requestedPaymentMode : (
+                in_array(AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL, $availablePaymentModes, true)
+                    ? AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL
+                    : $availablePaymentModes[0]
+            );
+
+            if (! in_array($paymentMode, $availablePaymentModes, true)) {
+                throw new RuntimeException('Selected payment mode is not enabled for this shop.');
+            }
             $pickupDate = isset($payload['pickup_date']) ? trim((string) $payload['pickup_date']) : null;
             $pickupTime = isset($payload['pickup_time']) ? trim((string) $payload['pickup_time']) : null;
             $pickupInfo = isset($payload['pickup_info']) ? trim((string) $payload['pickup_info']) : null;
@@ -54,6 +65,8 @@ class OrderService
                 'notes' => $payload['notes'] ?? $payload['remark'] ?? null,
                 'total_price' => 0,
                 'status' => 'pending',
+                'payment_provider' => $paymentMode === AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE ? 'stripe' : null,
+                'payment_status' => $paymentMode === AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE ? 'unpaid' : 'not_required',
             ]);
 
             $grandTotalCents = 0;
@@ -82,6 +95,7 @@ class OrderService
             $order = $this->orderRepository->updateTotalPrice($order, $this->fromCents($grandTotalCents));
             $order->load('items.options');
             $stripeCheckoutUrl = null;
+            $stripeSessionId = null;
             $stripePublishableKey = null;
 
             if ($paymentMode === AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE) {
@@ -90,12 +104,141 @@ class OrderService
                     throw new RuntimeException('Stripe payment is enabled but Stripe Secret Key is missing for this shop.');
                 }
 
-                $stripeCheckoutUrl = $this->createStripeCheckoutSession($shop, $order, $stripeSecretKey, $payload);
+                $checkoutSession = $this->createStripeCheckoutSession($shop, $order, $stripeSecretKey, $payload);
+                $stripeCheckoutUrl = $checkoutSession['url'];
+                $stripeSessionId = $checkoutSession['id'];
                 $stripePublishableKey = $shop->stripePublishableKey();
+
+                $order->update([
+                    'payment_reference' => $stripeSessionId,
+                    'payment_response' => $checkoutSession['raw_response'],
+                ]);
             }
 
-            return $this->formatOrderResponse($order, $paymentMode, $stripeCheckoutUrl, $stripePublishableKey);
+            return $this->formatOrderResponse($order, $paymentMode, $stripeCheckoutUrl, $stripePublishableKey, $stripeSessionId);
         });
+    }
+
+    public function createCheckoutSessionForExistingOrder(Shop $shop, string $orderNumber, array $payload = []): array
+    {
+        if (! $shop->isStripePaymentEnabled()) {
+            throw new RuntimeException('Stripe payment is not enabled for this shop.');
+        }
+
+        /** @var Order|null $order */
+        $order = Order::query()
+            ->where('shop_id', $shop->id)
+            ->where('order_number', $orderNumber)
+            ->first();
+
+        if (! $order) {
+            throw new NotFoundHttpException('Order not found for this shop.');
+        }
+
+        if (strtolower((string) $order->payment_status) === 'paid') {
+            return [
+                'order_number' => $order->order_number,
+                'payment_status' => 'paid',
+                'checkout_url' => null,
+                'checkout_session_id' => $order->payment_reference,
+                'message' => 'Order is already paid.',
+            ];
+        }
+
+        $stripeSecretKey = $shop->stripeSecretKey();
+        if (! $stripeSecretKey) {
+            throw new RuntimeException('Stripe Secret Key is missing for this shop.');
+        }
+
+        $checkoutSession = $this->createStripeCheckoutSession($shop, $order, $stripeSecretKey, $payload);
+
+        $order->update([
+            'payment_provider' => 'stripe',
+            'payment_status' => 'unpaid',
+            'payment_reference' => $checkoutSession['id'],
+            'payment_response' => $checkoutSession['raw_response'],
+            'paid_at' => null,
+        ]);
+
+        return [
+            'order_number' => $order->order_number,
+            'payment_status' => 'unpaid',
+            'checkout_url' => $checkoutSession['url'],
+            'checkout_session_id' => $checkoutSession['id'],
+        ];
+    }
+
+    public function verifyStripeCheckoutSession(Shop $shop, string $checkoutSessionId): array
+    {
+        if (! $shop->isStripePaymentEnabled()) {
+            throw new RuntimeException('Stripe payment is not enabled for this shop.');
+        }
+
+        $stripeSecretKey = $shop->stripeSecretKey();
+        if (! $stripeSecretKey) {
+            throw new RuntimeException('Stripe Secret Key is missing for this shop.');
+        }
+
+        $response = Http::withToken($stripeSecretKey)
+            ->timeout(20)
+            ->get('https://api.stripe.com/v1/checkout/sessions/' . urlencode($checkoutSessionId), [
+                'expand' => ['payment_intent'],
+            ]);
+
+        if (! $response->successful()) {
+            $errorMessage = (string) data_get($response->json(), 'error.message', '');
+            throw new RuntimeException(
+                $errorMessage !== ''
+                    ? 'Stripe verification failed: ' . $errorMessage
+                    : 'Unable to verify Stripe checkout session.'
+            );
+        }
+
+        $session = $response->json();
+        $orderNumber = (string) data_get($session, 'metadata.order_number', '');
+        if ($orderNumber === '') {
+            throw new RuntimeException('Stripe session metadata missing order number.');
+        }
+
+        /** @var Order|null $order */
+        $order = Order::query()
+            ->where('shop_id', $shop->id)
+            ->where('order_number', $orderNumber)
+            ->first();
+
+        if (! $order) {
+            throw new NotFoundHttpException('Order not found for this Stripe session.');
+        }
+
+        $stripePaymentStatus = strtolower((string) data_get($session, 'payment_status', ''));
+        $stripeSessionStatus = strtolower((string) data_get($session, 'status', ''));
+
+        $normalizedPaymentStatus = match (true) {
+            $stripePaymentStatus === 'paid' => 'paid',
+            $stripeSessionStatus === 'expired' => 'failed',
+            default => 'unpaid',
+        };
+
+        $paidAt = $normalizedPaymentStatus === 'paid'
+            ? ($order->paid_at ?: Carbon::now())
+            : null;
+
+        $order->update([
+            'payment_provider' => 'stripe',
+            'payment_status' => $normalizedPaymentStatus,
+            'payment_reference' => $checkoutSessionId,
+            'payment_response' => $session,
+            'paid_at' => $paidAt,
+        ]);
+
+        return [
+            'order_number' => $order->order_number,
+            'payment_status' => $order->payment_status,
+            'is_paid' => $order->payment_status === 'paid',
+            'stripe_payment_status' => $stripePaymentStatus,
+            'stripe_session_status' => $stripeSessionStatus,
+            'paid_at' => $order->paid_at?->toIso8601String(),
+        ];
     }
 
     private function resolveProduct(int $shopId, string|int $encryptedProductId): Product
@@ -211,19 +354,22 @@ class OrderService
         Order $order,
         string $paymentMode,
         ?string $stripeCheckoutUrl = null,
-        ?string $stripePublishableKey = null
+        ?string $stripePublishableKey = null,
+        ?string $stripeSessionId = null
     ): array
     {
         return [
             'order_number' => $order->order_number,
             'payment_mode' => $paymentMode,
             'payment_required' => $paymentMode === AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE,
+            'payment_status' => $order->payment_status,
+            'checkout_session_id' => $stripeSessionId,
             'checkout_url' => $stripeCheckoutUrl,
             'stripe_publishable_key' => $stripePublishableKey,
         ];
     }
 
-    private function createStripeCheckoutSession(Shop $shop, Order $order, string $stripeSecretKey, array $payload): string
+    private function createStripeCheckoutSession(Shop $shop, Order $order, string $stripeSecretKey, array $payload): array
     {
         $amountInCents = $this->toCents($order->total_price);
         if ($amountInCents <= 0) {
@@ -268,11 +414,19 @@ class OrderService
         }
 
         $checkoutUrl = (string) data_get($response->json(), 'url', '');
+        $checkoutSessionId = (string) data_get($response->json(), 'id', '');
         if ($checkoutUrl === '') {
             throw new RuntimeException('Stripe checkout URL not returned.');
         }
+        if ($checkoutSessionId === '') {
+            throw new RuntimeException('Stripe checkout session id not returned.');
+        }
 
-        return $checkoutUrl;
+        return [
+            'id' => $checkoutSessionId,
+            'url' => $checkoutUrl,
+            'raw_response' => $response->json(),
+        ];
     }
 
     private function decryptId(string|int|null $value, string $message): int

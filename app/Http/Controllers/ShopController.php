@@ -74,11 +74,11 @@ class ShopController extends Controller
             ? $storedShopAccessPass
             : '';
         $shopAccessPassNeedsReset = $hasShopAccessPass && $shopAccessPassValue === '';
-        $paymentMode = $shop->paymentMode();
+        $paymentModes = $shop->paymentModes();
         $stripePublishableKey = $shop->stripePublishableKey();
         $stripeSecretKey = $shop->stripeSecretKey();
 
-        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor', 'defaultAccentColor', 'shopAccessType', 'shopAccessPassValue', 'hasShopAccessPass', 'shopAccessPassNeedsReset', 'paymentMode', 'stripePublishableKey', 'stripeSecretKey'));
+        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor', 'defaultAccentColor', 'shopAccessType', 'shopAccessPassValue', 'hasShopAccessPass', 'shopAccessPassNeedsReset', 'paymentModes', 'stripePublishableKey', 'stripeSecretKey'));
     }
 
     public function update(UpdateShopRequest $request, Shop $shop): RedirectResponse
@@ -99,7 +99,24 @@ class ShopController extends Controller
         $accentColor = strtoupper((string) ($data['accent_color'] ?? AppSettingKeys::DEFAULT_ACCENT_COLOR));
         $shopAccessType = strtolower((string) ($data['shop_access_type'] ?? AppSettingKeys::DEFAULT_SHOP_ACCESS_TYPE));
         $shopAccessPass = trim((string) ($data['shop_access_pass'] ?? ''));
-        $paymentMode = strtolower((string) ($data['payment_mode'] ?? AppSettingKeys::DEFAULT_SHOP_PAYMENT_MODE));
+        $rawPaymentModes = $data['payment_modes'] ?? [];
+        $paymentModes = array_values(array_unique(array_filter(array_map(
+            static fn ($value) => strtolower(trim((string) $value)),
+            is_array($rawPaymentModes) ? $rawPaymentModes : []
+        ), static fn ($value) => in_array($value, [
+            AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL,
+            AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE,
+        ], true))));
+
+        if (count($paymentModes) === 0) {
+            $paymentModes = [AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL];
+        }
+
+        $paymentMode = in_array(AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE, $paymentModes, true)
+            ? (in_array(AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL, $paymentModes, true)
+                ? AppSettingKeys::SHOP_PAYMENT_MODE_BOTH
+                : AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE)
+            : AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL;
         $stripePublishableKey = trim((string) ($data['stripe_publishable_key'] ?? ''));
         $stripeSecretKey = trim((string) ($data['stripe_secret_key'] ?? ''));
         unset(
@@ -108,6 +125,7 @@ class ShopController extends Controller
             $data['shop_access_type'],
             $data['shop_access_pass'],
             $data['payment_mode'],
+            $data['payment_modes'],
             $data['stripe_publishable_key'],
             $data['stripe_secret_key']
         );
@@ -119,12 +137,19 @@ class ShopController extends Controller
                 ->withInput();
         }
 
-        if ($paymentMode === AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE) {
+        if (in_array(AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE, $paymentModes, true)) {
+            $effectivePublishableKey = $stripePublishableKey !== '' ? $stripePublishableKey : ($shop->stripePublishableKey() ?? '');
             $effectiveSecretKey = $stripeSecretKey !== '' ? $stripeSecretKey : ($shop->stripeSecretKey() ?? '');
+            if ($effectivePublishableKey === '') {
+                return redirect()
+                    ->back()
+                    ->withErrors(['stripe_publishable_key' => 'Stripe Publishable Key is required when Stripe payment is enabled.'])
+                    ->withInput();
+            }
             if ($effectiveSecretKey === '') {
                 return redirect()
                     ->back()
-                    ->withErrors(['stripe_secret_key' => 'Stripe Secret Key is required when payment mode is Stripe.'])
+                    ->withErrors(['stripe_secret_key' => 'Stripe Secret Key is required when Stripe payment is enabled.'])
                     ->withInput();
             }
         }

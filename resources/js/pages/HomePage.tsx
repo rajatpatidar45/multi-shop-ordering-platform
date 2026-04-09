@@ -253,6 +253,18 @@ function getProductExtras(product) {
 }
 
 const DEFAULT_ACCENT_COLOR = "#FFC61A";
+const PAYMENT_MODE_NORMAL = "normal";
+const PAYMENT_MODE_STRIPE = "stripe";
+
+function normalizePaymentModes(value) {
+  const rawModes = Array.isArray(value) ? value : [];
+  const normalizedModes = rawModes
+    .map((mode) => String(mode ?? "").toLowerCase().trim())
+    .filter((mode) => mode === PAYMENT_MODE_NORMAL || mode === PAYMENT_MODE_STRIPE);
+
+  const uniqueModes = Array.from(new Set(normalizedModes));
+  return uniqueModes.length > 0 ? uniqueModes : [PAYMENT_MODE_NORMAL];
+}
 
 function normalizeHexColor(value, fallback = DEFAULT_ACCENT_COLOR) {
   const color = String(value ?? "").trim();
@@ -324,6 +336,7 @@ const HomePage = () => {
   const heroDescription = shopData?.hero_description;
   const heroButtonText = shopData?.hero_button_text;
   const accentColor = shopData?.accent_color;
+  const paymentModes = useMemo(() => normalizePaymentModes(shopData?.payment_modes), [shopData?.payment_modes]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -803,6 +816,7 @@ const HomePage = () => {
                   pickupRangeHint={pickupRangeHint}
                   pickupTimeOptions={PICKUP_TIME_OPTIONS}
                   cartTotal={cartTotal}
+                  paymentModes={paymentModes}
                   formatCurrency={formatCurrency}
                   getCartItemLineTotal={getCartItemLineTotal}
                   getProductExtras={getProductExtras}

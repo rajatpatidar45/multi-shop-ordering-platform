@@ -136,14 +136,30 @@ class Shop extends Model
             AppSettingKeys::DEFAULT_SHOP_PAYMENT_MODE
         ));
 
-        return in_array($value, [AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL, AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE], true)
+        return in_array($value, [
+            AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL,
+            AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE,
+            AppSettingKeys::SHOP_PAYMENT_MODE_BOTH,
+        ], true)
             ? $value
             : AppSettingKeys::DEFAULT_SHOP_PAYMENT_MODE;
     }
 
+    public function paymentModes(): array
+    {
+        return match ($this->paymentMode()) {
+            AppSettingKeys::SHOP_PAYMENT_MODE_BOTH => [
+                AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL,
+                AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE,
+            ],
+            AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE => [AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE],
+            default => [AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL],
+        };
+    }
+
     public function isStripePaymentEnabled(): bool
     {
-        return $this->paymentMode() === AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE;
+        return in_array(AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE, $this->paymentModes(), true);
     }
 
     public function stripePublishableKey(): ?string

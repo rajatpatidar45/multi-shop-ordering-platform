@@ -175,15 +175,38 @@
                                                                 </div>
                                                             </div>
 
+                                                            @php
+                                                                $selectedPaymentModes = old('payment_modes', $paymentModes ?? ['normal']);
+                                                                $selectedPaymentModes = is_array($selectedPaymentModes) ? $selectedPaymentModes : ['normal'];
+                                                            @endphp
                                                             <div class="col-sm-12 col-lg-6 col-md-6">
                                                                 <div class="form-group">
-                                                                    <label for="payment_mode" class="form-label">Payment Mode</label>
-                                                                    <select class="form-control" id="payment_mode" name="payment_mode">
-                                                                        <option value="normal" {{ old('payment_mode', $paymentMode) === 'normal' ? 'selected' : '' }}>Normal (Order only)</option>
-                                                                        <option value="stripe" {{ old('payment_mode', $paymentMode) === 'stripe' ? 'selected' : '' }}>Stripe Checkout</option>
-                                                                    </select>
-                                                                    <small class="form-text text-muted">Normal: customer places order and receives invoice/contact follow-up. Stripe: customer is redirected to Stripe payment page.</small>
-                                                                    @error('payment_mode')<span class="error">{{ $message }}</span>@enderror
+                                                                    <label class="form-label d-block">Payment Modes</label>
+                                                                    <div class="payment-mode-group">
+                                                                    <div class="form-check mb-2">
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            class="form-check-input payment-mode-checkbox"
+                                                                            id="payment_mode_normal"
+                                                                            name="payment_modes[]"
+                                                                            value="normal"
+                                                                            {{ in_array('normal', $selectedPaymentModes, true) ? 'checked' : '' }}>
+                                                                        <label class="form-check-label" for="payment_mode_normal">Normal (Order only)</label>
+                                                                    </div>
+                                                                    <div class="form-check mb-0">
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            class="form-check-input payment-mode-checkbox"
+                                                                            id="payment_mode_stripe"
+                                                                            name="payment_modes[]"
+                                                                            value="stripe"
+                                                                            {{ in_array('stripe', $selectedPaymentModes, true) ? 'checked' : '' }}>
+                                                                        <label class="form-check-label" for="payment_mode_stripe">Stripe Checkout</label>
+                                                                    </div>
+                                                                    </div>
+                                                                    <small class="form-text text-muted">You can enable one mode or both. If Stripe is enabled, publishable and secret key are required.</small>
+                                                                    @error('payment_modes')<span class="error">{{ $message }}</span>@enderror
+                                                                    @error('payment_modes.*')<span class="error">{{ $message }}</span>@enderror
                                                                 </div>
                                                             </div>
 
@@ -262,6 +285,24 @@
             border-color: #dbe3ee;
             padding: 14px;
         }
+
+        .payment-mode-group .form-check {
+            display: flex;
+            align-items: center;
+            min-height: 1.5rem;
+        }
+
+        .payment-mode-group .form-check-input {
+            margin-top: 0;
+            margin-right: 0.55rem;
+            position: static;
+            flex-shrink: 0;
+        }
+
+        .payment-mode-group .form-check-label {
+            margin-bottom: 0;
+            line-height: 1.35;
+        }
     </style>
     <script>
         function previewImage(inputId, imgId) {
@@ -335,7 +376,8 @@
         const shopAccessTypeInput = document.getElementById('shop_access_type');
         const shopAccessPassWrap = document.getElementById('shop_access_pass_wrap');
         const shopAccessPassStatus = document.getElementById('shop_access_pass_status');
-        const paymentModeInput = document.getElementById('payment_mode');
+        const paymentModeStripeInput = document.getElementById('payment_mode_stripe');
+        const paymentModeCheckboxes = document.querySelectorAll('.payment-mode-checkbox');
         const stripePaymentWrap = document.querySelector('.payment-stripe-wrap');
 
         function toggleShopPassVisibility() {
@@ -356,17 +398,27 @@
         }
 
         function toggleStripeFields() {
-            if (!paymentModeInput || !stripePaymentWrap) {
+            if (!paymentModeStripeInput || !stripePaymentWrap) {
                 return;
             }
 
-            const isStripe = paymentModeInput.value === 'stripe';
+            const isStripe = paymentModeStripeInput.checked;
             stripePaymentWrap.style.display = isStripe ? '' : 'none';
         }
 
-        if (paymentModeInput) {
-            paymentModeInput.addEventListener('change', toggleStripeFields);
+        if (paymentModeStripeInput) {
+            paymentModeStripeInput.addEventListener('change', toggleStripeFields);
             toggleStripeFields();
+        }
+
+        if (settingsForm) {
+            settingsForm.addEventListener('submit', function (event) {
+                const hasAnyPaymentModeSelected = Array.from(paymentModeCheckboxes).some((checkbox) => checkbox.checked);
+                if (!hasAnyPaymentModeSelected) {
+                    event.preventDefault();
+                    alert('Please select at least one payment mode.');
+                }
+            });
         }
     </script>
 @endsection
