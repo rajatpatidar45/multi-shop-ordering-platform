@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -6,6 +7,7 @@ import {
   ShoppingBagIcon,
   TrashIcon,
 } from "./icons";
+import APIClient from "../api/ApiClient";
 
 type OrderFormData = {
   name: string;
@@ -35,6 +37,7 @@ type ProductExtraGroup = {
 };
 
 type CartItem = {
+  id: string | number;
   name: string;
   quantity: number;
   selectedExtraIndices?: ExtraSelection[];
@@ -122,6 +125,7 @@ type OrderCartItemCardProps = {
   formatCurrency: (amount: number) => string;
   getCartItemLineTotal: (item: CartItem) => number;
   getProductExtras: (item: CartItem) => ProductExtraGroup[];
+  setSelectedItemId: (itemId: []) => void;
 };
 
 function OrderCartItemCard({
@@ -132,6 +136,7 @@ function OrderCartItemCard({
   formatCurrency,
   getCartItemLineTotal,
   getProductExtras,
+  setSelectedItemId,
 }: OrderCartItemCardProps) {
   const [openDropdownGroupIndex, setOpenDropdownGroupIndex] = useState<number | null>(null);
   const dropdownContainerRefs = useRef<Record<number, HTMLDivElement | null>>({});
@@ -427,6 +432,7 @@ const OrderCheckoutForm = ({
   getCartItemLineTotal,
   getProductExtras,
 }: OrderCheckoutFormProps) => {
+  const navigate = useNavigate();
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [calendarPlacement, setCalendarPlacement] = useState<"top" | "bottom">("bottom");
   const [calendarMonth, setCalendarMonth] = useState(() => {
@@ -434,6 +440,8 @@ const OrderCheckoutForm = ({
     return new Date(startDate.getFullYear(), startDate.getMonth(), 1);
   });
   const [isTimeSelectOpen, setIsTimeSelectOpen] = useState(false);
+  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
+  const [orderErrorMessage, setOrderErrorMessage] = useState("");
   const datePickerRef = useRef<HTMLDivElement | null>(null);
   const timeSelectRef = useRef<HTMLDivElement | null>(null);
 
@@ -567,6 +575,80 @@ const OrderCheckoutForm = ({
     setIsTimeSelectOpen(false);
   };
 
+  const handlePlaceOrder = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    onSubmit(event);
+    if (isPlacingOrder) {
+      return;
+    }
+
+    setOrderErrorMessage("");
+    setIsPlacingOrder(true);
+
+    // Transform cart items into API format
+    const items = cartItems.map(item => {
+      const extras = getProductExtras(item);
+      const options = item.selectedExtraIndices?.map(selection => {
+        const extraGroup = extras[selection.groupIndex];
+        const extraValue = extraGroup.values[selection.valueIndex];
+        return {
+          option_group_id: extraGroup.id,
+          option_value_id: extraValue.id
+        };
+      }) || [];
+
+      return {
+        product_id: item.id, // Assuming item has an id field
+        quantity: item.quantity,
+        options: options
+      };
+    });
+
+    const payload = {
+      customer_name: orderFormData.name,
+      customer_email: orderFormData.email,
+      customer_phone: orderFormData.phone,
+      pickup_date: orderFormData.pickupDate,
+      pickup_time: orderFormData.pickupTime,
+      pickup_info: '', // Add if you have this field
+      notes: orderFormData.note,
+      items: items
+    };
+
+    try {
+      console.log("Plaats bestelling met data:", payload);
+      const response = await APIClient.orderApi(payload);
+      const data = response?.data ?? {};
+      const orderNumber =
+        typeof data?.order_number === "string" && data.order_number.trim() !== ""
+          ? data.order_number
+          : null;
+      const paymentRequired = Boolean(data?.payment_required);
+      const checkoutUrl =
+        typeof data?.checkout_url === "string" && data.checkout_url.trim() !== ""
+          ? data.checkout_url
+          : "";
+
+      if (paymentRequired && checkoutUrl) {
+        window.location.href = checkoutUrl;
+        return;
+      }
+
+      navigate("/thank-you", {
+        state: {
+          orderNumber,
+        },
+      });
+    } catch (error: any) {
+      console.error("Fout bij het plaatsen van de bestelling:", error);
+      const fallbackMessage = "Bestelling plaatsen is mislukt. Probeer het opnieuw.";
+      const apiMessage = error?.response?.data?.message;
+      setOrderErrorMessage(typeof apiMessage === "string" && apiMessage ? apiMessage : fallbackMessage);
+    } finally {
+      setIsPlacingOrder(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 mb-3">
@@ -596,7 +678,7 @@ const OrderCheckoutForm = ({
         <span className="font-extrabold text-secondary text-lg">{formatCurrency(cartTotal)}</span>
       </div>
 
-      <form className="space-y-4" onSubmit={onSubmit}>
+      <form className="space-y-4" onSubmit={handlePlaceOrder}>
         <div>
           <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-name">
             Naam
@@ -853,12 +935,16 @@ const OrderCheckoutForm = ({
         </div>
 
         <p className="text-xs text-muted-foreground text-center">Bestellingen zijn niet annuleerbaar na betaling.</p>
+        {orderErrorMessage ? (
+          <p className="text-sm text-red-600 text-center">{orderErrorMessage}</p>
+        ) : null}
 
         <button
           type="submit"
           className="w-full bg-primary hover:bg-accent font-bold py-3 rounded-lg transition disabled:opacity-60 flex items-center justify-center gap-2"
+          disabled={isPlacingOrder}
         >
-          Afrekenen - {formatCurrency(cartTotal)}
+          {isPlacingOrder ? "Bestelling plaatsen..." : `Afrekenen - ${formatCurrency(cartTotal)}`}
         </button>
       </form>
     </div>
