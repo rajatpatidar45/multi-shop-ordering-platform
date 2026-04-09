@@ -44,6 +44,12 @@ class UpdateShopBannerSettingsRequest extends FormRequest
             'payment_mode' => 'nullable|in:normal,stripe,both',
             'stripe_publishable_key' => 'nullable|string|max:255',
             'stripe_secret_key' => 'nullable|string|max:255',
+            'stripe_background_color' => ['nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'stripe_button_color' => ['nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'stripe_display_name' => 'nullable|string|max:255',
+            'stripe_icon' => 'nullable|file|mimes:jpg,jpeg,png,webp,svg|max:10240',
+            'stripe_logo' => 'nullable|file|mimes:jpg,jpeg,png,webp,svg|max:10240',
+            'stripe_prefer_logo_over_icon' => 'nullable|boolean',
         ];
     }
 }
