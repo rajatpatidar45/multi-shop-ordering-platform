@@ -124,6 +124,37 @@ class Shop extends Model
         return $this->accessPass();
     }
 
+    public function paymentMode(): string
+    {
+        $value = strtolower((string) $this->appSettingValue(
+            AppSettingKeys::SHOP_PAYMENT_MODE,
+            AppSettingKeys::DEFAULT_SHOP_PAYMENT_MODE
+        ));
+
+        return in_array($value, [AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL, AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE], true)
+            ? $value
+            : AppSettingKeys::DEFAULT_SHOP_PAYMENT_MODE;
+    }
+
+    public function isStripePaymentEnabled(): bool
+    {
+        return $this->paymentMode() === AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE;
+    }
+
+    public function stripePublishableKey(): ?string
+    {
+        $value = trim((string) $this->appSettingValue(AppSettingKeys::SHOP_STRIPE_PUBLISHABLE_KEY, ''));
+
+        return $value !== '' ? $value : null;
+    }
+
+    public function stripeSecretKey(): ?string
+    {
+        $value = trim((string) $this->appSettingValue(AppSettingKeys::SHOP_STRIPE_SECRET_KEY, ''));
+
+        return $value !== '' ? $value : null;
+    }
+
     protected function heroBannerUrl(): Attribute
     {
         return Attribute::make(

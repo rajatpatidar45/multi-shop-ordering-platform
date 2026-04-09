@@ -39,6 +39,9 @@ class UpdateShopBannerSettingsRequest extends FormRequest
             'accent_color' => ['required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'shop_access_type' => 'required|in:public,restricted',
             'shop_access_pass' => 'nullable|digits:4',
+            'payment_mode' => 'required|in:normal,stripe',
+            'stripe_publishable_key' => 'nullable|string|max:255',
+            'stripe_secret_key' => 'nullable|string|max:255',
         ];
     }
 }

@@ -141,6 +141,50 @@
 
                                                             <div class="col-sm-12 col-lg-6 col-md-6">
                                                                 <div class="form-group">
+                                                                    <label for="payment_mode" class="form-label">Payment Mode</label>
+                                                                    <select class="form-control" id="payment_mode" name="payment_mode">
+                                                                        <option value="normal" {{ old('payment_mode', $paymentMode) === 'normal' ? 'selected' : '' }}>Normal (Order only)</option>
+                                                                        <option value="stripe" {{ old('payment_mode', $paymentMode) === 'stripe' ? 'selected' : '' }}>Stripe Checkout</option>
+                                                                    </select>
+                                                                    <small class="form-text text-muted">Normal: customer places order and receives invoice/contact follow-up. Stripe: customer is redirected to Stripe payment page.</small>
+                                                                    @error('payment_mode')<span class="error">{{ $message }}</span>@enderror
+                                                                </div>
+                                                            </div>
+
+                                                            <div class="col-12 payment-stripe-wrap">
+                                                                <div class="shop-settings-section shop-settings-section--sub mb-3">
+                                                                    <h6 class="shop-settings-section__title mb-3">Stripe Settings</h6>
+                                                                    <div class="row">
+                                                                        <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                            <div class="form-group mb-0">
+                                                                                <label for="stripe_publishable_key" class="form-label">Stripe Publishable Key</label>
+                                                                                <input type="text"
+                                                                                    class="form-control"
+                                                                                    id="stripe_publishable_key"
+                                                                                    name="stripe_publishable_key"
+                                                                                    value="{{ old('stripe_publishable_key', $stripePublishableKey) }}"
+                                                                                    placeholder="pk_live_...">
+                                                                                @error('stripe_publishable_key')<span class="error">{{ $message }}</span>@enderror
+                                                                            </div>
+                                                                        </div>
+                                                                        <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                            <div class="form-group mb-0">
+                                                                                <label for="stripe_secret_key" class="form-label">Stripe Secret Key</label>
+                                                                                <input type="text"
+                                                                                    class="form-control"
+                                                                                    id="stripe_secret_key"
+                                                                                    name="stripe_secret_key"
+                                                                                    value="{{ old('stripe_secret_key', $stripeSecretKey) }}"
+                                                                                    placeholder="sk_live_...">
+                                                                                @error('stripe_secret_key')<span class="error">{{ $message }}</span>@enderror
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+
+                                                            <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                <div class="form-group">
                                                                     <label for="shop_access_type" class="form-label">Shop Access</label>
                                                                     <select class="form-control" id="shop_access_type" name="shop_access_type">
                                                                         <option value="public" {{ old('shop_access_type', $shopAccessType) === 'public' ? 'selected' : '' }}>Public</option>
@@ -211,6 +255,12 @@
             margin-bottom: 14px;
             color: #0f172a;
         }
+
+        .shop-settings-section--sub {
+            background: #ffffff;
+            border-color: #dbe3ee;
+            padding: 14px;
+        }
     </style>
     <script>
         function previewImage(inputId, imgId) {
@@ -248,6 +298,8 @@
         const shopAccessTypeInput = document.getElementById('shop_access_type');
         const shopAccessPassWrap = document.getElementById('shop_access_pass_wrap');
         const shopAccessPassStatus = document.getElementById('shop_access_pass_status');
+        const paymentModeInput = document.getElementById('payment_mode');
+        const stripePaymentWrap = document.querySelector('.payment-stripe-wrap');
 
         function toggleShopPassVisibility() {
             if (!shopAccessTypeInput || !shopAccessPassWrap) {
@@ -264,6 +316,20 @@
         if (shopAccessTypeInput) {
             shopAccessTypeInput.addEventListener('change', toggleShopPassVisibility);
             toggleShopPassVisibility();
+        }
+
+        function toggleStripeFields() {
+            if (!paymentModeInput || !stripePaymentWrap) {
+                return;
+            }
+
+            const isStripe = paymentModeInput.value === 'stripe';
+            stripePaymentWrap.style.display = isStripe ? '' : 'none';
+        }
+
+        if (paymentModeInput) {
+            paymentModeInput.addEventListener('change', toggleStripeFields);
+            toggleStripeFields();
         }
     </script>
 @endsection

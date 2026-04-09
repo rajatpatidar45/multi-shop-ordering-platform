@@ -10,7 +10,9 @@ use App\Models\Product;
 use App\Models\ProductOptionGroup;
 use App\Models\ProductOptionValue;
 use App\Models\Shop;
+use App\Utils\AppSettingKeys;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Collection;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -26,6 +28,7 @@ class OrderService
     public function createOrder(Shop $shop, array $payload): array
     {
         return DB::transaction(function () use ($shop, $payload) {
+            $paymentMode = $shop->paymentMode();
             $pickupDate = isset($payload['pickup_date']) ? trim((string) $payload['pickup_date']) : null;
             $pickupTime = isset($payload['pickup_time']) ? trim((string) $payload['pickup_time']) : null;
             $pickupInfo = isset($payload['pickup_info']) ? trim((string) $payload['pickup_info']) : null;
@@ -47,7 +50,8 @@ class OrderService
                 'customer_phone' => $payload['customer_phone'],
                 'pickup_date' => $pickupDate,
                 'pickup_time' => $pickupTime,
-                'notes' => $payload['notes'] ??  null,
+                'pickup_info' => $pickupInfo,
+                'notes' => $payload['notes'] ?? $payload['remark'] ?? null,
                 'total_price' => 0,
                 'status' => 'pending',
             ]);
@@ -77,8 +81,20 @@ class OrderService
 
             $order = $this->orderRepository->updateTotalPrice($order, $this->fromCents($grandTotalCents));
             $order->load('items.options');
+            $stripeCheckoutUrl = null;
+            $stripePublishableKey = null;
 
-            return $this->formatOrderResponse($order);
+            if ($paymentMode === AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE) {
+                $stripeSecretKey = $shop->stripeSecretKey();
+                if (! $stripeSecretKey) {
+                    throw new RuntimeException('Stripe payment is enabled but Stripe Secret Key is missing for this shop.');
+                }
+
+                $stripeCheckoutUrl = $this->createStripeCheckoutSession($shop, $order, $stripeSecretKey, $payload);
+                $stripePublishableKey = $shop->stripePublishableKey();
+            }
+
+            return $this->formatOrderResponse($order, $paymentMode, $stripeCheckoutUrl, $stripePublishableKey);
         });
     }
 
@@ -191,37 +207,72 @@ class OrderService
         return $unitTotalCents * max($quantity, 1);
     }
 
-    private function formatOrderResponse(Order $order): array
+    private function formatOrderResponse(
+        Order $order,
+        string $paymentMode,
+        ?string $stripeCheckoutUrl = null,
+        ?string $stripePublishableKey = null
+    ): array
     {
         return [
-            // 'id' => ApiId::encode($order->id),
             'order_number' => $order->order_number,
-            // 'status' => $order->status,
-            // 'total_price' => $order->total_price,
-            // 'customer_name' => $order->customer_name,
-            // 'customer_email' => $order->customer_email,
-            // 'customer_phone' => $order->customer_phone,
-            // 'pickup_info' => $order->pickup_info,
-            // 'notes' => $order->notes,
-            // 'items' => $order->items->map(function ($item) {
-            //     return [
-            //         'id' => ApiId::encode($item->id),
-            //         'product_name' => $item->product_name_snapshot,
-            //         'base_price' => $item->base_price,
-            //         'quantity' => $item->quantity,
-            //         'line_total' => $item->line_total,
-            //         'options' => $item->options->map(function ($option) {
-            //             return [
-            //                 'id' => ApiId::encode($option->id),
-            //                 'option_group_name' => $option->option_group_name_snapshot,
-            //                 'option_value_name' => $option->option_value_name_snapshot,
-            //                 'text_value' => $option->text_value,
-            //                 'price_impact' => $option->price_impact,
-            //             ];
-            //         })->values(),
-            //     ];
-            // })->values(),
+            'payment_mode' => $paymentMode,
+            'payment_required' => $paymentMode === AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE,
+            'checkout_url' => $stripeCheckoutUrl,
+            'stripe_publishable_key' => $stripePublishableKey,
         ];
+    }
+
+    private function createStripeCheckoutSession(Shop $shop, Order $order, string $stripeSecretKey, array $payload): string
+    {
+        $amountInCents = $this->toCents($order->total_price);
+        if ($amountInCents <= 0) {
+            throw new RuntimeException('Order total must be greater than 0 for Stripe payment.');
+        }
+
+        $baseUrl = rtrim((string) config('app.url'), '/');
+        $defaultSuccessUrl = $baseUrl . '/?payment=success&order=' . urlencode((string) $order->order_number);
+        $defaultCancelUrl = $baseUrl . '/?payment=cancel&order=' . urlencode((string) $order->order_number);
+
+        $successUrl = isset($payload['success_url']) && is_string($payload['success_url']) && trim($payload['success_url']) !== ''
+            ? trim($payload['success_url'])
+            : $defaultSuccessUrl;
+        $cancelUrl = isset($payload['cancel_url']) && is_string($payload['cancel_url']) && trim($payload['cancel_url']) !== ''
+            ? trim($payload['cancel_url'])
+            : $defaultCancelUrl;
+
+        $response = Http::asForm()
+            ->withToken($stripeSecretKey)
+            ->timeout(20)
+            ->post('https://api.stripe.com/v1/checkout/sessions', [
+                'mode' => 'payment',
+                'success_url' => $successUrl,
+                'cancel_url' => $cancelUrl,
+                'customer_email' => (string) $order->customer_email,
+                'line_items[0][price_data][currency]' => 'eur',
+                'line_items[0][price_data][product_data][name]' => 'Order ' . $order->order_number,
+                'line_items[0][price_data][unit_amount]' => $amountInCents,
+                'line_items[0][quantity]' => 1,
+                'metadata[order_id]' => (string) $order->id,
+                'metadata[order_number]' => (string) $order->order_number,
+                'metadata[shop_id]' => (string) $shop->id,
+            ]);
+
+        if (! $response->successful()) {
+            $errorMessage = (string) data_get($response->json(), 'error.message', '');
+            throw new RuntimeException(
+                $errorMessage !== ''
+                    ? 'Stripe checkout failed: ' . $errorMessage
+                    : 'Stripe checkout failed. Please verify Stripe API key and configuration.'
+            );
+        }
+
+        $checkoutUrl = (string) data_get($response->json(), 'url', '');
+        if ($checkoutUrl === '') {
+            throw new RuntimeException('Stripe checkout URL not returned.');
+        }
+
+        return $checkoutUrl;
     }
 
     private function decryptId(string|int|null $value, string $message): int

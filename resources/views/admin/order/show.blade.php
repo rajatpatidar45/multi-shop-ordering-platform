@@ -392,10 +392,10 @@
         }
 
         .order-summary-title {
-            font-size: 1.65rem;
+            font-size: 2rem;
             font-weight: 700;
             color: #0f172a;
-            margin-bottom: 1rem;
+            margin-bottom: 0.95rem;
             line-height: 1.2;
         }
 
@@ -416,16 +416,16 @@
         }
 
         .order-summary-item-name {
-            font-size: 1.85rem;
+            font-size: 1.3rem;
             font-weight: 700;
             color: #0f172a;
             margin: 0;
-            line-height: 1.3;
+            line-height: 1.25;
         }
 
         .order-summary-item-qty {
             color: #64748b;
-            font-size: 1.45rem;
+            font-size: 1.05rem;
             font-weight: 500;
             white-space: nowrap;
         }
@@ -435,9 +435,9 @@
             justify-content: space-between;
             align-items: flex-start;
             gap: 12px;
-            font-size: 1.4rem;
+            font-size: 1.05rem;
             color: #1f2937;
-            margin-bottom: 0.5rem;
+            margin-bottom: 0.4rem;
             line-height: 1.35;
         }
 
@@ -462,8 +462,8 @@
             border: 1px solid #e2e8f0;
             border-radius: 12px;
             background: #f8fafc;
-            padding: 12px 14px 6px;
-            margin-top: 0.65rem;
+            padding: 10px 12px 4px;
+            margin-top: 0.5rem;
         }
 
         .order-summary-total {
@@ -471,7 +471,7 @@
             justify-content: space-between;
             align-items: center;
             gap: 12px;
-            font-size: 1.9rem;
+            font-size: 1.75rem;
             font-weight: 700;
             color: #0f172a;
         }
@@ -492,11 +492,11 @@
             }
 
             .order-summary-item-name {
-                font-size: 1.35rem;
+                font-size: 1.25rem;
             }
 
             .order-summary-item-qty {
-                font-size: 1.05rem;
+                font-size: 1rem;
             }
 
             .order-summary-row {
@@ -504,7 +504,7 @@
             }
 
             .order-summary-total {
-                font-size: 1.45rem;
+                font-size: 1.4rem;
             }
 
             .order-header-right {
