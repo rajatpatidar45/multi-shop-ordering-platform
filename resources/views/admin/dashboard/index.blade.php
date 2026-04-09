@@ -2,7 +2,7 @@
 @section('content')
     @php
         $selectedShopRouteValue = $selectedShop ? \App\AdminShopRouteId::encode($selectedShop, auth()->user()) : null;
-        $formatCurrency = static fn ($amount) => '€ ' . number_format((float) $amount, 2);
+        $formatCurrency = static fn ($amount) => '€ ' . number_format((float) $amount, 2, ',', '.');
     @endphp
     <div class="row">
         <div class="col-12">

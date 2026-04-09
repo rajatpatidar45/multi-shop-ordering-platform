@@ -69,7 +69,7 @@
                                     <div class="col-md-6 mb-3">
                                         <div class="product-detail-box">
                                             <div class="product-detail-label">Price</div>
-                                            <div class="product-detail-value">{{ number_format((float) $product->price, 2) }}</div>
+                                            <div class="product-detail-value">{{ '€ ' . number_format((float) $product->price, 2, ',', '.') }}</div>
                                         </div>
                                     </div>
                                     <div class="col-md-6 mb-3">
@@ -130,7 +130,7 @@
                                                         @foreach($group->values as $value)
                                                             <tr>
                                                                 <td>{{ $value->name }}</td>
-                                                                <td>{{ number_format((float) $value->price_impact, 2) }}</td>
+                                                                <td>{{ '€ ' . number_format((float) $value->price_impact, 2, ',', '.') }}</td>
                                                             </tr>
                                                         @endforeach
                                                     </tbody>

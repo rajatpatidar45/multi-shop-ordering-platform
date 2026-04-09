@@ -174,53 +174,6 @@
                                                             </div>
                                                         </div>
 
-                                                        <div class="col-sm-12 col-lg-6 col-md-6">
-                                                            <div class="form-group">
-                                                                <label for="payment_mode" class="form-label">Payment Mode</label>
-                                                                <select class="form-control" id="payment_mode" name="payment_mode">
-                                                                    <option value="normal" {{ old('payment_mode', $paymentMode) === 'normal' ? 'selected' : '' }}>Normal (Order only)</option>
-                                                                    <option value="stripe" {{ old('payment_mode', $paymentMode) === 'stripe' ? 'selected' : '' }}>Stripe Checkout</option>
-                                                                </select>
-                                                                <small class="form-text text-muted">Normal: customer places order and receives invoice/contact follow-up. Stripe: customer is redirected to Stripe payment page.</small>
-                                                                @error('payment_mode')<span class="error">{{ $message }}</span>@enderror
-                                                            </div>
-                                                        </div>
-
-                                                            <div class="col-sm-12 col-lg-6 col-md-6">
-                                                                <div class="form-group">
-                                                                    <label for="shop_access_type" class="form-label">Shop Access</label>
-                                                                    <select class="form-control" id="shop_access_type" name="shop_access_type">
-                                                                        <option value="public" {{ old('shop_access_type', $shopAccessType) === 'public' ? 'selected' : '' }}>Public</option>
-                                                                        <option value="restricted" {{ old('shop_access_type', $shopAccessType) === 'restricted' ? 'selected' : '' }}>Restricted (Pass Protected)</option>
-                                                                    </select>
-                                                                    @error('shop_access_type')<span class="error">{{ $message }}</span>@enderror
-                                                                </div>
-                                                            </div>
-
-                                                            <div class="col-sm-12 col-lg-6 col-md-6" id="shop_access_pass_wrap">
-                                                                <div class="form-group">
-                                                                    <label for="shop_access_pass" class="form-label">Shop Passcode</label>
-                                                                    <input type="text"
-                                                                        class="form-control"
-                                                                        id="shop_access_pass"
-                                                                        name="shop_access_pass"
-                                                                        value="{{ old('shop_access_pass', $shopAccessPassValue ?? '') }}"
-                                                                        inputmode="numeric"
-                                                                        pattern="[0-9]{4}"
-                                                                        maxlength="4"
-                                                                        autocomplete="off"
-                                                                        placeholder="Enter 4-digit passcode">
-                                                                    @if($hasShopAccessPass)
-                                                                        <small class="form-text text-muted" id="shop_access_pass_status">Current pass is saved.</small>
-                                                                    @endif
-                                                                    @if(!empty($shopAccessPassNeedsReset))
-                                                                        <small class="form-text text-warning">Please set a new 4-digit passcode for this shop.</small>
-                                                                    @endif
-                                                                    <small class="form-text text-muted">Use only a 4-digit number. Leave empty to keep current pass. Required if restricted is enabled for the first time.</small>
-                                                                    @error('shop_access_pass')<span class="error">{{ $message }}</span>@enderror
-                                                                </div>
-                                                            </div>
-
                                                             @php
                                                                 $selectedPaymentModes = old('payment_modes', $paymentModes ?? ['normal']);
                                                                 $selectedPaymentModes = is_array($selectedPaymentModes) ? $selectedPaymentModes : ['normal'];

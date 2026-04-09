@@ -11,6 +11,16 @@
         $dashboardFilter = $dashboardFilter ?? '';
         $selectedStatus = $selectedStatus ?? '';
         $search = $search ?? '';
+        $statusOptions = [
+            'new' => 'New',
+            'pending' => 'Pending',
+            'confirmed' => 'Confirmed',
+            'processing' => 'Processing',
+            'preparing' => 'Preparing',
+            'ready' => 'Ready',
+            'completed' => 'Completed',
+            'cancelled' => 'Cancelled',
+        ];
     @endphp
 
     <div class="row justify-content-around">
@@ -70,6 +80,8 @@
             const selectedStatus = @json($selectedStatus);
             const selectedSearch = @json($search);
             const dashboardFilter = @json($dashboardFilter);
+            const csrfToken = @json(csrf_token());
+            const statusOptions = @json($statusOptions);
             const isDashboardFiltered = dashboardFilter !== '';
 
             const columns = [
@@ -117,15 +129,33 @@
                 },
                 { data: 'created_at', name: 'created_at', orderable: true, searchable: false },
                 {
-                    data: 'show_url',
-                    name: 'show_url',
+                    data: null,
+                    name: 'actions',
                     orderable: false,
                     searchable: false,
-                    render: function (data) {
+                    render: function (data, type, row) {
+                        const currentStatus = String(row.status || '').toLowerCase();
+                        const statusSelectOptions = Object.entries(statusOptions)
+                            .map(([value, label]) => {
+                                const selected = currentStatus === value ? 'selected' : '';
+                                return `<option value="${value}" ${selected}>${label}</option>`;
+                            })
+                            .join('');
+
                         return `
-                            <a href="${data}" class="btn btn-outline-secondary btn-sm">
-                                <i class="fa fa-eye"></i>
-                            </a>
+                            <div class="d-flex flex-wrap align-items-center" style="gap: 6px;">
+                                <a href="${row.show_url}" class="btn btn-outline-secondary btn-sm" title="View">
+                                    <i class="fa fa-eye"></i>
+                                </a>
+                                <form action="${row.status_update_url}" method="POST" class="d-flex align-items-center" style="gap: 6px;">
+                                    <input type="hidden" name="_token" value="${csrfToken}">
+                                    <input type="hidden" name="from_index" value="1">
+                                    <select name="status" class="form-control form-control-sm" style="min-width: 120px;">
+                                        ${statusSelectOptions}
+                                    </select>
+                                    <button type="submit" class="btn btn-primary btn-sm">Update</button>
+                                </form>
+                            </div>
                         `;
                     }
                 }

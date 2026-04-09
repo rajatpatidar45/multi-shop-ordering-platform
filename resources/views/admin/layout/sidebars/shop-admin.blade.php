@@ -43,13 +43,6 @@
     </a>
 </li>
 
-<li class="nav-item">
-    <a href="{{ $legalPageRoute }}"
-        class="nav-link nav-tab {{ str_contains($currentRouteName, 'legal-page') ? 'active' : '' }}">
-        <i class="nav-icon fa fa-file-text" style="font-size: 0.8rem;"></i>
-        <p class="brand-text font-weight-light">Legal Pages</p>
-    </a>
-</li>
 
 <li class="nav-item">
     <a href="{{ $orderRoute }}"
@@ -74,3 +67,12 @@
         <p class="brand-text font-weight-light">App Setting</p>
     </a>
 </li>
+
+<li class="nav-item">
+    <a href="{{ $legalPageRoute }}"
+        class="nav-link nav-tab {{ str_contains($currentRouteName, 'legal-page') ? 'active' : '' }}">
+        <i class="nav-icon fa fa-file-text" style="font-size: 0.8rem;"></i>
+        <p class="brand-text font-weight-light">Legal Pages</p>
+    </a>
+</li>
+

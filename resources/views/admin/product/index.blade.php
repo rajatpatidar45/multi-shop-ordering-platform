@@ -148,7 +148,7 @@
                                                         <td>{{ $product->name }}</td>
                                                         <td>{{ $product->subCategory?->category?->name ?: '' }}</td>
                                                         <td>{{ $product->subCategory?->name ?: '' }}</td>
-                                                        <td>{{ number_format((float) $product->price, 2) }}</td>
+                                                        <td>{{ '€ ' . number_format((float) $product->price, 2, ',', '.') }}</td>
                                                         <td>{{ $pickupWindow }}</td>
                                                         <td>
                                                             @php

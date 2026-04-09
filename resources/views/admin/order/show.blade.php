@@ -4,7 +4,7 @@
     @php
         $shopRouteValue = $currentShop ? \App\AdminShopRouteId::encode($currentShop, auth()->user()) : null;
         $backRoute = $currentShop ? route('admin.shop.order.index', $shopRouteValue) : route('order.index');
-        $formatCurrency = static fn ($amount) => '&euro;' . number_format((float) $amount, 2);
+        $formatCurrency = static fn ($amount) => '€ ' . number_format((float) $amount, 2, ',', '.');
         $status = strtolower((string) $order->status);
         $statusTone = match ($status) {
             'pending', 'new', 'preparing', 'confirmed' => 'warning',
@@ -12,20 +12,6 @@
             'cancelled' => 'danger',
             default => 'primary',
         };
-        $statusUpdateRoute = $currentShop
-            ? route('admin.shop.order.status.update', [$shopRouteValue, $order])
-            : route('order.status.update', $order);
-        $statusOptions = [
-            'new' => 'New',
-            'pending' => 'Pending',
-            'confirmed' => 'Confirmed',
-            'processing' => 'Processing',
-            'preparing' => 'Preparing',
-            'ready' => 'Ready',
-            'completed' => 'Completed',
-            'cancelled' => 'Cancelled',
-        ];
-
         $pickupDateTime = $order->pickup_info ?: 'Pickup info not provided';
         $pickupLocation = null;
         if (is_string($order->pickup_info) && str_contains($order->pickup_info, '|')) {
@@ -43,9 +29,6 @@
     <div class="row justify-content-around">
         <div class="col-sm-11 col-md-11 col-lg-11 px-0">
             <div class="order-page-wrap">
-                <div class="d-flex justify-content-end mb-3">
-                    <a href="{{ $backRoute }}" class="btn btn-back">Back</a>
-                </div>
                 <div class="order-card order-card--header mb-2">
                     <div class="d-flex flex-wrap justify-content-between align-items-start">
                         <div>
@@ -65,22 +48,8 @@
                         </div>
 
                         <div class="order-header-right mt-2 mt-lg-0">
-                            <div class="order-grand-total">Total: {!! $formatCurrency($order->total_price) !!}</div>
-
-                            @can('update', $order)
-                                <form action="{{ $statusUpdateRoute }}" method="post" class="order-status-form">
-                                    @csrf
-                                    <select name="status" class="form-control form-control-sm order-status-select">
-                                        @foreach($statusOptions as $value => $label)
-                                            <option value="{{ $value }}" {{ $status === $value ? 'selected' : '' }}>{{ $label }}</option>
-                                        @endforeach
-                                    </select>
-                                    <button type="submit" class="btn btn-sm btn-outline-primary">Update Status</button>
-                                </form>
-                            @endcan
+                            <div class="order-grand-total">Total: {{ $formatCurrency($order->total_price) }}</div>
                             <a href="{{ $backRoute }}" class="btn btn-back">Back</a>
-
-
                         </div>
                     </div>
                 </div>
@@ -106,7 +75,7 @@
 
                                 <div class="item-card {{ $loop->last ? 'mb-0' : '' }}">
                                     <h4 class="item-title mb-2">{{ $item->product_name_snapshot }}</h4>
-                                    <div class="item-text-line">Base price: {!! $formatCurrency($basePrice) !!}</div>
+                                    <div class="item-text-line">Base price: {{ $formatCurrency($basePrice) }}</div>
                                     <div class="item-text-line">Quantity: {{ $quantity }}</div>
 
                                     <div class="item-subheading mt-2">Extras:</div>
@@ -116,7 +85,7 @@
                                                 <span class="item-plus">+</span>
                                                 {{ $option->option_value_name_snapshot ?: ($option->text_value ?: '-') }}
                                             </div>
-                                            <strong class="item-extra-price">{!! $formatCurrency($option->price_impact) !!}</strong>
+                                            <strong class="item-extra-price">{{ $formatCurrency($option->price_impact) }}</strong>
                                         </div>
                                     @empty
                                         <div class="item-extra-line text-muted">No extras selected</div>
@@ -124,8 +93,8 @@
 
                                     <div class="item-divider"></div>
                                     <div class="summary-row item-extra-subtotal-row">
-                                        <span>Extras subtotal (per item): {!! $formatCurrency($extrasPerItem) !!}</span>
-                                        <strong>{!! $formatCurrency($extrasPerItem) !!}</strong>
+                                        <span>Extras subtotal (per item): {{ $formatCurrency($extrasPerItem) }}</span>
+                                        <strong>{{ $formatCurrency($extrasPerItem) }}</strong>
                                     </div>
                                 </div>
                             @empty
@@ -173,31 +142,31 @@
 
                                     <div class="order-summary-row">
                                         <span>Base price</span>
-                                        <strong>{!! $formatCurrency($basePrice) !!}</strong>
+                                        <strong>{{ $formatCurrency($basePrice) }}</strong>
                                     </div>
 
                                     @foreach($item->options as $option)
                                         <div class="order-summary-row order-summary-row-extra">
                                             <span><span class="item-plus">+</span>{{ $option->option_value_name_snapshot ?: ($option->text_value ?: '-') }}</span>
-                                            <strong>{!! $formatCurrency($option->price_impact) !!}</strong>
+                                            <strong>{{ $formatCurrency($option->price_impact) }}</strong>
                                         </div>
                                     @endforeach
 
                                     <div class="order-summary-row order-summary-row-emphasis">
                                         <span>Extras per item</span>
-                                        <strong>{!! $formatCurrency($extrasPerItem) !!}</strong>
+                                        <strong>{{ $formatCurrency($extrasPerItem) }}</strong>
                                     </div>
 
                                     <div class="order-sep"></div>
 
                                     <div class="order-summary-calc-box">
                                         <div class="order-summary-row">
-                                            <span>Base total ({{ $quantity }} x {!! $formatCurrency($basePrice) !!})</span>
-                                            <strong>{!! $formatCurrency($baseLineTotal) !!}</strong>
+                                            <span>Base total ({{ $quantity }} x {{ $formatCurrency($basePrice) }})</span>
+                                            <strong>{{ $formatCurrency($baseLineTotal) }}</strong>
                                         </div>
                                         <div class="order-summary-row">
-                                            <span>Extras total ({{ $quantity }} x {!! $formatCurrency($extrasPerItem) !!})</span>
-                                            <strong>{!! $formatCurrency($extrasLineTotal) !!}</strong>
+                                            <span>Extras total ({{ $quantity }} x {{ $formatCurrency($extrasPerItem) }})</span>
+                                            <strong>{{ $formatCurrency($extrasLineTotal) }}</strong>
                                         </div>
                                     </div>
                                 </div>
@@ -209,7 +178,7 @@
 
                             <div class="order-summary-total">
                                 <span>Total</span>
-                                <strong>{!! $formatCurrency($order->total_price) !!}</strong>
+                                <strong>{{ $formatCurrency($order->total_price) }}</strong>
                             </div>
                         </div>
                     </div>
@@ -281,17 +250,6 @@
             align-items: center;
             justify-content: flex-end;
             gap: 10px;
-        }
-
-        .order-status-form {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            margin-right: 6px;
-        }
-
-        .order-status-select {
-            min-width: 160px;
         }
 
         .btn-back {
@@ -552,16 +510,6 @@
                 width: 100%;
                 justify-content: space-between;
                 flex-wrap: wrap;
-            }
-
-            .order-status-form {
-                margin-right: 0;
-                width: 100%;
-            }
-
-            .order-status-select {
-                min-width: 1px;
-                flex: 1 1 auto;
             }
 
             .order-meta-row,

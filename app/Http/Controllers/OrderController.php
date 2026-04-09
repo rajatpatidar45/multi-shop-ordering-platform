@@ -151,7 +151,13 @@ class OrderController extends Controller
             'status' => 'required|string|in:' . implode(',', self::ALLOWED_STATUSES),
         ]);
 
-        return $this->handleStatusUpdate($order, $data['status'], false);
+        return $this->handleStatusUpdate(
+            $order,
+            $data['status'],
+            false,
+            null,
+            $request->boolean('from_index')
+        );
     }
 
     public function updateStatusForShop(Request $request, Shop $shop, Order $order): RedirectResponse
@@ -164,7 +170,13 @@ class OrderController extends Controller
             'status' => 'required|string|in:' . implode(',', self::ALLOWED_STATUSES),
         ]);
 
-        return $this->handleStatusUpdate($order, $data['status'], true, $shop);
+        return $this->handleStatusUpdate(
+            $order,
+            $data['status'],
+            true,
+            $shop,
+            $request->boolean('from_index')
+        );
     }
 
     private function buildOrderQuery($user, ?int $shopId = null, ?string $status = null, ?string $dashboardFilter = null)
@@ -272,6 +284,10 @@ class OrderController extends Controller
                 ? route('admin.shop.order.show', [$shopRouteValue, $order])
                 : route('order.show', $order);
 
+            $statusUpdateUrl = $shopRouteValue
+                ? route('admin.shop.order.status.update', [$shopRouteValue, $order])
+                : route('order.status.update', $order);
+
             return [
                 'order_number' => $order->order_number,
                 'shop_name' => $order->shop?->name ?: '-',
@@ -279,10 +295,11 @@ class OrderController extends Controller
                 'customer_email' => $order->customer_email,
                 'customer_phone' => $order->customer_phone,
                 'items_count' => (int) $order->items_count,
-                'total_price' => number_format((float) $order->total_price, 2),
+                'total_price' => '€ ' . number_format((float) $order->total_price, 2, ',', '.'),
                 'status' => (string) $order->status,
                 'created_at' => $order->created_at?->format('d M Y h:i A') ?? '-',
                 'show_url' => $showUrl,
+                'status_update_url' => $statusUpdateUrl,
             ];
         })->values();
 
@@ -309,12 +326,24 @@ class OrderController extends Controller
         );
     }
 
-    private function handleStatusUpdate(Order $order, string $nextStatus, bool $isShopContext, ?Shop $shop = null): RedirectResponse
+    private function handleStatusUpdate(
+        Order $order,
+        string $nextStatus,
+        bool $isShopContext,
+        ?Shop $shop = null,
+        bool $fromIndex = false
+    ): RedirectResponse
     {
         $normalizedStatus = strtolower(trim($nextStatus));
         $previousStatus = strtolower((string) $order->status);
 
         if ($normalizedStatus === $previousStatus) {
+            if ($fromIndex) {
+                return redirect()
+                    ->back()
+                    ->with('success', 'Order status is already set to ' . ucfirst($normalizedStatus) . '.');
+            }
+
             return redirect()
                 ->back()
                 ->with('success', 'Order status is already set to ' . ucfirst($normalizedStatus) . '.');
@@ -333,8 +362,20 @@ class OrderController extends Controller
         }
 
         if ($isShopContext && $shop) {
+            if ($fromIndex) {
+                return redirect()
+                    ->back()
+                    ->with('success', 'Order status updated successfully.');
+            }
+
             return redirect()
                 ->route('admin.shop.order.show', [AdminShopRouteId::encode($shop, Auth::user()), $order])
+                ->with('success', 'Order status updated successfully.');
+        }
+
+        if ($fromIndex) {
+            return redirect()
+                ->back()
                 ->with('success', 'Order status updated successfully.');
         }
 
