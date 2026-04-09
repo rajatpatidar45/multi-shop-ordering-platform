@@ -48,18 +48,55 @@
                                                     @if($showShopColumn)
                                                         <th>Shop</th>
                                                     @endif
-                                                    <th>Customer</th>
+                                                    <th>Name</th>
                                                     <th>Email</th>
                                                     <th>Phone</th>
-                                                    <th>Items</th>
+                                                    <th>Quantity</th>
                                                     <th>Total</th>
-                                                    <th>Status</th>
+                                                    <th>Order Type</th>
+                                                    <th>Payment Status</th>
+                                                    <th>Order Status</th>
                                                     <th>Ordered At</th>
                                                     <th>Actions</th>
                                                 </tr>
                                             </thead>
                                             <tbody></tbody>
                                         </table>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="modal fade" id="orderStatusModal" tabindex="-1" role="dialog" aria-hidden="true">
+                                <div class="modal-dialog" role="document">
+                                    <div class="modal-content">
+                                        <form method="POST" id="orderStatusModalForm">
+                                            @csrf
+                                            <input type="hidden" name="from_index" value="1">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title">Update Order Status</h5>
+                                                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                                                    <span aria-hidden="true">&times;</span>
+                                                </button>
+                                            </div>
+                                            <div class="modal-body">
+                                                <p class="mb-2">Order: <strong id="orderStatusModalOrderNumber">-</strong></p>
+                                                <p class="mb-1">Name: <strong id="orderStatusModalCustomerName">-</strong></p>
+                                                <p class="mb-3">Email: <strong id="orderStatusModalCustomerEmail">-</strong></p>
+
+                                                <div class="form-group mb-0">
+                                                    <label for="order_status_modal_select" class="form-label">Status</label>
+                                                    <select name="status" id="order_status_modal_select" class="form-control" required>
+                                                        @foreach($statusOptions as $value => $label)
+                                                            <option value="{{ $value }}">{{ $label }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                                                <button type="submit" class="btn btn-primary">Yes, Update Status</button>
+                                            </div>
+                                        </form>
                                     </div>
                                 </div>
                             </div>
@@ -80,8 +117,6 @@
             const selectedStatus = @json($selectedStatus);
             const selectedSearch = @json($search);
             const dashboardFilter = @json($dashboardFilter);
-            const csrfToken = @json(csrf_token());
-            const statusOptions = @json($statusOptions);
             const isDashboardFiltered = dashboardFilter !== '';
 
             const columns = [
@@ -107,6 +142,37 @@
                 { data: 'customer_phone', name: 'customer_phone', orderable: true, searchable: false },
                 { data: 'items_count', name: 'items_count', orderable: true, searchable: false },
                 { data: 'total_price', name: 'total_price', orderable: true, searchable: false },
+                {
+                    data: 'payment_mode_label',
+                    name: 'payment_provider',
+                    orderable: true,
+                    searchable: false,
+                    render: function (data, type, row) {
+                        const paymentType = String(row.payment_type || 'normal').toLowerCase();
+                        const paymentTypeClass = paymentType === 'stripe' ? 'bg-primary' : 'bg-secondary';
+                        return `<span class="badge ${paymentTypeClass}">${data}</span>`;
+                    }
+                },
+                {
+                    data: 'payment_status_label',
+                    name: 'payment_status',
+                    orderable: true,
+                    searchable: false,
+                    render: function (data, type, row) {
+                        const paymentStatus = String(row.payment_status || '').toLowerCase();
+                        let paymentStatusClass = 'bg-secondary';
+
+                        if (paymentStatus === 'paid') {
+                            paymentStatusClass = 'bg-success';
+                        } else if (paymentStatus === 'unpaid') {
+                            paymentStatusClass = 'bg-warning';
+                        } else if (paymentStatus === 'failed') {
+                            paymentStatusClass = 'bg-danger';
+                        }
+
+                        return `<span class="badge ${paymentStatusClass}">${data || '-'}</span>`;
+                    }
+                },
                 {
                     data: 'status',
                     name: 'status',
@@ -135,33 +201,32 @@
                     searchable: false,
                     render: function (data, type, row) {
                         const currentStatus = String(row.status || '').toLowerCase();
-                        const statusSelectOptions = Object.entries(statusOptions)
-                            .map(([value, label]) => {
-                                const selected = currentStatus === value ? 'selected' : '';
-                                return `<option value="${value}" ${selected}>${label}</option>`;
-                            })
-                            .join('');
+                        // const isFinalStatus = currentStatus === 'completed' || currentStatus === 'cancelled';
+                        const isFinalStatus = false;
 
                         return `
-                            <div class="d-flex flex-wrap align-items-center" style="gap: 6px;">
+                            <div class="d-flex flex-nowrap align-items-center justify-content-center" style="gap: 6px; white-space: nowrap;">
                                 <a href="${row.show_url}" class="btn btn-outline-secondary btn-sm" title="View">
                                     <i class="fa fa-eye"></i>
                                 </a>
-                                <form action="${row.status_update_url}" method="POST" class="d-flex align-items-center" style="gap: 6px;">
-                                    <input type="hidden" name="_token" value="${csrfToken}">
-                                    <input type="hidden" name="from_index" value="1">
-                                    <select name="status" class="form-control form-control-sm" style="min-width: 120px;">
-                                        ${statusSelectOptions}
-                                    </select>
-                                    <button type="submit" class="btn btn-primary btn-sm">Update</button>
-                                </form>
+                                ${!isFinalStatus ? `
+                                    <button type="button"
+                                        class="btn btn-primary btn-sm js-open-status-modal"
+                                        data-action="${row.status_update_url}"
+                                        data-order-number="${row.order_number}"
+                                        data-customer-name="${row.customer_name || ''}"
+                                        data-customer-email="${row.customer_email || ''}"
+                                        data-current-status="${currentStatus}">
+                                        Update Status
+                                    </button>
+                                ` : ''}
                             </div>
                         `;
                     }
                 }
             );
 
-            const createdAtColumnIndex = showShopColumn ? 9 : 8;
+            const createdAtColumnIndex = showShopColumn ? 11 : 10;
 
             const table = $('#registerUsersTable').DataTable({
                 processing: true,
@@ -198,6 +263,117 @@
                 $('#filter-form')[0].reset();
                 table.search('').draw();
             });
+
+            $(document).on('click', '.js-open-status-modal', function () {
+                const actionUrl = $(this).data('action');
+                const orderNumber = $(this).data('order-number');
+                const customerName = $(this).data('customer-name');
+                const customerEmail = $(this).data('customer-email');
+                const currentStatus = String($(this).data('current-status') || '').toLowerCase();
+
+                if (!actionUrl) {
+                    return;
+                }
+
+                $('#orderStatusModalForm').attr('action', actionUrl);
+                $('#orderStatusModalOrderNumber').text(orderNumber || '-');
+                $('#orderStatusModalCustomerName').text(customerName || '-');
+                $('#orderStatusModalCustomerEmail').text(customerEmail || '-');
+                $('#order_status_modal_current_status').val(currentStatus);
+                $('#order_status_modal_select').val(currentStatus);
+                updateOrderStatusConfirmMessage();
+                $('#orderStatusModal').modal('show');
+            });
+
+            function updateOrderStatusConfirmMessage() {
+                const selectedStatus = String($('#order_status_modal_select').val() || '').toLowerCase();
+                const currentStatus = String($('#order_status_modal_current_status').val() || '').toLowerCase();
+                const $message = $('#orderStatusModalConfirmMessage');
+
+                if ((currentStatus === 'completed' || currentStatus === 'cancelled') && currentStatus === selectedStatus) {
+                    $message
+                        .removeClass('alert-warning')
+                        .addClass('alert-danger')
+                        .text(`This order is already "${selectedStatus}". Are you sure you want to submit again?`);
+                    return;
+                }
+
+                if (selectedStatus === 'completed' || selectedStatus === 'cancelled') {
+                    $message
+                        .removeClass('alert-warning')
+                        .addClass('alert-danger')
+                        .text(`Are you sure? "${selectedStatus}" is a final status.`);
+                    return;
+                }
+
+                $message
+                    .removeClass('alert-danger')
+                    .addClass('alert-warning')
+                    .text('Are you sure you want to update this status?');
+            }
+
+            $('#order_status_modal_select').on('change', updateOrderStatusConfirmMessage);
+
+            $('#orderStatusModalForm').on('submit', function (e) {
+                e.preventDefault();
+
+                const form = this;
+                const $statusModal = $('#orderStatusModal');
+                const orderNumber = String($('#orderStatusModalOrderNumber').text() || '').trim();
+                const currentStatus = String($('#order_status_modal_current_status').val() || '').toLowerCase();
+                const selectedStatus = String($('#order_status_modal_select').val() || '').toLowerCase();
+
+                let confirmTitle = 'Update order status?';
+                let confirmText = `Are you sure you want to update status to "${selectedStatus}" for order ${orderNumber}?`;
+
+                if ((currentStatus === 'completed' || currentStatus === 'cancelled') && currentStatus === selectedStatus) {
+                    confirmTitle = 'Status already final';
+                    confirmText = `This order is already "${selectedStatus}". Do you still want to continue?`;
+                } else if (selectedStatus === 'completed' || selectedStatus === 'cancelled') {
+                    confirmTitle = 'Final status confirmation';
+                    confirmText = `You selected "${selectedStatus}". This is a final status. Are you sure you want to continue?`;
+                }
+
+                const showConfirmPopup = function () {
+                    Swal.fire({
+                        title: confirmTitle,
+                        text: confirmText,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        customClass: {
+                            container: 'order-status-swal-over-modal'
+                        },
+                        confirmButtonColor: '#3085d6',
+                        cancelButtonColor: '#d33',
+                        confirmButtonText: 'Yes, update status'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            form.submit();
+                            return;
+                        }
+
+                        $statusModal.modal('show');
+                    });
+                };
+
+                if ($statusModal.hasClass('show')) {
+                    $statusModal.modal('hide');
+                    // Ensure bootstrap backdrop is fully gone before opening Swal.
+                    setTimeout(function () {
+                        $('.modal-backdrop').remove();
+                        $('body').removeClass('modal-open');
+                        showConfirmPopup();
+                    }, 260);
+                    return;
+                }
+
+                showConfirmPopup();
+            });
         });
     </script>
+    <style>
+        .order-status-swal-over-modal {
+            z-index: 20000 !important;
+        }
+    </style>
 @endsection

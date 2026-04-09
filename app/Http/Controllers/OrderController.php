@@ -242,7 +242,7 @@ class OrderController extends Controller
             $length = 20;
         }
 
-        $orderColumnIndex = (int) $request->input('order.0.column', $showShopColumn ? 9 : 8);
+        $orderColumnIndex = (int) $request->input('order.0.column', $showShopColumn ? 11 : 10);
         $orderDirection = strtolower((string) $request->input('order.0.dir', 'desc')) === 'asc' ? 'asc' : 'desc';
         $sortableColumns = $showShopColumn
             ? [
@@ -252,8 +252,10 @@ class OrderController extends Controller
                 5 => 'customer_phone',
                 6 => 'items_count',
                 7 => 'total_price',
-                8 => 'status',
-                9 => 'created_at',
+                8 => 'payment_provider',
+                9 => 'payment_status',
+                10 => 'status',
+                11 => 'created_at',
             ]
             : [
                 1 => 'order_number',
@@ -262,8 +264,10 @@ class OrderController extends Controller
                 4 => 'customer_phone',
                 5 => 'items_count',
                 6 => 'total_price',
-                7 => 'status',
-                8 => 'created_at',
+                7 => 'payment_provider',
+                8 => 'payment_status',
+                9 => 'status',
+                10 => 'created_at',
             ];
 
         if (isset($sortableColumns[$orderColumnIndex])) {
@@ -288,6 +292,17 @@ class OrderController extends Controller
                 ? route('admin.shop.order.status.update', [$shopRouteValue, $order])
                 : route('order.status.update', $order);
 
+            $paymentProvider = strtolower(trim((string) $order->payment_provider));
+            $isStripePayment = $paymentProvider === 'stripe';
+            $paymentStatus = strtolower(trim((string) $order->payment_status));
+            $paymentStatusLabel = match ($paymentStatus) {
+                'paid' => 'Paid',
+                'unpaid' => 'Unpaid',
+                'failed' => 'Failed',
+                'not_required', '' => 'Not required',
+                default => ucfirst($paymentStatus),
+            };
+
             return [
                 'order_number' => $order->order_number,
                 'shop_name' => $order->shop?->name ?: '-',
@@ -296,6 +311,10 @@ class OrderController extends Controller
                 'customer_phone' => $order->customer_phone,
                 'items_count' => (int) $order->items_count,
                 'total_price' => '€ ' . number_format((float) $order->total_price, 2, ',', '.'),
+                'payment_type' => $isStripePayment ? 'stripe' : 'normal',
+                'payment_mode_label' => $isStripePayment ? 'Online' : 'Offline',
+                'payment_status' => $paymentStatus,
+                'payment_status_label' => $paymentStatusLabel,
                 'status' => (string) $order->status,
                 'created_at' => $order->created_at?->format('d M Y h:i A') ?? '-',
                 'show_url' => $showUrl,

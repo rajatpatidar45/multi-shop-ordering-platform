@@ -12,6 +12,32 @@
             'cancelled' => 'danger',
             default => 'primary',
         };
+        $paymentProvider = strtolower(trim((string) $order->payment_provider));
+        $isStripePayment = $paymentProvider === 'stripe';
+        $paymentStatus = strtolower(trim((string) $order->payment_status));
+        $paymentStatusLabel = match ($paymentStatus) {
+            'paid' => 'Paid',
+            'unpaid' => 'Unpaid',
+            'failed' => 'Failed',
+            'not_required', '' => 'Not required',
+            default => ucfirst($paymentStatus),
+        };
+        $paymentStatusTone = match ($paymentStatus) {
+            'paid' => 'success',
+            'unpaid' => 'warning',
+            'failed' => 'danger',
+            default => 'primary',
+        };
+        $stripeSessionId = (string) ($order->payment_reference ?: data_get($order->payment_response, 'id', '-'));
+        if ($stripeSessionId === '') {
+            $stripeSessionId = '-';
+        }
+        $stripePaymentIntent = (string) (data_get($order->payment_response, 'payment_intent.id')
+            ?: data_get($order->payment_response, 'payment_intent')
+            ?: '-');
+        $stripeSessionStatus = (string) (data_get($order->payment_response, 'status') ?: '-');
+        $stripePaymentStatus = (string) (data_get($order->payment_response, 'payment_status') ?: '-');
+        $paidAtLabel = $order->paid_at?->format('d M Y - h:i A') ?: '-';
         $pickupDateTime = $order->pickup_info ?: 'Pickup info not provided';
         $pickupLocation = null;
         if (is_string($order->pickup_info) && str_contains($order->pickup_info, '|')) {
@@ -121,6 +147,43 @@
 
                             <h4 class="item-subheading mb-2">Note</h4>
                             <p class="mb-0 text-muted">{{ $order->notes ?: 'No note added' }}</p>
+                        </div>
+
+                        <div class="order-card mb-3">
+                            <h3 class="order-section-title">Payment</h3>
+                            <div class="summary-row mb-2">
+                                <span>Order type</span>
+                                <strong>{{ $isStripePayment ? 'Online' : 'Offline' }}</strong>
+                            </div>
+                            <div class="summary-row">
+                                <span>Payment status</span>
+                                <span class="status-pill status-pill--{{ $paymentStatusTone }}">{{ $paymentStatusLabel }}</span>
+                            </div>
+
+                            @if($isStripePayment)
+                                <hr class="order-sep">
+                                <h4 class="item-subheading mb-2">Stripe Details</h4>
+                                <div class="summary-row mb-2">
+                                    <span>Checkout session</span>
+                                    <strong>{{ $stripeSessionId }}</strong>
+                                </div>
+                                <div class="summary-row mb-2">
+                                    <span>Payment intent</span>
+                                    <strong>{{ $stripePaymentIntent }}</strong>
+                                </div>
+                                <div class="summary-row mb-2">
+                                    <span>Session status</span>
+                                    <strong>{{ strtoupper($stripeSessionStatus) }}</strong>
+                                </div>
+                                <div class="summary-row mb-2">
+                                    <span>Stripe payment status</span>
+                                    <strong>{{ strtoupper($stripePaymentStatus) }}</strong>
+                                </div>
+                                <div class="summary-row mb-0">
+                                    <span>Paid at</span>
+                                    <strong>{{ $paidAtLabel }}</strong>
+                                </div>
+                            @endif
                         </div>
 
                         <div class="order-card mb-3">
