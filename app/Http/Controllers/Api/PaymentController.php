@@ -79,4 +79,32 @@ class PaymentController extends Controller
 
         return $this->successResponse($data, Response::HTTP_OK, 'Stripe checkout session verified successfully.');
     }
+
+    public function cancel(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'order_number' => 'required|string|max:255',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->errorResponse('Request failed', $validator->errors()->toArray(), Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        try {
+            /** @var Shop $shop */
+            $shop = $request->attributes->get('shop');
+            $data = $this->orderService->markStripeOrderCancelled(
+                $shop,
+                (string) $validator->validated()['order_number']
+            );
+        } catch (NotFoundHttpException $exception) {
+            return $this->errorResponse($exception->getMessage(), null, Response::HTTP_NOT_FOUND);
+        } catch (RuntimeException $exception) {
+            return $this->errorResponse($exception->getMessage(), null, Response::HTTP_UNPROCESSABLE_ENTITY);
+        } catch (\Throwable $exception) {
+            return $this->errorResponse('Unable to mark Stripe checkout as cancelled.', ['server' => [$exception->getMessage()]], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+
+        return $this->successResponse($data, Response::HTTP_OK, 'Stripe checkout marked as cancelled.');
+    }
 }

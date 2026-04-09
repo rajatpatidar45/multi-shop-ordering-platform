@@ -241,6 +241,48 @@ class OrderService
         ];
     }
 
+    public function markStripeOrderCancelled(Shop $shop, string $orderNumber): array
+    {
+        /** @var Order|null $order */
+        $order = Order::query()
+            ->where('shop_id', $shop->id)
+            ->where('order_number', $orderNumber)
+            ->first();
+
+        if (! $order) {
+            throw new NotFoundHttpException('Order not found for this shop.');
+        }
+
+        if (strtolower((string) $order->payment_status) === 'paid') {
+            return [
+                'order_number' => $order->order_number,
+                'payment_status' => $order->payment_status,
+                'is_paid' => true,
+                'message' => 'Order is already paid.',
+            ];
+        }
+
+        if (strtolower((string) $order->payment_provider) !== 'stripe') {
+            throw new RuntimeException('This order is not a Stripe payment order.');
+        }
+
+        $paymentResponse = is_array($order->payment_response) ? $order->payment_response : [];
+        $paymentResponse['checkout_cancelled_at'] = Carbon::now()->toIso8601String();
+        $paymentResponse['checkout_cancelled'] = true;
+
+        $order->update([
+            'payment_status' => 'failed',
+            'payment_response' => $paymentResponse,
+            'paid_at' => null,
+        ]);
+
+        return [
+            'order_number' => $order->order_number,
+            'payment_status' => $order->payment_status,
+            'is_paid' => false,
+        ];
+    }
+
     private function resolveProduct(int $shopId, string|int $encryptedProductId): Product
     {
         $productId = $this->decryptId($encryptedProductId, 'Invalid product id.');
@@ -380,12 +422,23 @@ class OrderService
         $defaultSuccessUrl = $baseUrl . '/?payment=success&order=' . urlencode((string) $order->order_number);
         $defaultCancelUrl = $baseUrl . '/?payment=cancel&order=' . urlencode((string) $order->order_number);
 
-        $successUrl = isset($payload['success_url']) && is_string($payload['success_url']) && trim($payload['success_url']) !== ''
+        $requestedSuccessUrl = isset($payload['success_url']) && is_string($payload['success_url']) && trim($payload['success_url']) !== ''
             ? trim($payload['success_url'])
-            : $defaultSuccessUrl;
-        $cancelUrl = isset($payload['cancel_url']) && is_string($payload['cancel_url']) && trim($payload['cancel_url']) !== ''
+            : null;
+        $requestedCancelUrl = isset($payload['cancel_url']) && is_string($payload['cancel_url']) && trim($payload['cancel_url']) !== ''
             ? trim($payload['cancel_url'])
-            : $defaultCancelUrl;
+            : null;
+
+        $successUrl = $this->prepareStripeRedirectUrl(
+            $requestedSuccessUrl ?? $defaultSuccessUrl,
+            'success',
+            $order->order_number
+        );
+        $cancelUrl = $this->prepareStripeRedirectUrl(
+            $requestedCancelUrl ?? $defaultCancelUrl,
+            'cancel',
+            $order->order_number
+        );
 
         $response = Http::asForm()
             ->withToken($stripeSecretKey)
@@ -427,6 +480,51 @@ class OrderService
             'url' => $checkoutUrl,
             'raw_response' => $response->json(),
         ];
+    }
+
+    private function prepareStripeRedirectUrl(string $url, string $paymentState, string $orderNumber): string
+    {
+        $parts = parse_url($url);
+        if ($parts === false || empty($parts['scheme']) || empty($parts['host'])) {
+            return $url;
+        }
+
+        $query = [];
+        parse_str((string) ($parts['query'] ?? ''), $query);
+
+        if (! isset($query['payment']) || $query['payment'] === '') {
+            $query['payment'] = $paymentState;
+        }
+        if (! isset($query['order']) || $query['order'] === '') {
+            $query['order'] = $orderNumber;
+        }
+
+        $rebuiltUrl = $parts['scheme'] . '://';
+        if (! empty($parts['user'])) {
+            $rebuiltUrl .= $parts['user'];
+            if (! empty($parts['pass'])) {
+                $rebuiltUrl .= ':' . $parts['pass'];
+            }
+            $rebuiltUrl .= '@';
+        }
+
+        $rebuiltUrl .= $parts['host'];
+        if (! empty($parts['port'])) {
+            $rebuiltUrl .= ':' . $parts['port'];
+        }
+
+        $rebuiltUrl .= $parts['path'] ?? '/';
+
+        $queryString = http_build_query($query);
+        if ($queryString !== '') {
+            $rebuiltUrl .= '?' . $queryString;
+        }
+
+        if (! empty($parts['fragment'])) {
+            $rebuiltUrl .= '#' . $parts['fragment'];
+        }
+
+        return $rebuiltUrl;
     }
 
     private function decryptId(string|int|null $value, string $message): int
