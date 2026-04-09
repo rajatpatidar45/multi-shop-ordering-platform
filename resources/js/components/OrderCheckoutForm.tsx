@@ -8,6 +8,7 @@ import {
   TrashIcon,
 } from "./icons";
 import APIClient from "../api/ApiClient";
+import { showToast } from "./Toaster";
 
 type OrderFormData = {
   name: string;
@@ -76,6 +77,7 @@ type OrderCheckoutFormProps = {
 
 const PAYMENT_MODE_NORMAL = "normal";
 const PAYMENT_MODE_STRIPE = "stripe";
+const PAYMENT_MODE_NOT_AVAILABLE_MESSAGE = "Betaalmethode niet beschikbaar. Vernieuw de pagina en probeer opnieuw.";
 
 const WEEKDAY_LABELS = ["ma", "di", "wo", "do", "vr", "za", "zo"];
 
@@ -96,6 +98,22 @@ function toYmd(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function translateOrderErrorMessage(message: unknown): string {
+  const normalizedMessage = typeof message === "string" ? message.trim() : "";
+  if (!normalizedMessage) {
+    return "Bestelling plaatsen is mislukt. Probeer het opnieuw.";
+  }
+
+  if (
+    normalizedMessage === "Selected payment mode is not enabled for this shop." ||
+    normalizedMessage === "De gekozen betaalmethode is niet ingeschakeld voor deze winkel."
+  ) {
+    return PAYMENT_MODE_NOT_AVAILABLE_MESSAGE;
+  }
+
+  return normalizedMessage;
 }
 
 function buildStripeReturnUrls() {
@@ -464,7 +482,6 @@ const OrderCheckoutForm = ({
   });
   const [isTimeSelectOpen, setIsTimeSelectOpen] = useState(false);
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
-  const [orderErrorMessage, setOrderErrorMessage] = useState("");
   const availablePaymentModes = useMemo(() => {
     const sanitizedModes = Array.isArray(paymentModes)
       ? paymentModes
@@ -628,7 +645,6 @@ const OrderCheckoutForm = ({
       return;
     }
 
-    setOrderErrorMessage("");
     setIsPlacingOrder(true);
 
     // Transform cart items into API format
@@ -694,9 +710,15 @@ const OrderCheckoutForm = ({
       });
     } catch (error: any) {
       console.error("Fout bij het plaatsen van de bestelling:", error);
-      const fallbackMessage = "Bestelling plaatsen is mislukt. Probeer het opnieuw.";
       const apiMessage = error?.response?.data?.message;
-      setOrderErrorMessage(typeof apiMessage === "string" && apiMessage ? apiMessage : fallbackMessage);
+      const localizedMessage = translateOrderErrorMessage(apiMessage);
+      showToast(localizedMessage, "error");
+
+      if (localizedMessage === PAYMENT_MODE_NOT_AVAILABLE_MESSAGE) {
+        window.setTimeout(() => {
+          window.location.reload();
+        }, 3200);
+      }
     } finally {
       setIsPlacingOrder(false);
     }
@@ -1018,10 +1040,6 @@ const OrderCheckoutForm = ({
         ) : null}
 
         <p className="text-xs text-muted-foreground text-center">Bestellingen zijn niet annuleerbaar na betaling.</p>
-        {orderErrorMessage ? (
-          <p className="text-sm text-red-600 text-center">{orderErrorMessage}</p>
-        ) : null}
-
         <button
           type="submit"
           className="w-full bg-primary hover:bg-accent font-bold py-3 rounded-lg transition disabled:opacity-60 flex items-center justify-center gap-2"
