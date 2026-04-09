@@ -5,15 +5,33 @@ namespace App\Http\Controllers;
 use App\AdminShopRouteId;
 use App\Models\Order;
 use App\Models\Shop;
+use App\Services\OrderMailService;
 use App\Utils\Constants;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class OrderController extends Controller
 {
+    private const ALLOWED_STATUSES = [
+        'new',
+        'pending',
+        'confirmed',
+        'processing',
+        'preparing',
+        'ready',
+        'completed',
+        'cancelled',
+    ];
+
+    public function __construct(
+        private readonly OrderMailService $orderMailService
+    ) {
+    }
+
     public function index(Request $request): View
     {
         $this->authorize('viewAny', Order::class);
@@ -123,6 +141,30 @@ class OrderController extends Controller
         $isContextShop = true;
 
         return view('admin.order.show', compact('order', 'currentShop', 'isContextShop'));
+    }
+
+    public function updateStatus(Request $request, Order $order): RedirectResponse
+    {
+        $this->authorize('update', $order);
+
+        $data = $request->validate([
+            'status' => 'required|string|in:' . implode(',', self::ALLOWED_STATUSES),
+        ]);
+
+        return $this->handleStatusUpdate($order, $data['status'], false);
+    }
+
+    public function updateStatusForShop(Request $request, Shop $shop, Order $order): RedirectResponse
+    {
+        $this->authorize('update', $order);
+        $this->ensureShopContextAccess($shop);
+        abort_if((int) $order->shop_id !== (int) $shop->id, 404);
+
+        $data = $request->validate([
+            'status' => 'required|string|in:' . implode(',', self::ALLOWED_STATUSES),
+        ]);
+
+        return $this->handleStatusUpdate($order, $data['status'], true, $shop);
     }
 
     private function buildOrderQuery($user, ?int $shopId = null, ?string $status = null, ?string $dashboardFilter = null)
@@ -265,5 +307,39 @@ class OrderController extends Controller
             403,
             'You are not allowed to access this shop.'
         );
+    }
+
+    private function handleStatusUpdate(Order $order, string $nextStatus, bool $isShopContext, ?Shop $shop = null): RedirectResponse
+    {
+        $normalizedStatus = strtolower(trim($nextStatus));
+        $previousStatus = strtolower((string) $order->status);
+
+        if ($normalizedStatus === $previousStatus) {
+            return redirect()
+                ->back()
+                ->with('success', 'Order status is already set to ' . ucfirst($normalizedStatus) . '.');
+        }
+
+        $order->update([
+            'status' => $normalizedStatus,
+        ]);
+
+        if (strtolower((string) $order->payment_provider) !== 'stripe') {
+            $this->orderMailService->queueOrderStatusUpdated(
+                (int) $order->id,
+                $previousStatus,
+                $normalizedStatus
+            );
+        }
+
+        if ($isShopContext && $shop) {
+            return redirect()
+                ->route('admin.shop.order.show', [AdminShopRouteId::encode($shop, Auth::user()), $order])
+                ->with('success', 'Order status updated successfully.');
+        }
+
+        return redirect()
+            ->route('order.show', $order)
+            ->with('success', 'Order status updated successfully.');
     }
 }

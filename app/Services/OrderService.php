@@ -22,13 +22,16 @@ class OrderService
 {
     public function __construct(
         private readonly OrderRepositoryInterface $orderRepository,
-        private readonly OrderItemRepositoryInterface $orderItemRepository
+        private readonly OrderItemRepositoryInterface $orderItemRepository,
+        private readonly OrderMailService $orderMailService
     ) {
     }
 
     public function createOrder(Shop $shop, array $payload): array
     {
-        return DB::transaction(function () use ($shop, $payload) {
+        $createdOrderId = null;
+
+        $response = DB::transaction(function () use ($shop, $payload, &$createdOrderId) {
             $availablePaymentModes = $shop->paymentModes();
             $requestedPaymentMode = strtolower(trim((string) ($payload['payment_mode'] ?? '')));
             $paymentMode = $requestedPaymentMode !== '' ? $requestedPaymentMode : (
@@ -115,8 +118,16 @@ class OrderService
                 ]);
             }
 
+            $createdOrderId = (int) $order->id;
+
             return $this->formatOrderResponse($order, $paymentMode, $stripeCheckoutUrl, $stripePublishableKey, $stripeSessionId);
         });
+
+        if ($createdOrderId !== null) {
+            $this->orderMailService->queueOrderPlaced($createdOrderId);
+        }
+
+        return $response;
     }
 
     public function createCheckoutSessionForExistingOrder(Shop $shop, string $orderNumber, array $payload = []): array
@@ -440,22 +451,33 @@ class OrderService
             $order->order_number
         );
 
-        $response = Http::asForm()
-            ->withToken($stripeSecretKey)
-            ->timeout(20)
-            ->post('https://api.stripe.com/v1/checkout/sessions', [
-                'mode' => 'payment',
-                'success_url' => $successUrl,
-                'cancel_url' => $cancelUrl,
-                'customer_email' => (string) $order->customer_email,
-                'line_items[0][price_data][currency]' => 'eur',
-                'line_items[0][price_data][product_data][name]' => 'Order ' . $order->order_number,
-                'line_items[0][price_data][unit_amount]' => $amountInCents,
-                'line_items[0][quantity]' => 1,
-                'metadata[order_id]' => (string) $order->id,
-                'metadata[order_number]' => (string) $order->order_number,
-                'metadata[shop_id]' => (string) $shop->id,
-            ]);
+        $checkoutPayload = [
+            'mode' => 'payment',
+            'success_url' => $successUrl,
+            'cancel_url' => $cancelUrl,
+            'customer_email' => (string) $order->customer_email,
+            'line_items[0][price_data][currency]' => 'eur',
+            'line_items[0][price_data][product_data][name]' => 'Order ' . $order->order_number,
+            'line_items[0][price_data][unit_amount]' => $amountInCents,
+            'line_items[0][quantity]' => 1,
+            'metadata[order_id]' => (string) $order->id,
+            'metadata[order_number]' => (string) $order->order_number,
+            'metadata[shop_id]' => (string) $shop->id,
+        ];
+        $brandingPayload = $this->buildStripeBrandingPayload($shop, $payload);
+
+        $response = $this->sendStripeCheckoutSessionRequest(
+            $stripeSecretKey,
+            array_merge($checkoutPayload, $brandingPayload)
+        );
+
+        // Backward-compatible fallback for Stripe accounts/API versions that do not support branding_settings.
+        if (! $response->successful() && $brandingPayload !== []) {
+            $errorMessage = strtolower((string) data_get($response->json(), 'error.message', ''));
+            if (str_contains($errorMessage, 'branding_settings')) {
+                $response = $this->sendStripeCheckoutSessionRequest($stripeSecretKey, $checkoutPayload);
+            }
+        }
 
         if (! $response->successful()) {
             $errorMessage = (string) data_get($response->json(), 'error.message', '');
@@ -480,6 +502,75 @@ class OrderService
             'url' => $checkoutUrl,
             'raw_response' => $response->json(),
         ];
+    }
+
+    private function sendStripeCheckoutSessionRequest(string $stripeSecretKey, array $payload)
+    {
+        return Http::asForm()
+            ->withToken($stripeSecretKey)
+            ->timeout(20)
+            ->post('https://api.stripe.com/v1/checkout/sessions', $payload);
+    }
+
+    private function buildStripeBrandingPayload(Shop $shop, array $payload): array
+    {
+        $backgroundColor = $this->normalizeHexColor(
+            $payload['stripe_background_color'] ?? null,
+            $shop->stripeBackgroundColor()
+        );
+        $buttonColor = $this->normalizeHexColor(
+            $payload['stripe_button_color'] ?? null,
+            $shop->stripeButtonColor()
+        );
+        $displayName = trim((string) ($payload['stripe_display_name'] ?? $shop->stripeDisplayName()));
+        $iconUrl = $shop->stripeIconUrl();
+        $logoUrl = $shop->stripeLogoUrl();
+        $preferLogo = $shop->stripePreferLogoOverIcon();
+
+        if ($displayName === '') {
+            $displayName = (string) $shop->name;
+        }
+
+        $brandingPayload = [
+            'branding_settings[background_color]' => $backgroundColor,
+            'branding_settings[button_color]' => $buttonColor,
+            'branding_settings[border_style]' => 'rounded',
+            'branding_settings[display_name]' => $displayName,
+        ];
+
+        $selectedImageType = null;
+        $selectedImageUrl = null;
+
+        if ($preferLogo && $logoUrl) {
+            $selectedImageType = 'logo';
+            $selectedImageUrl = $logoUrl;
+        } elseif (! $preferLogo && $iconUrl) {
+            $selectedImageType = 'icon';
+            $selectedImageUrl = $iconUrl;
+        } elseif ($logoUrl) {
+            $selectedImageType = 'logo';
+            $selectedImageUrl = $logoUrl;
+        } elseif ($iconUrl) {
+            $selectedImageType = 'icon';
+            $selectedImageUrl = $iconUrl;
+        }
+
+        if ($selectedImageType && $selectedImageUrl) {
+            $brandingPayload["branding_settings[{$selectedImageType}][type]"] = 'url';
+            $brandingPayload["branding_settings[{$selectedImageType}][url]"] = $selectedImageUrl;
+        }
+
+        return $brandingPayload;
+    }
+
+    private function normalizeHexColor(mixed $value, string $fallback): string
+    {
+        $color = strtoupper(trim((string) $value));
+        if ($color === '' || ! preg_match('/^#[0-9A-F]{6}$/', $color)) {
+            return $fallback;
+        }
+
+        return $color;
     }
 
     private function prepareStripeRedirectUrl(string $url, string $paymentState, string $orderNumber): string

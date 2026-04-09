@@ -14,7 +14,9 @@ use App\Utils\AppSettingKeys;
 use App\Utils\Constants;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class ShopController extends Controller
@@ -77,8 +79,15 @@ class ShopController extends Controller
         $paymentModes = $shop->paymentModes();
         $stripePublishableKey = $shop->stripePublishableKey();
         $stripeSecretKey = $shop->stripeSecretKey();
+        $stripeBackgroundColor = $shop->stripeBackgroundColor();
+        $stripeButtonColor = $shop->stripeButtonColor();
+        $stripeDisplayName = $shop->stripeDisplayName();
+        $stripeIconUrl = $shop->stripeIconUrl();
+        $stripeLogoUrl = $shop->stripeLogoUrl();
+        $stripePreferLogoOverIcon = $shop->stripePreferLogoOverIcon();
+        $defaultStripeBackgroundColor = AppSettingKeys::DEFAULT_STRIPE_BACKGROUND_COLOR;
 
-        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor', 'defaultAccentColor', 'shopAccessType', 'shopAccessPassValue', 'hasShopAccessPass', 'shopAccessPassNeedsReset', 'paymentModes', 'stripePublishableKey', 'stripeSecretKey'));
+        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor', 'defaultAccentColor', 'shopAccessType', 'shopAccessPassValue', 'hasShopAccessPass', 'shopAccessPassNeedsReset', 'paymentModes', 'stripePublishableKey', 'stripeSecretKey', 'stripeBackgroundColor', 'stripeButtonColor', 'stripeDisplayName', 'stripeIconUrl', 'stripeLogoUrl', 'stripePreferLogoOverIcon', 'defaultStripeBackgroundColor'));
     }
 
     public function update(UpdateShopRequest $request, Shop $shop): RedirectResponse
@@ -119,6 +128,25 @@ class ShopController extends Controller
             : AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL;
         $stripePublishableKey = trim((string) ($data['stripe_publishable_key'] ?? ''));
         $stripeSecretKey = trim((string) ($data['stripe_secret_key'] ?? ''));
+        $stripeBackgroundColor = strtoupper((string) ($data['stripe_background_color'] ?? AppSettingKeys::DEFAULT_STRIPE_BACKGROUND_COLOR));
+        $stripeButtonColor = strtoupper((string) ($data['stripe_button_color'] ?? $accentColor));
+        $stripeDisplayName = trim((string) ($data['stripe_display_name'] ?? ''));
+        $stripePreferLogoOverIcon = filter_var($data['stripe_prefer_logo_over_icon'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $stripeIconPath = isset($data['stripe_icon']) && $data['stripe_icon'] instanceof UploadedFile
+            ? $this->storeStripeBrandingImage($shop, $data['stripe_icon'], AppSettingKeys::SHOP_STRIPE_ICON_PATH)
+            : $shop->stripeIconPath();
+        $stripeLogoPath = isset($data['stripe_logo']) && $data['stripe_logo'] instanceof UploadedFile
+            ? $this->storeStripeBrandingImage($shop, $data['stripe_logo'], AppSettingKeys::SHOP_STRIPE_LOGO_PATH)
+            : $shop->stripeLogoPath();
+
+        if (! preg_match('/^#[0-9A-F]{6}$/', $stripeBackgroundColor)) {
+            $stripeBackgroundColor = AppSettingKeys::DEFAULT_STRIPE_BACKGROUND_COLOR;
+        }
+
+        if (! preg_match('/^#[0-9A-F]{6}$/', $stripeButtonColor)) {
+            $stripeButtonColor = $accentColor;
+        }
+
         unset(
             $data['pickup_lead_days'],
             $data['accent_color'],
@@ -127,7 +155,13 @@ class ShopController extends Controller
             $data['payment_mode'],
             $data['payment_modes'],
             $data['stripe_publishable_key'],
-            $data['stripe_secret_key']
+            $data['stripe_secret_key'],
+            $data['stripe_background_color'],
+            $data['stripe_button_color'],
+            $data['stripe_display_name'],
+            $data['stripe_icon'],
+            $data['stripe_logo'],
+            $data['stripe_prefer_logo_over_icon']
         );
 
         if ($shopAccessType === AppSettingKeys::SHOP_ACCESS_RESTRICTED && $shopAccessPass === '' && ! $shop->accessPass()) {
@@ -220,6 +254,77 @@ class ShopController extends Controller
             );
         }
 
+        AppSetting::query()->updateOrCreate(
+            [
+                'shop_id' => $shop->id,
+                'key' => AppSettingKeys::SHOP_STRIPE_BACKGROUND_COLOR,
+            ],
+            [
+                'value' => $stripeBackgroundColor,
+            ]
+        );
+
+        AppSetting::query()->updateOrCreate(
+            [
+                'shop_id' => $shop->id,
+                'key' => AppSettingKeys::SHOP_STRIPE_BUTTON_COLOR,
+            ],
+            [
+                'value' => $stripeButtonColor,
+            ]
+        );
+
+        if ($stripeDisplayName !== '') {
+            AppSetting::query()->updateOrCreate(
+                [
+                    'shop_id' => $shop->id,
+                    'key' => AppSettingKeys::SHOP_STRIPE_DISPLAY_NAME,
+                ],
+                [
+                    'value' => $stripeDisplayName,
+                ]
+            );
+        } else {
+            AppSetting::query()
+                ->where('shop_id', $shop->id)
+                ->where('key', AppSettingKeys::SHOP_STRIPE_DISPLAY_NAME)
+                ->delete();
+        }
+
+        if ($stripeIconPath) {
+            AppSetting::query()->updateOrCreate(
+                [
+                    'shop_id' => $shop->id,
+                    'key' => AppSettingKeys::SHOP_STRIPE_ICON_PATH,
+                ],
+                [
+                    'value' => $stripeIconPath,
+                ]
+            );
+        }
+
+        if ($stripeLogoPath) {
+            AppSetting::query()->updateOrCreate(
+                [
+                    'shop_id' => $shop->id,
+                    'key' => AppSettingKeys::SHOP_STRIPE_LOGO_PATH,
+                ],
+                [
+                    'value' => $stripeLogoPath,
+                ]
+            );
+        }
+
+        AppSetting::query()->updateOrCreate(
+            [
+                'shop_id' => $shop->id,
+                'key' => AppSettingKeys::SHOP_STRIPE_PREFER_LOGO_OVER_ICON,
+            ],
+            [
+                'value' => $stripePreferLogoOverIcon ? '1' : '0',
+            ]
+        );
+
         if ($shopAccessType === AppSettingKeys::SHOP_ACCESS_RESTRICTED) {
             if ($shopAccessPass !== '') {
                 AppSetting::query()->updateOrCreate(
@@ -264,6 +369,20 @@ class ShopController extends Controller
             'is_active' => (bool) $shop->is_active,
             'label' => $shop->is_active ? 'Active' : 'Inactive',
         ]);
+    }
+
+    private function storeStripeBrandingImage(Shop $shop, UploadedFile $file, string $settingKey): string
+    {
+        $currentPath = AppSetting::query()
+            ->where('shop_id', $shop->id)
+            ->where('key', $settingKey)
+            ->value('value');
+
+        if (is_string($currentPath) && $currentPath !== '' && Storage::disk('public')->exists($currentPath)) {
+            Storage::disk('public')->delete($currentPath);
+        }
+
+        return $file->store('shops/stripe-branding', 'public');
     }
 
     private function ensureShopSettingsAccess(Shop $shop): void
