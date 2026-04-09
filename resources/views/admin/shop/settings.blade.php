@@ -186,20 +186,219 @@
                                                             </div>
                                                         </div>
 
-                                                        <div class="col-12 payment-stripe-wrap">
-                                                            <div class="shop-settings-section shop-settings-section--sub mb-3">
-                                                                <h6 class="shop-settings-section__title mb-3">Stripe Settings</h6>
-                                                                <div class="row">
-                                                                    <div class="col-sm-12 col-lg-12 col-md-12">
-                                                                        <div class="form-group mb-0">
-                                                                            <label for="stripe_publishable_key" class="form-label">Stripe Publishable Key</label>
-                                                                            <input type="text"
-                                                                                class="form-control"
-                                                                                id="stripe_publishable_key"
-                                                                                name="stripe_publishable_key"
-                                                                                value="{{ old('stripe_publishable_key', $stripePublishableKey) }}"
-                                                                                placeholder="pk_live_...">
-                                                                            @error('stripe_publishable_key')<span class="error">{{ $message }}</span>@enderror
+                                                            <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                <div class="form-group">
+                                                                    <label for="shop_access_type" class="form-label">Shop Access</label>
+                                                                    <select class="form-control" id="shop_access_type" name="shop_access_type">
+                                                                        <option value="public" {{ old('shop_access_type', $shopAccessType) === 'public' ? 'selected' : '' }}>Public</option>
+                                                                        <option value="restricted" {{ old('shop_access_type', $shopAccessType) === 'restricted' ? 'selected' : '' }}>Restricted (Pass Protected)</option>
+                                                                    </select>
+                                                                    @error('shop_access_type')<span class="error">{{ $message }}</span>@enderror
+                                                                </div>
+                                                            </div>
+
+                                                            <div class="col-sm-12 col-lg-6 col-md-6" id="shop_access_pass_wrap">
+                                                                <div class="form-group">
+                                                                    <label for="shop_access_pass" class="form-label">Shop Passcode</label>
+                                                                    <input type="text"
+                                                                        class="form-control"
+                                                                        id="shop_access_pass"
+                                                                        name="shop_access_pass"
+                                                                        value="{{ old('shop_access_pass', $shopAccessPassValue ?? '') }}"
+                                                                        inputmode="numeric"
+                                                                        pattern="[0-9]{4}"
+                                                                        maxlength="4"
+                                                                        autocomplete="off"
+                                                                        placeholder="Enter 4-digit passcode">
+                                                                    @if($hasShopAccessPass)
+                                                                        <small class="form-text text-muted" id="shop_access_pass_status">Current pass is saved.</small>
+                                                                    @endif
+                                                                    @if(!empty($shopAccessPassNeedsReset))
+                                                                        <small class="form-text text-warning">Please set a new 4-digit passcode for this shop.</small>
+                                                                    @endif
+                                                                    <small class="form-text text-muted">Use only a 4-digit number. Leave empty to keep current pass. Required if restricted is enabled for the first time.</small>
+                                                                    @error('shop_access_pass')<span class="error">{{ $message }}</span>@enderror
+                                                                </div>
+                                                            </div>
+
+                                                            @php
+                                                                $selectedPaymentModes = old('payment_modes', $paymentModes ?? ['normal']);
+                                                                $selectedPaymentModes = is_array($selectedPaymentModes) ? $selectedPaymentModes : ['normal'];
+                                                            @endphp
+                                                            <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                <div class="form-group">
+                                                                    <label class="form-label d-block">Payment Modes</label>
+                                                                    <div class="payment-mode-group">
+                                                                    <div class="form-check mb-2">
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            class="form-check-input payment-mode-checkbox"
+                                                                            id="payment_mode_normal"
+                                                                            name="payment_modes[]"
+                                                                            value="normal"
+                                                                            {{ in_array('normal', $selectedPaymentModes, true) ? 'checked' : '' }}>
+                                                                        <label class="form-check-label" for="payment_mode_normal">Normal (Order only)</label>
+                                                                    </div>
+                                                                    <div class="form-check mb-0">
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            class="form-check-input payment-mode-checkbox"
+                                                                            id="payment_mode_stripe"
+                                                                            name="payment_modes[]"
+                                                                            value="stripe"
+                                                                            {{ in_array('stripe', $selectedPaymentModes, true) ? 'checked' : '' }}>
+                                                                        <label class="form-check-label" for="payment_mode_stripe">Stripe Checkout</label>
+                                                                    </div>
+                                                                    </div>
+                                                                    <small class="form-text text-muted">You can enable one mode or both. If Stripe is enabled, publishable and secret key are required.</small>
+                                                                    @error('payment_modes')<span class="error">{{ $message }}</span>@enderror
+                                                                    @error('payment_modes.*')<span class="error">{{ $message }}</span>@enderror
+                                                                </div>
+                                                            </div>
+
+                                                            <div class="col-12 payment-stripe-wrap">
+                                                                <div class="shop-settings-section shop-settings-section--sub mb-3">
+                                                                    <h6 class="shop-settings-section__title mb-3">Stripe Settings</h6>
+                                                                    <div class="row">
+                                                                        @php
+                                                                            $preferLogoChecked = old('stripe_prefer_logo_over_icon', ($stripePreferLogoOverIcon ?? false) ? 1 : 0);
+                                                                        @endphp
+                                                                        <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                            <div class="form-group mb-0" id="stripe_icon_image">
+                                                                                <label for="stripe_icon" class="form-label">
+                                                                                    <b>Icon</b>&nbsp;<small>(JPG, PNG, JPEG, WEBP, SVG. Max 10 MB)</small>
+                                                                                </label>
+                                                                                <div class="img_box mb-2">
+                                                                                    <img id="stripe_icon_preview"
+                                                                                        src="{{ $stripeIconUrl ?: asset('/assets/images/image_placeholder.png') }}"
+                                                                                        onerror="this.onerror=null;this.src='{{ asset('assets/images/image_placeholder.png') }}';"
+                                                                                        alt="Stripe icon preview"
+                                                                                        style="height:100px">
+                                                                                </div>
+                                                                                <input type="file"
+                                                                                    class="file_bor_none mt-1"
+                                                                                    id="stripe_icon"
+                                                                                    name="stripe_icon"
+                                                                                    accept="image/*"
+                                                                                    onchange="previewImage('stripe_icon','stripe_icon_preview')">
+                                                                                @error('stripe_icon')<div class="error">{{ $message }}</div>@enderror
+                                                                            </div>
+                                                                        </div>
+
+                                                                        <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                            <div class="form-group mb-0" id="stripe_logo_image">
+                                                                                <label for="stripe_logo" class="form-label">
+                                                                                    <b>Logo</b>&nbsp;<small>(JPG, PNG, JPEG, WEBP, SVG. Max 10 MB)</small>
+                                                                                </label>
+                                                                                <div class="img_box mb-2">
+                                                                                    <img id="stripe_logo_preview"
+                                                                                        src="{{ $stripeLogoUrl ?: asset('/assets/images/image_placeholder.png') }}"
+                                                                                        onerror="this.onerror=null;this.src='{{ asset('assets/images/image_placeholder.png') }}';"
+                                                                                        alt="Stripe logo preview"
+                                                                                        style="height:100px">
+                                                                                </div>
+                                                                                <input type="file"
+                                                                                    class="file_bor_none mt-1"
+                                                                                    id="stripe_logo"
+                                                                                    name="stripe_logo"
+                                                                                    accept="image/*"
+                                                                                    onchange="previewImage('stripe_logo','stripe_logo_preview')">
+                                                                                @error('stripe_logo')<div class="error">{{ $message }}</div>@enderror
+                                                                            </div>
+                                                                        </div>
+
+                                                                        <div class="col-sm-12 col-lg-12 col-md-12">
+                                                                            <div class="form-group">
+                                                                                <div class="form-check pl-0 d-flex align-items-center">
+                                                                                    <input type="checkbox"
+                                                                                        class="form-check-input mr-2"
+                                                                                        id="stripe_prefer_logo_over_icon"
+                                                                                        name="stripe_prefer_logo_over_icon"
+                                                                                        value="1"
+                                                                                        {{ (int) $preferLogoChecked === 1 ? 'checked' : '' }}>
+                                                                                    <label class="form-check-label mb-0" for="stripe_prefer_logo_over_icon">
+                                                                                        Prefer logo over icon
+                                                                                    </label>
+                                                                                </div>
+                                                                                @error('stripe_prefer_logo_over_icon')<span class="error">{{ $message }}</span>@enderror
+                                                                            </div>
+                                                                        </div>
+
+                                                                        <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                            <div class="form-group">
+                                                                                <label for="stripe_background_color" class="form-label">Stripe Checkout Background Color</label>
+                                                                                <div class="d-flex align-items-center">
+                                                                                    <input type="color"
+                                                                                        class="form-control p-1 mr-2"
+                                                                                        style="max-width: 64px;"
+                                                                                        id="stripe_background_color"
+                                                                                        name="stripe_background_color"
+                                                                                        value="{{ old('stripe_background_color', $stripeBackgroundColor) }}">
+                                                                                    <input type="text"
+                                                                                        class="form-control"
+                                                                                        id="stripe_background_color_text"
+                                                                                        value="{{ old('stripe_background_color', $stripeBackgroundColor) }}"
+                                                                                        maxlength="7"
+                                                                                        placeholder="#FFFFFF">
+                                                                                    <button type="button"
+                                                                                        class="btn btn-outline-secondary ml-2"
+                                                                                        id="stripe_background_color_default_btn">Default</button>
+                                                                                </div>
+                                                                                <small class="form-text text-muted">Default: {{ $defaultStripeBackgroundColor }}</small>
+                                                                                @error('stripe_background_color')<span class="error">{{ $message }}</span>@enderror
+                                                                            </div>
+                                                                        </div>
+
+                                                                        <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                            <div class="form-group">
+                                                                                <label for="stripe_button_color" class="form-label">Stripe Checkout Button Color</label>
+                                                                                <div class="d-flex align-items-center">
+                                                                                    <input type="color"
+                                                                                        class="form-control p-1 mr-2"
+                                                                                        style="max-width: 64px;"
+                                                                                        id="stripe_button_color"
+                                                                                        name="stripe_button_color"
+                                                                                        value="{{ old('stripe_button_color', $stripeButtonColor) }}">
+                                                                                    <input type="text"
+                                                                                        class="form-control"
+                                                                                        id="stripe_button_color_text"
+                                                                                        value="{{ old('stripe_button_color', $stripeButtonColor) }}"
+                                                                                        maxlength="7"
+                                                                                        placeholder="{{ $accentColor }}">
+                                                                                    <button type="button"
+                                                                                        class="btn btn-outline-secondary ml-2"
+                                                                                        id="stripe_button_color_default_btn">Default</button>
+                                                                                </div>
+                                                                                <small class="form-text text-muted">Default: shop accent color ({{ $accentColor }})</small>
+                                                                                @error('stripe_button_color')<span class="error">{{ $message }}</span>@enderror
+                                                                            </div>
+                                                                        </div>
+
+                                                                        <div class="col-sm-12 col-lg-12 col-md-12">
+                                                                            <div class="form-group">
+                                                                                <label for="stripe_display_name" class="form-label">Stripe Display Name</label>
+                                                                                <input type="text"
+                                                                                    class="form-control"
+                                                                                    id="stripe_display_name"
+                                                                                    name="stripe_display_name"
+                                                                                    value="{{ old('stripe_display_name', $stripeDisplayName) }}"
+                                                                                    placeholder="{{ $shop->name }}">
+                                                                                <small class="form-text text-muted">Shown on Stripe Checkout. Leave empty to use shop name.</small>
+                                                                                @error('stripe_display_name')<span class="error">{{ $message }}</span>@enderror
+                                                                            </div>
+                                                                        </div>
+
+                                                                        <div class="col-sm-12 col-lg-12 col-md-12">
+                                                                            <div class="form-group mb-0">
+                                                                                <label for="stripe_publishable_key" class="form-label">Stripe Publishable Key</label>
+                                                                                <input type="text"
+                                                                                    class="form-control"
+                                                                                    id="stripe_publishable_key"
+                                                                                    name="stripe_publishable_key"
+                                                                                    value="{{ old('stripe_publishable_key', $stripePublishableKey) }}"
+                                                                                    placeholder="pk_live_...">
+                                                                                @error('stripe_publishable_key')<span class="error">{{ $message }}</span>@enderror
+                                                                            </div>
                                                                         </div>
                                                                     </div>
                                                                     <div class="col-sm-12 col-lg-12 col-md-12">

@@ -66,6 +66,21 @@
 
                         <div class="order-header-right mt-2 mt-lg-0">
                             <div class="order-grand-total">Total: {!! $formatCurrency($order->total_price) !!}</div>
+
+                            @can('update', $order)
+                                <form action="{{ $statusUpdateRoute }}" method="post" class="order-status-form">
+                                    @csrf
+                                    <select name="status" class="form-control form-control-sm order-status-select">
+                                        @foreach($statusOptions as $value => $label)
+                                            <option value="{{ $value }}" {{ $status === $value ? 'selected' : '' }}>{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">Update Status</button>
+                                </form>
+                            @endcan
+                            <a href="{{ $backRoute }}" class="btn btn-back">Back</a>
+
+
                         </div>
                     </div>
                 </div>
