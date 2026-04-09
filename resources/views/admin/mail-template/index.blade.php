@@ -1,6 +1,19 @@
 @extends('admin.layout.app')
 
 @section('content')
+    @php
+        $templateTypeOptions = [
+            'general' => 'General',
+            'order_placed' => 'Order Placed',
+            'order_status_updated' => 'Order Status Updated',
+            'order_status_pending' => 'Order Status Pending',
+            'order_status_processing' => 'Order Status Processing',
+            'order_status_preparing' => 'Order Status Preparing',
+            'order_status_ready' => 'Order Status Ready',
+            'order_status_completed' => 'Order Status Completed',
+            'order_status_cancelled' => 'Order Status Cancelled',
+        ];
+    @endphp
     <section class="section">
         <div class="wrapper p-4">
             <div class="container-fluid">
@@ -12,6 +25,7 @@
                         </button>
                     </div>
                     <div class="card-body">
+
                         <div class="table-responsive">
                             <table class="table table-striped">
                                 <thead>
@@ -77,8 +91,8 @@
         </div>
     </section>
 
-    <div class="modal fade" id="createTemplateModal" tabindex="-1" role="dialog" aria-hidden="true">
-        <div class="modal-dialog" role="document">
+    <div class="modal fade template-modal" id="createTemplateModal" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog template-modal-dialog" role="document">
             <form action="{{ route('admin.shop.mail-template.store', $shopRouteValue) }}" method="post" class="modal-content">
                 @csrf
                 <div class="modal-header">
@@ -89,20 +103,24 @@
                 </div>
                 <div class="modal-body">
                     <div class="form-group">
-                        <label for="create_name">Name</label>
-                        <input type="text" id="create_name" name="name" class="form-control" required>
+                        <label for="create_name" class="template-field-label">Name</label>
+                        <input type="text" id="create_name" name="name" class="form-control template-control" required>
                     </div>
                     <div class="form-group">
-                        <label for="create_type">Type</label>
-                        <input type="text" id="create_type" name="type" class="form-control" value="general" required>
-                        <small class="text-muted">Example: campaign, event, order_confirmed</small>
+                        <label for="create_type" class="template-field-label">Type</label>
+                        <select id="create_type" name="type" class="form-control template-control" required>
+                            @foreach($templateTypeOptions as $optionValue => $optionLabel)
+                                <option value="{{ $optionValue }}" {{ $optionValue === 'general' ? 'selected' : '' }}>{{ $optionLabel }}</option>
+                            @endforeach
+                        </select>
+                        <small class="text-muted template-help">Select template type for mail triggering.</small>
                     </div>
                     <div class="form-group">
-                        <label for="create_subject">Subject</label>
-                        <input type="text" id="create_subject" name="subject" class="form-control">
+                        <label for="create_subject" class="template-field-label">Subject</label>
+                        <input type="text" id="create_subject" name="subject" class="form-control template-control">
                     </div>
-                    <div class="form-group mb-0">
-                        <div class="custom-control custom-switch">
+                    <div class="form-group mb-0 template-switch-row">
+                        <div class="custom-control custom-switch mb-0">
                             <input type="hidden" name="is_active" value="0">
                             <input type="checkbox" class="custom-control-input" id="create_is_active" name="is_active" value="1" checked>
                             <label class="custom-control-label" for="create_is_active">Active</label>
@@ -117,8 +135,8 @@
         </div>
     </div>
 
-    <div class="modal fade" id="editTemplateModal" tabindex="-1" role="dialog" aria-hidden="true">
-        <div class="modal-dialog" role="document">
+    <div class="modal fade template-modal" id="editTemplateModal" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog template-modal-dialog" role="document">
             <form id="editTemplateForm" method="post" class="modal-content">
                 @csrf
                 <div class="modal-header">
@@ -129,19 +147,23 @@
                 </div>
                 <div class="modal-body">
                     <div class="form-group">
-                        <label for="edit_name">Name</label>
-                        <input type="text" id="edit_name" name="name" class="form-control" required>
+                        <label for="edit_name" class="template-field-label">Name</label>
+                        <input type="text" id="edit_name" name="name" class="form-control template-control" required>
                     </div>
                     <div class="form-group">
-                        <label for="edit_type">Type</label>
-                        <input type="text" id="edit_type" name="type" class="form-control" required>
+                        <label for="edit_type" class="template-field-label">Type</label>
+                        <select id="edit_type" name="type" class="form-control template-control" required>
+                            @foreach($templateTypeOptions as $optionValue => $optionLabel)
+                                <option value="{{ $optionValue }}">{{ $optionLabel }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <div class="form-group">
-                        <label for="edit_subject">Subject</label>
-                        <input type="text" id="edit_subject" name="subject" class="form-control">
+                        <label for="edit_subject" class="template-field-label">Subject</label>
+                        <input type="text" id="edit_subject" name="subject" class="form-control template-control">
                     </div>
-                    <div class="form-group mb-0">
-                        <div class="custom-control custom-switch">
+                    <div class="form-group mb-0 template-switch-row">
+                        <div class="custom-control custom-switch mb-0">
                             <input type="hidden" name="is_active" value="0">
                             <input type="checkbox" class="custom-control-input" id="edit_is_active" name="is_active" value="1">
                             <label class="custom-control-label" for="edit_is_active">Active</label>
@@ -158,7 +180,89 @@
 @endsection
 
 @section('scripts')
+    <style>
+        .template-modal .modal-content {
+            border-radius: 12px;
+            border: 1px solid #d9dee6;
+            overflow: hidden;
+        }
+
+        .template-modal-dialog {
+            max-width: 640px;
+        }
+
+        .template-modal .modal-header {
+            padding: 1rem 1.2rem;
+            border-bottom: 1px solid #e4e8ef;
+            align-items: center;
+        }
+
+        .template-modal .modal-title {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #1f2937;
+        }
+
+        .template-modal .modal-body {
+            padding: 1.2rem;
+        }
+
+        .template-modal .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .template-field-label {
+            font-weight: 700;
+            font-size: 1.05rem;
+            color: #111827;
+            margin-bottom: 0.4rem;
+        }
+
+        .template-control {
+            min-height: 46px;
+            border-radius: 10px;
+            border: 1px solid #d6dce5;
+            padding: 0.55rem 0.8rem;
+        }
+
+        .template-help {
+            margin-top: 0.35rem;
+            display: inline-block;
+        }
+
+        .template-switch-row {
+            padding-top: 0.2rem;
+        }
+
+        .template-switch-row .custom-control-label {
+            font-size: 1.05rem;
+            font-weight: 600;
+        }
+
+        .template-modal .modal-footer {
+            padding: 0.9rem 1.2rem;
+            border-top: 1px solid #e4e8ef;
+        }
+
+        .template-modal .modal-footer .btn {
+            min-width: 90px;
+        }
+    </style>
     <script>
+        function ensureTypeOption(selectElement, value) {
+            if (!selectElement || !value) {
+                return;
+            }
+
+            const hasOption = Array.from(selectElement.options).some((option) => option.value === value);
+            if (!hasOption) {
+                const option = document.createElement('option');
+                option.value = value;
+                option.text = value + ' (Custom)';
+                selectElement.appendChild(option);
+            }
+        }
+
         $(document).on('click', '.edit-template-btn', function () {
             const id = $(this).data('id');
             const name = $(this).data('name');
@@ -167,6 +271,8 @@
             const isActive = String($(this).data('is-active')) === '1';
 
             $('#edit_name').val(name);
+            const editTypeSelect = document.getElementById('edit_type');
+            ensureTypeOption(editTypeSelect, type);
             $('#edit_type').val(type);
             $('#edit_subject').val(subject);
             $('#edit_is_active').prop('checked', isActive);

@@ -298,6 +298,14 @@
         const accentColorText = document.getElementById('accent_color_text');
         const accentColorDefaultBtn = document.getElementById('accent_color_default_btn');
         const defaultAccentColor = @json($defaultAccentColor);
+        const stripeBackgroundColorInput = document.getElementById('stripe_background_color');
+        const stripeBackgroundColorText = document.getElementById('stripe_background_color_text');
+        const stripeBackgroundColorDefaultBtn = document.getElementById('stripe_background_color_default_btn');
+        const defaultStripeBackgroundColor = @json($defaultStripeBackgroundColor);
+        const stripeButtonColorInput = document.getElementById('stripe_button_color');
+        const stripeButtonColorText = document.getElementById('stripe_button_color_text');
+        const stripeButtonColorDefaultBtn = document.getElementById('stripe_button_color_default_btn');
+        const defaultStripeButtonColor = @json($accentColor);
         const settingsForm = document.querySelector('form[action="{{ $formAction }}"]');
         const accentColorPattern = /^#[0-9A-F]{6}$/;
 
@@ -348,6 +356,34 @@
             }
         }
 
+        function initHexColorField(colorInput, colorTextInput, defaultButton, defaultValue) {
+            if (!colorInput || !colorTextInput) {
+                return;
+            }
+
+            colorInput.addEventListener('input', function () {
+                colorTextInput.value = this.value.toUpperCase();
+            });
+
+            colorTextInput.addEventListener('input', function () {
+                const normalized = normalizeAccentColor(this.value);
+                if (normalized) {
+                    colorInput.value = normalized;
+                    colorTextInput.value = normalized;
+                }
+            });
+
+            if (defaultButton) {
+                defaultButton.addEventListener('click', function () {
+                    colorInput.value = defaultValue;
+                    colorTextInput.value = defaultValue;
+                });
+            }
+        }
+
+        initHexColorField(stripeBackgroundColorInput, stripeBackgroundColorText, stripeBackgroundColorDefaultBtn, defaultStripeBackgroundColor);
+        initHexColorField(stripeButtonColorInput, stripeButtonColorText, stripeButtonColorDefaultBtn, defaultStripeButtonColor);
+
         const shopAccessTypeInput = document.getElementById('shop_access_type');
         const shopAccessPassWrap = document.getElementById('shop_access_pass_wrap');
         const shopAccessPassStatus = document.getElementById('shop_access_pass_status');
@@ -392,6 +428,33 @@
                 if (!hasAnyPaymentModeSelected) {
                     event.preventDefault();
                     alert('Please select at least one payment mode.');
+                    return;
+                }
+
+                const stripeBgNormalized = normalizeAccentColor(stripeBackgroundColorText ? stripeBackgroundColorText.value : '');
+                if (stripeBackgroundColorInput && stripeBackgroundColorText && !stripeBgNormalized) {
+                    event.preventDefault();
+                    alert('Please enter a valid Stripe background color in HEX format, for example: #FFFFFF');
+                    stripeBackgroundColorText.focus();
+                    return;
+                }
+
+                if (stripeBackgroundColorInput && stripeBackgroundColorText && stripeBgNormalized) {
+                    stripeBackgroundColorInput.value = stripeBgNormalized;
+                    stripeBackgroundColorText.value = stripeBgNormalized;
+                }
+
+                const stripeButtonNormalized = normalizeAccentColor(stripeButtonColorText ? stripeButtonColorText.value : '');
+                if (stripeButtonColorInput && stripeButtonColorText && !stripeButtonNormalized) {
+                    event.preventDefault();
+                    alert('Please enter a valid Stripe button color in HEX format, for example: #FFC61A');
+                    stripeButtonColorText.focus();
+                    return;
+                }
+
+                if (stripeButtonColorInput && stripeButtonColorText && stripeButtonNormalized) {
+                    stripeButtonColorInput.value = stripeButtonNormalized;
+                    stripeButtonColorText.value = stripeButtonNormalized;
                 }
             });
         }

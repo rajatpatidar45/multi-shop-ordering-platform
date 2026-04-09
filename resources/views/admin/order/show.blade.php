@@ -12,6 +12,19 @@
             'cancelled' => 'danger',
             default => 'primary',
         };
+        $statusUpdateRoute = $currentShop
+            ? route('admin.shop.order.status.update', [$shopRouteValue, $order])
+            : route('order.status.update', $order);
+        $statusOptions = [
+            'new' => 'New',
+            'pending' => 'Pending',
+            'confirmed' => 'Confirmed',
+            'processing' => 'Processing',
+            'preparing' => 'Preparing',
+            'ready' => 'Ready',
+            'completed' => 'Completed',
+            'cancelled' => 'Cancelled',
+        ];
 
         $pickupDateTime = $order->pickup_info ?: 'Pickup info not provided';
         $pickupLocation = null;
@@ -253,6 +266,17 @@
             align-items: center;
             justify-content: flex-end;
             gap: 10px;
+        }
+
+        .order-status-form {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-right: 6px;
+        }
+
+        .order-status-select {
+            min-width: 160px;
         }
 
         .btn-back {
@@ -512,6 +536,17 @@
             .order-header-right {
                 width: 100%;
                 justify-content: space-between;
+                flex-wrap: wrap;
+            }
+
+            .order-status-form {
+                margin-right: 0;
+                width: 100%;
+            }
+
+            .order-status-select {
+                min-width: 1px;
+                flex: 1 1 auto;
             }
 
             .order-meta-row,
