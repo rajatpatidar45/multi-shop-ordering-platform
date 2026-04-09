@@ -165,7 +165,6 @@ type OrderCartItemCardProps = {
   formatCurrency: (amount: number) => string;
   getCartItemLineTotal: (item: CartItem) => number;
   getProductExtras: (item: CartItem) => ProductExtraGroup[];
-  setSelectedItemId: (itemId: []) => void;
 };
 
 function OrderCartItemCard({
@@ -176,7 +175,6 @@ function OrderCartItemCard({
   formatCurrency,
   getCartItemLineTotal,
   getProductExtras,
-  setSelectedItemId,
 }: OrderCartItemCardProps) {
   const [openDropdownGroupIndex, setOpenDropdownGroupIndex] = useState<number | null>(null);
   const dropdownContainerRefs = useRef<Record<number, HTMLDivElement | null>>({});
@@ -1013,28 +1011,58 @@ const OrderCheckoutForm = ({
           <div>
             <p className="block text-sm font-semibold text-foreground mb-2">Betaalmethode</p>
             <div className="space-y-2">
-              <label className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="payment_mode"
-                  value={PAYMENT_MODE_NORMAL}
-                  checked={selectedPaymentMode === PAYMENT_MODE_NORMAL}
-                  onChange={() => setSelectedPaymentMode(PAYMENT_MODE_NORMAL)}
-                  className="h-4 w-4 accent-[var(--color-primary)]"
-                />
-                <span className="text-sm text-foreground">Bestellen zonder online betaling</span>
-              </label>
-              <label className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="payment_mode"
-                  value={PAYMENT_MODE_STRIPE}
-                  checked={selectedPaymentMode === PAYMENT_MODE_STRIPE}
-                  onChange={() => setSelectedPaymentMode(PAYMENT_MODE_STRIPE)}
-                  className="h-4 w-4 accent-[var(--color-primary)]"
-                />
-                <span className="text-sm text-foreground">Online betalen met Stripe</span>
-              </label>
+              {[
+                {
+                  value: PAYMENT_MODE_NORMAL,
+                  label: "Bestellen zonder online betaling",
+                },
+                {
+                  value: PAYMENT_MODE_STRIPE,
+                  label: "Online betalen met Stripe",
+                },
+              ]
+                .filter((option) => availablePaymentModes.includes(option.value))
+                .map((option) => {
+                  const isChecked = selectedPaymentMode === option.value;
+
+                  return (
+                    <label
+                      key={option.value}
+                      onClick={() => setSelectedPaymentMode(option.value)}
+                      className={`flex items-center gap-2.5 rounded-xl border p-2 cursor-pointer text-xs transition ${
+                        isChecked ? "border-primary bg-primary/5 shadow-sm" : "border-border hover:border-primary/30"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={isChecked}
+                        onClick={() => setSelectedPaymentMode(option.value)}
+                        className="peer h-4 w-4 shrink-0 border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-full"
+                      >
+                        {isChecked && (
+                          <span className="flex h-4 w-4 items-center bg-primary justify-center text-current pointer-events-none rounded-full">
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="24"
+                              height="24"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="h-3 w-3 text-black"
+                            >
+                              <path d="M20 6 9 17l-5-5" />
+                            </svg>
+                          </span>
+                        )}
+                      </button>
+                      <span className="flex-1 text-sm text-foreground font-medium">{option.label}</span>
+                    </label>
+                  );
+                })}
             </div>
           </div>
         ) : null}
