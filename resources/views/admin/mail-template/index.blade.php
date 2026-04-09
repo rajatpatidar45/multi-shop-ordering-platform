@@ -16,11 +16,11 @@
     @endphp
     <section class="section">
         <div class="wrapper p-4">
-            <div class="container">
+            <div class="container-fluid">
                 <div class="card">
-                    <div class="card-header d-flex justify-content-between align-items-center">
+                    <div class="card-header d-flex justify-content-between align-items-center position-relative">
                         <h5 class="card-title mb-0">Mail Templates</h5>
-                        <button type="button" class="btn btn-primary btn-sm" data-toggle="modal" data-target="#createTemplateModal">
+                        <button type="button" class="btn btn-primary btn-sm position-absolute right-20" data-toggle="modal" data-target="#createTemplateModal">
                             Create Template
                         </button>
                     </div>

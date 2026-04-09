@@ -135,9 +135,9 @@
             function sectionTemplate(index) {
                 return `
                     <div class="card mb-3 legal-section-card" data-index="${index}">
-                        <div class="card-header d-flex justify-content-between align-items-center">
+                        <div class="card-header d-flex justify-content-between position-relative align-items-center">
                             <strong>Section ${index + 1}</strong>
-                            <button type="button" class="btn btn-danger btn-sm remove-legal-section">Remove</button>
+                            <button type="button" class="btn btn-danger btn-sm remove-legal-section position-absolute" style="right: 22px;">Remove</button>
                         </div>
                         <div class="card-body">
                             <div class="form-group">
