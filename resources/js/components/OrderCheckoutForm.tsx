@@ -98,6 +98,24 @@ function toYmd(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
+function buildStripeReturnUrls() {
+  const currentUrl = new URL(window.location.href);
+  const shopId = currentUrl.searchParams.get("shop_id");
+
+  const successUrl = new URL("/thank-you", window.location.origin);
+  const cancelUrl = new URL("/payment-cancelled", window.location.origin);
+
+  if (shopId) {
+    successUrl.searchParams.set("shop_id", shopId);
+    cancelUrl.searchParams.set("shop_id", shopId);
+  }
+
+  return {
+    successUrl: successUrl.toString(),
+    cancelUrl: cancelUrl.toString(),
+  };
+}
+
 function buildCalendarCells(monthDate: Date) {
   const year = monthDate.getFullYear();
   const month = monthDate.getMonth();
@@ -632,7 +650,7 @@ const OrderCheckoutForm = ({
       };
     });
 
-    const payload = {
+    const payload: Record<string, unknown> = {
       customer_name: orderFormData.name,
       customer_email: orderFormData.email,
       customer_phone: orderFormData.phone,
@@ -643,6 +661,12 @@ const OrderCheckoutForm = ({
       payment_mode: selectedPaymentMode,
       items: items
     };
+
+    if (selectedPaymentMode === PAYMENT_MODE_STRIPE) {
+      const { successUrl, cancelUrl } = buildStripeReturnUrls();
+      payload.success_url = successUrl;
+      payload.cancel_url = cancelUrl;
+    }
 
     try {
       console.log("Plaats bestelling met data:", payload);

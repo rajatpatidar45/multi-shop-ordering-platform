@@ -12,4 +12,5 @@ Route::middleware(['XssSanitizer','resolve.shop'])->group(function () {
     Route::get('/legal-page',[LegalPageController::class,'showAction']);
     Route::post('/create-checkout-session', [PaymentController::class, 'create']);
     Route::post('/verify-checkout-session', [PaymentController::class, 'verify']);
+    Route::post('/cancel-checkout-session', [PaymentController::class, 'cancel']);
 });

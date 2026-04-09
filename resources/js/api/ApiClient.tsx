@@ -58,6 +58,34 @@ const APIClient = {
             console.error('Error creating order:', error);
             throw error;
         }
+    },
+
+    createCheckoutSessionApi: async (data: any, signal?: AbortSignal) => {
+        try {
+            const url = `${API_BASE_URL}/create-checkout-session`;
+            const response = await axiosInstance.post(url, data, {
+                headers: API_HEADER,
+                signal: signal,
+            });
+            return response.data;
+        } catch (error) {
+            console.error('Error creating Stripe checkout session:', error);
+            throw error;
+        }
+    },
+
+    cancelCheckoutSessionApi: async (data: any, signal?: AbortSignal) => {
+        try {
+            const url = `${API_BASE_URL}/cancel-checkout-session`;
+            const response = await axiosInstance.post(url, data, {
+                headers: API_HEADER,
+                signal: signal,
+            });
+            return response.data;
+        } catch (error) {
+            console.error('Error cancelling Stripe checkout session:', error);
+            throw error;
+        }
     }
 }
 
