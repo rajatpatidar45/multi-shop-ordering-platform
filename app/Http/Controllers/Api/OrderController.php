@@ -34,7 +34,6 @@ class OrderController extends Controller
             'customer_phone' => 'required|string|max:50',
             'pickup_date' => 'nullable|string',
             'pickup_time' => 'nullable|string',
-            'pickup_info' => 'nullable|string',
             'notes' => 'nullable|string',
             'remark' => 'nullable|string',
             'success_url' => 'nullable|url|max:1000',

@@ -1,0 +1,140 @@
+import React from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ShopHomeData } from "../helper/Constant";
+import { ArrowLeftIcon } from "../components/icons";
+
+type ThankYouLocationState = {
+  orderNumber?: string | null;
+};
+
+function ThankYouPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const state = (location.state as ThankYouLocationState | null) ?? null;
+  const queryOrderNumber = new URLSearchParams(location.search).get("order") ?? "";
+  const stateOrderNumber = typeof state?.orderNumber === "string" ? state.orderNumber : "";
+  const orderNumber = stateOrderNumber || queryOrderNumber;
+  const shopData = (ShopHomeData ?? {}) as {
+    name?: string;
+    hero_banner?: string;
+    hero_heading?: string;
+    hero_description?: string;
+    hero_button_text?: string;
+  };
+  const shopName = typeof shopData.name === "string" && shopData.name.trim() ? shopData.name : "onze winkel";
+  const heroBanner = typeof shopData.hero_banner === "string" ? shopData.hero_banner : "";
+  const heroHeading =
+    typeof shopData.hero_heading === "string" && shopData.hero_heading.trim()
+      ? shopData.hero_heading
+      : "Dank je wel voor je bestelling";
+  const heroDescription =
+    typeof shopData.hero_description === "string" && shopData.hero_description.trim()
+      ? shopData.hero_description
+      : `Je bestelling is ontvangen bij ${shopName}.`;
+  const heroButtonText =
+    typeof shopData.hero_button_text === "string" && shopData.hero_button_text.trim()
+      ? shopData.hero_button_text
+      : "Terug naar home";
+
+  const handleScrollToOrder = () => {
+    navigate("/");
+  };
+
+  return (
+    <main className="min-h-screen bg-background">
+       <section className="relative min-h-[35vh] flex items-center overflow-hidden">
+        <div className="absolute inset-0">
+          <img src={heroBanner} alt={shopName} className="w-full h-full object-cover" loading="lazy" />
+          <div className="absolute inset-0 bg-foreground/60" />
+        </div>
+        <div className="relative z-10 container mx-auto px-6 py-16">
+          <div className="max-w-lg home-hero-content">
+            <h1 className="text-3xl md:text-5xl font-extrabold text-white mb-3">{heroHeading}</h1>
+            <p className="text-white/80 mb-6 max-w-md">{heroDescription}</p>
+            {/* <button
+              type="button"
+              onClick={handleScrollToOrder}
+              className="bg-primary hover:bg-accent font-bold px-6 py-3 rounded-xl transition "
+            >
+              {heroButtonText}
+            </button> */}
+          </div>
+        </div>
+      </section>
+
+      <section className="py-10">
+        <div className="container mx-auto px-6">
+          <div className="max-w-2xl mx-auto rounded-2xl border border-border bg-card p-6 md:p-8 shadow-sm">
+            <div className="flex items-start gap-4">
+              <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-6 w-6">
+                  <path
+                    fillRule="evenodd"
+                    d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.004 7.066a1 1 0 0 1-1.42 0L3.29 8.778a1 1 0 1 1 1.415-1.414l4.29 4.292 6.297-6.36a1 1 0 0 1 1.412-.006Z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+              </div>
+
+              <div>
+                <h2 className="text-2xl font-extrabold text-foreground">Je bestelling is bevestigd</h2>
+                <p className="mt-2 text-muted-foreground">
+                  Je ontvangt binnen enkele minuten een bevestiging per e-mail met alle details van je bestelling. Bewaar deze goed zodat je later eenvoudig je bestelling kunt bekijken en volgen.
+                </p>
+              </div>
+            </div>
+
+            {orderNumber ? (
+              <div className="mt-6 rounded-xl border border-border bg-background px-4 py-3">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">Bestelnummer</p>
+                <p className="mt-1 text-lg font-bold text-foreground">{orderNumber}</p>
+              </div>
+            ) : null}
+
+            <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="rounded-xl border border-border bg-background px-4 py-3">
+                <p className="font-semibold text-foreground">Afhaling</p>
+                <p className="text-sm text-muted-foreground mt-1">Je bestelling staat klaar op het gekozen tijdstip.</p>
+              </div>
+              <div className="rounded-xl border border-border bg-background px-4 py-3">
+                <p className="font-semibold text-foreground">Vragen?</p>
+                <p className="text-sm text-muted-foreground mt-1">Neem gerust contact op met het team van {shopName}.</p>
+              </div>
+            </div>
+
+            <div className="mt-7 flex flex-col sm:flex-row gap-3">
+              <Link
+                to="/"
+                className="inline-flex items-center justify-center rounded-xl bg-primary px-6 py-3 font-bold text-black transition hover:bg-accent"
+              >
+                Verder winkelen
+              </Link>
+              
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer className="py-6 border-t border-border bg-background">
+        <div className="container mx-auto px-6">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition">
+              <ArrowLeftIcon className="h-4 w-4" />
+              Terug naar de website
+            </Link>
+            <div className="flex gap-4 text-sm">
+              <Link to="/privacy" className="text-muted-foreground hover:text-foreground transition">
+                Privacy
+              </Link>
+              <Link to="/voorwaarden" className="text-muted-foreground hover:text-foreground transition">
+                Algemene Voorwaarden
+              </Link>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </main>
+  );
+}
+
+export default ThankYouPage;
