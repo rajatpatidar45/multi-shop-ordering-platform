@@ -15,6 +15,11 @@ class ShopResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $paymentModes = $this->paymentModes();
+        $defaultPaymentMode = in_array('normal', $paymentModes, true)
+            ? 'normal'
+            : ($paymentModes[0] ?? 'normal');
+
         return [
             'id' => ApiId::encode($this->id),
             'name' => $this->name,
@@ -24,6 +29,8 @@ class ShopResource extends JsonResource
             'hero_button_text' => $this->hero_button_text,
             'pickup_lead_days' => $this->pickupLeadDays(),
             'accent_color' => $this->accentColor(),
+            'payment_modes' => $paymentModes,
+            'default_payment_mode' => $defaultPaymentMode,
             'categories' => CategoryResource::collection($this->whenLoaded('categories')),
         ];
     }

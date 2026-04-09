@@ -68,10 +68,14 @@ type OrderCheckoutFormProps = {
   pickupRangeHint: string;
   pickupTimeOptions: string[];
   cartTotal: number;
+  paymentModes: string[];
   formatCurrency: (amount: number) => string;
   getCartItemLineTotal: (item: CartItem) => number;
   getProductExtras: (item: CartItem) => ProductExtraGroup[];
 };
+
+const PAYMENT_MODE_NORMAL = "normal";
+const PAYMENT_MODE_STRIPE = "stripe";
 
 const WEEKDAY_LABELS = ["ma", "di", "wo", "do", "vr", "za", "zo"];
 
@@ -428,6 +432,7 @@ const OrderCheckoutForm = ({
   pickupRangeHint,
   pickupTimeOptions,
   cartTotal,
+  paymentModes,
   formatCurrency,
   getCartItemLineTotal,
   getProductExtras,
@@ -442,6 +447,19 @@ const OrderCheckoutForm = ({
   const [isTimeSelectOpen, setIsTimeSelectOpen] = useState(false);
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [orderErrorMessage, setOrderErrorMessage] = useState("");
+  const availablePaymentModes = useMemo(() => {
+    const sanitizedModes = Array.isArray(paymentModes)
+      ? paymentModes
+          .map((mode) => String(mode ?? "").toLowerCase().trim())
+          .filter((mode) => mode === PAYMENT_MODE_NORMAL || mode === PAYMENT_MODE_STRIPE)
+      : [];
+
+    const uniqueModes = Array.from(new Set(sanitizedModes));
+    return uniqueModes.length > 0 ? uniqueModes : [PAYMENT_MODE_NORMAL];
+  }, [paymentModes]);
+  const [selectedPaymentMode, setSelectedPaymentMode] = useState<string>(
+    availablePaymentModes.includes(PAYMENT_MODE_NORMAL) ? PAYMENT_MODE_NORMAL : availablePaymentModes[0],
+  );
   const datePickerRef = useRef<HTMLDivElement | null>(null);
   const timeSelectRef = useRef<HTMLDivElement | null>(null);
 
@@ -505,6 +523,16 @@ const OrderCheckoutForm = ({
       document.removeEventListener("keydown", handleEscape);
     };
   }, [isTimeSelectOpen]);
+
+  useEffect(() => {
+    if (availablePaymentModes.includes(selectedPaymentMode)) {
+      return;
+    }
+
+    setSelectedPaymentMode(
+      availablePaymentModes.includes(PAYMENT_MODE_NORMAL) ? PAYMENT_MODE_NORMAL : availablePaymentModes[0],
+    );
+  }, [availablePaymentModes, selectedPaymentMode]);
 
   const calendarCells = useMemo(() => buildCalendarCells(calendarMonth), [calendarMonth]);
   const calendarRows = useMemo(() => {
@@ -612,6 +640,7 @@ const OrderCheckoutForm = ({
       pickup_time: orderFormData.pickupTime,
       pickup_info: '', // Add if you have this field
       notes: orderFormData.note,
+      payment_mode: selectedPaymentMode,
       items: items
     };
 
@@ -934,6 +963,36 @@ const OrderCheckoutForm = ({
           />
         </div>
 
+        {availablePaymentModes.length > 1 ? (
+          <div>
+            <p className="block text-sm font-semibold text-foreground mb-2">Betaalmethode</p>
+            <div className="space-y-2">
+              <label className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="payment_mode"
+                  value={PAYMENT_MODE_NORMAL}
+                  checked={selectedPaymentMode === PAYMENT_MODE_NORMAL}
+                  onChange={() => setSelectedPaymentMode(PAYMENT_MODE_NORMAL)}
+                  className="h-4 w-4 accent-[var(--color-primary)]"
+                />
+                <span className="text-sm text-foreground">Bestellen zonder online betaling</span>
+              </label>
+              <label className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="payment_mode"
+                  value={PAYMENT_MODE_STRIPE}
+                  checked={selectedPaymentMode === PAYMENT_MODE_STRIPE}
+                  onChange={() => setSelectedPaymentMode(PAYMENT_MODE_STRIPE)}
+                  className="h-4 w-4 accent-[var(--color-primary)]"
+                />
+                <span className="text-sm text-foreground">Online betalen met Stripe</span>
+              </label>
+            </div>
+          </div>
+        ) : null}
+
         <p className="text-xs text-muted-foreground text-center">Bestellingen zijn niet annuleerbaar na betaling.</p>
         {orderErrorMessage ? (
           <p className="text-sm text-red-600 text-center">{orderErrorMessage}</p>
@@ -944,7 +1003,11 @@ const OrderCheckoutForm = ({
           className="w-full bg-primary hover:bg-accent font-bold py-3 rounded-lg transition disabled:opacity-60 flex items-center justify-center gap-2"
           disabled={isPlacingOrder}
         >
-          {isPlacingOrder ? "Bestelling plaatsen..." : `Afrekenen - ${formatCurrency(cartTotal)}`}
+          {isPlacingOrder
+            ? "Bestelling plaatsen..."
+            : `${
+                selectedPaymentMode === PAYMENT_MODE_STRIPE ? "Verder naar betaling" : "Bestelling plaatsen"
+              } - ${formatCurrency(cartTotal)}`}
         </button>
       </form>
     </div>

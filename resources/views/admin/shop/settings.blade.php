@@ -260,6 +260,24 @@
             border-color: #dbe3ee;
             padding: 14px;
         }
+
+        .payment-mode-group .form-check {
+            display: flex;
+            align-items: center;
+            min-height: 1.5rem;
+        }
+
+        .payment-mode-group .form-check-input {
+            margin-top: 0;
+            margin-right: 0.55rem;
+            position: static;
+            flex-shrink: 0;
+        }
+
+        .payment-mode-group .form-check-label {
+            margin-bottom: 0;
+            line-height: 1.35;
+        }
     </style>
     <script>
         function previewImage(inputId, imgId) {
@@ -333,7 +351,8 @@
         const shopAccessTypeInput = document.getElementById('shop_access_type');
         const shopAccessPassWrap = document.getElementById('shop_access_pass_wrap');
         const shopAccessPassStatus = document.getElementById('shop_access_pass_status');
-        const paymentModeInput = document.getElementById('payment_mode');
+        const paymentModeStripeInput = document.getElementById('payment_mode_stripe');
+        const paymentModeCheckboxes = document.querySelectorAll('.payment-mode-checkbox');
         const stripePaymentWrap = document.querySelector('.payment-stripe-wrap');
 
         function toggleShopPassVisibility() {
@@ -354,17 +373,27 @@
         }
 
         function toggleStripeFields() {
-            if (!paymentModeInput || !stripePaymentWrap) {
+            if (!paymentModeStripeInput || !stripePaymentWrap) {
                 return;
             }
 
-            const isStripe = paymentModeInput.value === 'stripe';
+            const isStripe = paymentModeStripeInput.checked;
             stripePaymentWrap.style.display = isStripe ? '' : 'none';
         }
 
-        if (paymentModeInput) {
-            paymentModeInput.addEventListener('change', toggleStripeFields);
+        if (paymentModeStripeInput) {
+            paymentModeStripeInput.addEventListener('change', toggleStripeFields);
             toggleStripeFields();
+        }
+
+        if (settingsForm) {
+            settingsForm.addEventListener('submit', function (event) {
+                const hasAnyPaymentModeSelected = Array.from(paymentModeCheckboxes).some((checkbox) => checkbox.checked);
+                if (!hasAnyPaymentModeSelected) {
+                    event.preventDefault();
+                    alert('Please select at least one payment mode.');
+                }
+            });
         }
     </script>
 @endsection

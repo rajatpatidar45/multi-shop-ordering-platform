@@ -19,5 +19,6 @@ class AppSettingKeys
     public const DEFAULT_SHOP_ACCESS_TYPE = self::SHOP_ACCESS_PUBLIC;
     public const SHOP_PAYMENT_MODE_NORMAL = 'normal';
     public const SHOP_PAYMENT_MODE_STRIPE = 'stripe';
+    public const SHOP_PAYMENT_MODE_BOTH = 'both';
     public const DEFAULT_SHOP_PAYMENT_MODE = self::SHOP_PAYMENT_MODE_NORMAL;
 }
