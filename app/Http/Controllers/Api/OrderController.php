@@ -39,7 +39,7 @@ class OrderController extends Controller
             $request->all(),
             [
                 'customer_name' => 'required|string|max:255',
-                'customer_email' => 'required|email|max:255',
+                'customer_email' => 'required|email:rfc,dns|max:255|',
                 'customer_phone' => 'required|string|max:50',
                 'pickup_date' => 'required|string',
                 'pickup_time' => 'required|string',
