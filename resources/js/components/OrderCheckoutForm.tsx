@@ -19,6 +19,9 @@ type OrderFormData = {
   note: string;
 };
 
+type OrderFormField = keyof OrderFormData;
+type OrderFormFieldErrors = Partial<Record<OrderFormField, string>>;
+
 type ExtraSelection = {
   groupIndex: number;
   valueIndex: number;
@@ -133,6 +136,64 @@ function getFirstApiValidationMessage(errors: unknown): string | null {
   }
 
   return null;
+}
+
+const API_FIELD_TO_FORM_FIELD: Record<string, OrderFormField> = {
+  customer_name: "name",
+  customer_email: "email",
+  customer_phone: "phone",
+  pickup_date: "pickupDate",
+  pickup_time: "pickupTime",
+  notes: "note",
+};
+
+function getFirstMessageFromValidationEntry(value: unknown): string | null {
+  if (Array.isArray(value) && typeof value[0] === "string" && value[0].trim() !== "") {
+    return value[0].trim();
+  }
+
+  if (typeof value === "string" && value.trim() !== "") {
+    return value.trim();
+  }
+
+  return null;
+}
+
+function parseOrderApiValidationErrors(errors: unknown): {
+  fieldErrors: OrderFormFieldErrors;
+  nonFieldMessage: string | null;
+} {
+  if (!errors || typeof errors !== "object") {
+    return {
+      fieldErrors: {},
+      nonFieldMessage: null,
+    };
+  }
+
+  const fieldErrors: OrderFormFieldErrors = {};
+  let nonFieldMessage: string | null = null;
+
+  Object.entries(errors as Record<string, unknown>).forEach(([apiField, errorValue]) => {
+    const message = getFirstMessageFromValidationEntry(errorValue);
+    if (!message) {
+      return;
+    }
+
+    const formField = API_FIELD_TO_FORM_FIELD[apiField];
+    if (formField && !fieldErrors[formField]) {
+      fieldErrors[formField] = message;
+      return;
+    }
+
+    if (!nonFieldMessage) {
+      nonFieldMessage = message;
+    }
+  });
+
+  return {
+    fieldErrors,
+    nonFieldMessage,
+  };
 }
 
 function buildStripeReturnUrls() {
@@ -499,6 +560,8 @@ const OrderCheckoutForm = ({
   });
   const [isTimeSelectOpen, setIsTimeSelectOpen] = useState(false);
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<OrderFormFieldErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
   const availablePaymentModes = useMemo(() => {
     const sanitizedModes = Array.isArray(paymentModes)
       ? paymentModes
@@ -647,14 +710,28 @@ const OrderCheckoutForm = ({
       return;
     }
 
-    onFieldChange("pickupDate", toYmd(date));
+    handleFormFieldChange("pickupDate", toYmd(date));
     setCalendarMonth(new Date(date.getFullYear(), date.getMonth(), 1));
     setIsDatePickerOpen(false);
   };
 
   const handleTimeSelect = (nextValue: string) => {
-    onFieldChange("pickupTime", nextValue);
+    handleFormFieldChange("pickupTime", nextValue);
     setIsTimeSelectOpen(false);
+  };
+
+  const handleFormFieldChange = (field: OrderFormField, value: string) => {
+    onFieldChange(field, value);
+    setFieldErrors((prev) => {
+      if (!prev[field]) {
+        return prev;
+      }
+
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+    setFormError(null);
   };
 
   const handlePlaceOrder = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -664,6 +741,8 @@ const OrderCheckoutForm = ({
       return;
     }
 
+    setFieldErrors({});
+    setFormError(null);
     setIsPlacingOrder(true);
 
     // Transform cart items into API format
@@ -731,9 +810,23 @@ const OrderCheckoutForm = ({
       });
     } catch (error: any) {
       console.error("Fout bij het plaatsen van de bestelling:", error);
-      const apiValidationMessage = getFirstApiValidationMessage(error?.response?.data?.errors);
-      const apiMessage = apiValidationMessage || error?.response?.data?.message;
+      const apiErrors = error?.response?.data?.errors;
+      const { fieldErrors: nextFieldErrors, nonFieldMessage } = parseOrderApiValidationErrors(apiErrors);
+      const hasFieldErrors = Object.keys(nextFieldErrors).length > 0;
+
+      if (hasFieldErrors) {
+        setFieldErrors(nextFieldErrors);
+      }
+
+      const apiValidationMessage = getFirstApiValidationMessage(apiErrors);
+      const apiMessage = nonFieldMessage || apiValidationMessage || error?.response?.data?.message;
       const localizedMessage = translateOrderErrorMessage(apiMessage);
+
+      if (hasFieldErrors && !nonFieldMessage) {
+        return;
+      }
+
+      setFormError(localizedMessage);
       showToast(localizedMessage, "error");
 
       if (localizedMessage === PAYMENT_MODE_NOT_AVAILABLE_MESSAGE) {
@@ -807,10 +900,11 @@ const OrderCheckoutForm = ({
             type="text"
             placeholder="Volledige naam"
             value={orderFormData.name}
-            onChange={(event) => onFieldChange("name", event.target.value)}
+            onChange={(event) => handleFormFieldChange("name", event.target.value)}
             className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
             
           />
+          {fieldErrors.name ? <p className="mt-1 text-sm text-red-500">{fieldErrors.name}</p> : null}
         </div>
 
         <div>
@@ -822,10 +916,11 @@ const OrderCheckoutForm = ({
             type="email"
             placeholder="jouw@email.be"
             value={orderFormData.email}
-            onChange={(event) => onFieldChange("email", event.target.value)}
+            onChange={(event) => handleFormFieldChange("email", event.target.value)}
             className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
             
           />
+          {fieldErrors.email ? <p className="mt-1 text-sm text-red-500">{fieldErrors.email}</p> : null}
         </div>
 
         <div>
@@ -837,10 +932,11 @@ const OrderCheckoutForm = ({
             type="tel"
             placeholder="+32 ..."
             value={orderFormData.phone}
-            onChange={(event) => onFieldChange("phone", event.target.value)}
+            onChange={(event) => handleFormFieldChange("phone", event.target.value)}
             className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
             
           />
+          {fieldErrors.phone ? <p className="mt-1 text-sm text-red-500">{fieldErrors.phone}</p> : null}
         </div>
 
         <div>
@@ -864,7 +960,7 @@ const OrderCheckoutForm = ({
             <input
               id="order-pickup-date"
               value={orderFormData.pickupDate}
-              onChange={(event) => onFieldChange("pickupDate", event.target.value)}
+              onChange={(event) => handleFormFieldChange("pickupDate", event.target.value)}
               
               tabIndex={-1}
               className="sr-only"
@@ -965,6 +1061,7 @@ const OrderCheckoutForm = ({
               </div>
             )}
           </div>
+          {fieldErrors.pickupDate ? <p className="mt-1 text-sm text-red-500">{fieldErrors.pickupDate}</p> : null}
         </div>
 
         <div>
@@ -994,7 +1091,7 @@ const OrderCheckoutForm = ({
             <select
               id="order-pickup-time"
               value={orderFormData.pickupTime}
-              onChange={(event) => onFieldChange("pickupTime", event.target.value)}
+              onChange={(event) => handleFormFieldChange("pickupTime", event.target.value)}
               tabIndex={-1}
               aria-hidden="true"
               className="sr-only"
@@ -1037,6 +1134,7 @@ const OrderCheckoutForm = ({
               </div>
             )}
           </div>
+          {fieldErrors.pickupTime ? <p className="mt-1 text-sm text-red-500">{fieldErrors.pickupTime}</p> : null}
         </div>
 
         <div>
@@ -1048,9 +1146,10 @@ const OrderCheckoutForm = ({
             placeholder="Bijv. 'Graag een kaartje met Gelukkige Verjaardag'"
             rows={2}
             value={orderFormData.note}
-            onChange={(event) => onFieldChange("note", event.target.value)}
+            onChange={(event) => handleFormFieldChange("note", event.target.value)}
             className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
           />
+          {fieldErrors.note ? <p className="mt-1 text-sm text-red-500">{fieldErrors.note}</p> : null}
         </div>
 
         {availablePaymentModes.length > 1 ? (
@@ -1114,6 +1213,7 @@ const OrderCheckoutForm = ({
         ) : null}
 
         <p className="text-xs text-muted-foreground text-center">Bestellingen zijn niet annuleerbaar na betaling.</p>
+        {formError ? <p className="text-sm text-red-500 text-center">{formError}</p> : null}
         <button
           type="submit"
           className="w-full bg-primary hover:bg-accent font-bold py-3 rounded-lg transition disabled:opacity-60 flex items-center justify-center gap-2"
