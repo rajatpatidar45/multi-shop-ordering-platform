@@ -7,6 +7,7 @@ use App\Http\Traits\ApiResponserTrait;
 use App\Interfaces\ShopLegalPageRepositoryInterface;
 use App\Models\Shop;
 use App\Models\ShopLegalPage;
+use App\Services\ValidationMessageService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Validator;
@@ -16,15 +17,20 @@ class LegalPageController extends Controller
     use ApiResponserTrait;
 
     public function __construct(
-        private readonly ShopLegalPageRepositoryInterface $shopLegalPageRepository
+        private readonly ShopLegalPageRepositoryInterface $shopLegalPageRepository,
+        private readonly ValidationMessageService $validationMessageService
     ) {
     }
 
     public function showAction(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'type' => 'required|string|in:' . implode(',', ShopLegalPage::types()),
-        ]);
+        $validator = Validator::make(
+            $request->all(),
+            [
+                'type' => 'required|string|in:' . implode(',', ShopLegalPage::types()),
+            ],
+            $this->validationMessageService->getFieldRuleMessages()
+        );
 
         if ($validator->fails()) {
             return $this->errorResponse('Request failed', $validator->errors()->toArray(), Response::HTTP_UNPROCESSABLE_ENTITY);

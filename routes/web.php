@@ -11,6 +11,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ShopAccessController;
 use App\Http\Controllers\ShopMailTemplateController;
 use App\Http\Controllers\ShopLegalPageController;
+use App\Http\Controllers\ValidationMessageController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use App\Models\Product;
@@ -41,6 +42,13 @@ Route::get('/login', function () {
             Route::post('/store',[AdminController::class,'storeAction'])->name('auth-user.store');
             Route::post('/update',[AdminController::class,'updateAction'])->name('auth-user.update');
             Route::delete('/{id}/delete',[AdminController::class,'deleteAction'])->name('auth-user.delete');
+        });
+
+        Route::prefix('validation-messages')->middleware('super.admin')->group(function () {
+            Route::get('/', [ValidationMessageController::class, 'index'])->name('validation-message.index');
+            Route::post('/store', [ValidationMessageController::class, 'store'])->name('validation-message.store');
+            Route::post('/{validationMessage}/update', [ValidationMessageController::class, 'update'])->name('validation-message.update');
+            Route::delete('/{validationMessage}/delete', [ValidationMessageController::class, 'destroy'])->name('validation-message.delete');
         });
 
         Route::prefix('shop')->group(function () {

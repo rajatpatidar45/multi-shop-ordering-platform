@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\SubCategoryResource;
 use App\Http\Traits\ApiResponserTrait;
 use App\Interfaces\SubCategoryRepositoryInterface;
+use App\Services\ValidationMessageService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Validator;
@@ -15,19 +16,28 @@ class SubCategoryController extends Controller
 {
     use ApiResponserTrait;
     private SubCategoryRepositoryInterface $subCategoryRepository;
+    private ValidationMessageService $validationMessageService;
 
-    public function __construct(SubCategoryRepositoryInterface $subCategoryRepository)
+    public function __construct(
+        SubCategoryRepositoryInterface $subCategoryRepository,
+        ValidationMessageService $validationMessageService
+    )
     {
         $this->subCategoryRepository = $subCategoryRepository;
+        $this->validationMessageService = $validationMessageService;
     }
 
     public function indexAction(Request $request)
     {
         $idRule = config('api.encrypt_ids') ? 'required|string' : 'required|integer|exists:categories,id';
 
-        $validator = Validator::make($request->all(), [
-            'category_id' => $idRule,
-        ]);
+        $validator = Validator::make(
+            $request->all(),
+            [
+                'category_id' => $idRule,
+            ],
+            $this->validationMessageService->getFieldRuleMessages()
+        );
         if ($validator->fails()) {
             return $this->errorResponse("Request Failed", $validator->errors()->toArray(), Response::HTTP_UNPROCESSABLE_ENTITY);
         }
