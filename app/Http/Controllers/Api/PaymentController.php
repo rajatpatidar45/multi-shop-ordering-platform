@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponserTrait;
 use App\Models\Shop;
 use App\Services\OrderService;
+use App\Services\ValidationMessageService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Validator;
@@ -17,17 +18,22 @@ class PaymentController extends Controller
     use ApiResponserTrait;
 
     public function __construct(
-        private readonly OrderService $orderService
+        private readonly OrderService $orderService,
+        private readonly ValidationMessageService $validationMessageService
     ) {
     }
 
     public function create(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'order_number' => 'required|string|max:255',
-            'success_url' => 'nullable|url|max:1000',
-            'cancel_url' => 'nullable|url|max:1000',
-        ]);
+        $validator = Validator::make(
+            $request->all(),
+            [
+                'order_number' => 'required|string|max:255',
+                'success_url' => 'nullable|url|max:1000',
+                'cancel_url' => 'nullable|url|max:1000',
+            ],
+            $this->validationMessageService->getFieldRuleMessages()
+        );
 
         if ($validator->fails()) {
             return $this->errorResponse('Request failed', $validator->errors()->toArray(), Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -54,10 +60,14 @@ class PaymentController extends Controller
 
     public function verify(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'checkout_session_id' => 'nullable|required_without:order_number|string|max:255',
-            'order_number' => 'nullable|required_without:checkout_session_id|string|max:255',
-        ]);
+        $validator = Validator::make(
+            $request->all(),
+            [
+                'checkout_session_id' => 'nullable|required_without:order_number|string|max:255',
+                'order_number' => 'nullable|required_without:checkout_session_id|string|max:255',
+            ],
+            $this->validationMessageService->getFieldRuleMessages()
+        );
 
         if ($validator->fails()) {
             return $this->errorResponse('Request failed', $validator->errors()->toArray(), Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -88,9 +98,13 @@ class PaymentController extends Controller
 
     public function cancel(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'order_number' => 'required|string|max:255',
-        ]);
+        $validator = Validator::make(
+            $request->all(),
+            [
+                'order_number' => 'required|string|max:255',
+            ],
+            $this->validationMessageService->getFieldRuleMessages()
+        );
 
         if ($validator->fails()) {
             return $this->errorResponse('Request failed', $validator->errors()->toArray(), Response::HTTP_UNPROCESSABLE_ENTITY);

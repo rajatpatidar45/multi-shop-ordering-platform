@@ -116,6 +116,25 @@ function translateOrderErrorMessage(message: unknown): string {
   return normalizedMessage;
 }
 
+function getFirstApiValidationMessage(errors: unknown): string | null {
+  if (!errors || typeof errors !== "object") {
+    return null;
+  }
+
+  const candidates = Object.values(errors as Record<string, unknown>);
+  for (const candidate of candidates) {
+    if (Array.isArray(candidate) && typeof candidate[0] === "string" && candidate[0].trim() !== "") {
+      return candidate[0].trim();
+    }
+
+    if (typeof candidate === "string" && candidate.trim() !== "") {
+      return candidate.trim();
+    }
+  }
+
+  return null;
+}
+
 function buildStripeReturnUrls() {
   const currentUrl = new URL(window.location.href);
   const shopId = currentUrl.searchParams.get("shop_id");
@@ -495,6 +514,8 @@ const OrderCheckoutForm = ({
   );
   const datePickerRef = useRef<HTMLDivElement | null>(null);
   const timeSelectRef = useRef<HTMLDivElement | null>(null);
+  const formStartedAtRef = useRef<number>(Date.now());
+  const [honeypotField, setHoneypotField] = useState("");
 
   const totalCartQuantity = useMemo(
     () => cartItems.reduce((sum, item) => sum + Number(item?.quantity ?? 0), 0),
@@ -673,6 +694,8 @@ const OrderCheckoutForm = ({
       pickup_info: '', // Add if you have this field
       notes: orderFormData.note,
       payment_mode: selectedPaymentMode,
+      hp_field: honeypotField,
+      hp_started_at: formStartedAtRef.current,
       items: items
     };
 
@@ -708,7 +731,8 @@ const OrderCheckoutForm = ({
       });
     } catch (error: any) {
       console.error("Fout bij het plaatsen van de bestelling:", error);
-      const apiMessage = error?.response?.data?.message;
+      const apiValidationMessage = getFirstApiValidationMessage(error?.response?.data?.errors);
+      const apiMessage = apiValidationMessage || error?.response?.data?.message;
       const localizedMessage = translateOrderErrorMessage(apiMessage);
       showToast(localizedMessage, "error");
 
@@ -752,6 +776,28 @@ const OrderCheckoutForm = ({
       </div>
 
       <form className="space-y-4" onSubmit={handlePlaceOrder}>
+        <div
+          style={{
+            position: "absolute",
+            left: "-9999px",
+            width: "1px",
+            height: "1px",
+            overflow: "hidden",
+          }}
+          aria-hidden="true"
+        >
+          <label htmlFor="order-website">Website</label>
+          <input
+            id="order-website"
+            type="text"
+            name="website"
+            tabIndex={-1}
+            autoComplete="off"
+            value={honeypotField}
+            onChange={(event) => setHoneypotField(event.target.value)}
+          />
+        </div>
+
         <div>
           <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-name">
             Naam
@@ -763,7 +809,7 @@ const OrderCheckoutForm = ({
             value={orderFormData.name}
             onChange={(event) => onFieldChange("name", event.target.value)}
             className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-            required
+            
           />
         </div>
 
@@ -778,7 +824,7 @@ const OrderCheckoutForm = ({
             value={orderFormData.email}
             onChange={(event) => onFieldChange("email", event.target.value)}
             className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-            required
+            
           />
         </div>
 
@@ -793,7 +839,7 @@ const OrderCheckoutForm = ({
             value={orderFormData.phone}
             onChange={(event) => onFieldChange("phone", event.target.value)}
             className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-            required
+            
           />
         </div>
 
@@ -819,7 +865,7 @@ const OrderCheckoutForm = ({
               id="order-pickup-date"
               value={orderFormData.pickupDate}
               onChange={(event) => onFieldChange("pickupDate", event.target.value)}
-              required
+              
               tabIndex={-1}
               className="sr-only"
             />

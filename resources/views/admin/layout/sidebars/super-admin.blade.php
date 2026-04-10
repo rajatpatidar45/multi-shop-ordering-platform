@@ -30,6 +30,14 @@
             <p class="brand-text font-weight-light">Orders</p>
         </a>
     </li>
+
+    <li class="nav-item">
+        <a href="{{ route('validation-message.index') }}"
+            class="nav-link nav-tab {{ str_starts_with($currentRouteName, 'validation-message.') ? 'active' : '' }}">
+            <i class="nav-icon fa fa-check-circle" style="font-size: 0.8rem;"></i>
+            <p class="brand-text font-weight-light">Validation Messages</p>
+        </a>
+    </li>
 @else
     @php
         $isMainCategoryRoute = str_starts_with($currentRouteName, 'category.') || str_contains($currentRouteName, 'admin.shop.category.');
@@ -89,6 +97,14 @@
             class="nav-link nav-tab {{ str_contains($currentRouteName, 'admin.shop.settings') ? 'active' : '' }}">
             <i class="nav-icon fa fa-cog" style="font-size: 0.8rem;"></i>
             <p class="brand-text font-weight-light">App Setting</p>
+        </a>
+    </li>
+
+    <li class="nav-item">
+        <a href="{{ route('validation-message.index') }}"
+            class="nav-link nav-tab {{ str_starts_with($currentRouteName, 'validation-message.') ? 'active' : '' }}">
+            <i class="nav-icon fa fa-check-circle" style="font-size: 0.8rem;"></i>
+            <p class="brand-text font-weight-light">Validation Messages</p>
         </a>
     </li>
 

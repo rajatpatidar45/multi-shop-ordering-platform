@@ -36,8 +36,6 @@
                                                     <div class="form-group">
                                                         <label for="domain_url" class="form-label">Domain URL</label>
                                                         <input type="url" class="form-control" id="domain_url" name="domain_url" value="{{ old('domain_url') }}" placeholder="https://shop.example.com" required>
-                                                        <small class="form-text text-muted">Paste full URL. Routing is matched by host only.</small>
-                                                        <small class="form-text text-warning">Warning: Changing this URL affects customer access to the website. Update carefully (DNS/SSL) before saving.</small>
                                                         @error('domain_url')<span class="error">{{ $message }}</span>@enderror
                                                     </div>
                                                 </div>
