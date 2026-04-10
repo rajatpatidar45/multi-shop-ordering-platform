@@ -48,7 +48,7 @@ export default function BasketCard({ product, onAddToCart, isSelected, selection
           <img
             src={product.image}
             alt={product.name}
-            className="absolute inset-0 w-full h-full object-cover"
+            className="absolute inset-0 w-full h-full object-cover rounded-lg"
             loading="lazy"
           />
         </button>
@@ -71,7 +71,7 @@ export default function BasketCard({ product, onAddToCart, isSelected, selection
       {showContents && product.contents && (
         <ul className="space-y-1 mt-2">
           {product.contents.map((item, index) => (
-            <li key={index} className="flex gap-2 text-sm text-card-foreground">
+            <li key={index} className="flex gap-2 text-sm text-card-foreground items-center">
               <span className="w-1.5 mt-[6px] h-1.5 rounded-full bg-primary shrink-0"></span>
               {item}
             </li>
