@@ -358,7 +358,7 @@
                                                                         </div>
 
                                                                         <div class="col-sm-12 col-lg-12 col-md-12">
-                                                                            <div class="form-group mb-0">
+                                                                            <div class="form-group">
                                                                                 <label for="stripe_publishable_key" class="form-label">Stripe Publishable Key</label>
                                                                                 <input type="text"
                                                                                     class="form-control"
@@ -369,18 +369,19 @@
                                                                                 @error('stripe_publishable_key')<span class="error">{{ $message }}</span>@enderror
                                                                             </div>
                                                                         </div>
-                                                                    </div>
-                                                                    <div class="col-sm-12 col-lg-12 col-md-12">
-                                                                        <div class="form-group mb-0">
-                                                                            <label for="stripe_secret_key" class="form-label">Stripe Secret Key</label>
-                                                                            <input type="text"
-                                                                                class="form-control"
-                                                                                id="stripe_secret_key"
-                                                                                name="stripe_secret_key"
-                                                                                value="{{ old('stripe_secret_key', $stripeSecretKey) }}"
-                                                                                placeholder="sk_live_...">
-                                                                            @error('stripe_secret_key')<span class="error">{{ $message }}</span>@enderror
-                                                                        </div>
+                                                                   
+                                                                        <div class="col-sm-12 col-lg-12 col-md-12">
+                                                                            <div class="form-group mb-0">
+                                                                                <label for="stripe_secret_key" class="form-label">Stripe Secret Key</label>
+                                                                                <input type="text"
+                                                                                    class="form-control"
+                                                                                    id="stripe_secret_key"
+                                                                                    name="stripe_secret_key"
+                                                                                    value="{{ old('stripe_secret_key', $stripeSecretKey) }}"
+                                                                                    placeholder="sk_live_...">
+                                                                                @error('stripe_secret_key')<span class="error">{{ $message }}</span>@enderror
+                                                                            </div>
+                                                                         </div>
                                                                     </div>
                                                                 </div>
                                                             </div>
