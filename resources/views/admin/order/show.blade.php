@@ -127,27 +127,6 @@
                                 <p class="text-muted mb-0">No items found for this order.</p>
                             @endforelse
                         </div>
-                    </div>
-
-                    <div class="col-lg-7">
-                        <div class="order-card mb-3">
-                            <h3 class="order-section-title">Pickup</h3>
-                            <div class="order-meta-row mb-1">
-                                <i class="far fa-calendar-alt order-meta-icon"></i>
-                                <span>{{ $pickupDateTime }}</span>
-                            </div>
-                            @if($pickupLocation)
-                                <div class="order-meta-row">
-                                    <i class="fas fa-map-marker-alt order-meta-icon"></i>
-                                    <span>{{ $pickupLocation }}</span>
-                                </div>
-                            @endif
-
-                            <hr class="order-sep">
-
-                            <h4 class="item-subheading mb-2">Note</h4>
-                            <p class="mb-0 text-muted">{{ $order->notes ?: 'No note added' }}</p>
-                        </div>
 
                         <div class="order-card mb-3">
                             <h3 class="order-section-title">Payment</h3>
@@ -185,6 +164,27 @@
                                 </div>
                             @endif
                         </div>
+                    </div>
+
+                    <div class="col-lg-7">
+                        <div class="order-card mb-3">
+                            <h3 class="order-section-title">Pickup</h3>
+                            <div class="order-meta-row mb-1">
+                                <i class="far fa-calendar-alt order-meta-icon"></i>
+                                <span>{{ $pickupDateTime }}</span>
+                            </div>
+                            @if($pickupLocation)
+                                <div class="order-meta-row">
+                                    <i class="fas fa-map-marker-alt order-meta-icon"></i>
+                                    <span>{{ $pickupLocation }}</span>
+                                </div>
+                            @endif
+
+                            <hr class="order-sep">
+
+                            <h4 class="item-subheading mb-2">Note</h4>
+                            <p class="mb-0 text-muted">{{ $order->notes ?: 'No note added' }}</p>
+                        </div>
 
                         <div class="order-card mb-3">
                             <h3 class="order-summary-title">Order Summary</h3>
@@ -195,6 +195,7 @@
                                     $baseLineTotal = $basePrice * $quantity;
                                     $extrasPerItem = (float) $item->options->sum('price_impact');
                                     $extrasLineTotal = $extrasPerItem * $quantity;
+                                    $itemLineTotal = $baseLineTotal + $extrasLineTotal;
                                 @endphp
 
                                 <div class="order-summary-item {{ $loop->last ? 'order-summary-item-last' : '' }}">
@@ -231,17 +232,38 @@
                                             <span>Extras total ({{ $quantity }} x {{ $formatCurrency($extrasPerItem) }})</span>
                                             <strong>{{ $formatCurrency($extrasLineTotal) }}</strong>
                                         </div>
+                                        <div class="order-summary-row order-summary-row-emphasis">
+                                            <span>Item total</span>
+                                            <strong>{{ $formatCurrency($itemLineTotal) }}</strong>
+                                        </div>
                                     </div>
                                 </div>
                             @empty
                                 <p class="text-muted mb-0">No items found for this order.</p>
                             @endforelse
 
+                            @php
+                                $itemLineTotals = $order->items->map(function ($item) {
+                                    $quantity = (int) $item->quantity;
+                                    $baseLineTotal = ((float) $item->base_price) * $quantity;
+                                    $extrasLineTotal = ((float) $item->options->sum('price_impact')) * $quantity;
+                                    return $baseLineTotal + $extrasLineTotal;
+                                });
+                                $itemTotalsFormula = $itemLineTotals
+                                    ->map(fn ($amount) => $formatCurrency($amount))
+                                    ->implode(' + ');
+                                $calculatedGrandTotal = (float) $itemLineTotals->sum();
+                            @endphp
+
                             <div class="order-sep"></div>
+
+                            <div class="order-summary-formula">
+                                <span>{{ $itemTotalsFormula ?: $formatCurrency(0) }}</span>
+                            </div>
 
                             <div class="order-summary-total">
                                 <span>Total</span>
-                                <strong>{{ $formatCurrency($order->total_price) }}</strong>
+                                <strong>{{ $formatCurrency($calculatedGrandTotal) }}</strong>
                             </div>
                         </div>
                     </div>
@@ -536,6 +558,14 @@
             font-size: 1.75rem;
             font-weight: 700;
             color: #0f172a;
+        }
+
+        .order-summary-formula {
+            text-align: right;
+            margin-bottom: 0.5rem;
+            color: #475569;
+            font-size: 1.05rem;
+            font-weight: 500;
         }
 
         .order-summary-total strong {

@@ -16,9 +16,6 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(JumboGiftBasketSeeder::class);
-        $this->call(ShopMailTemplateSeeder::class);
-        $this->call(OrderSeeder::class);
         $this->call(ValidationMessageSeeder::class);
 
         $users = [
