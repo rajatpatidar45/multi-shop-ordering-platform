@@ -11,9 +11,10 @@
                     </div>
                     <div class="card-body p-0">
                         <iframe
+                            id="mailTemplatePreviewFrame"
                             title="mail-template-preview"
                             style="width: 100%; min-height: 80vh; border: 0;"
-                            srcdoc="{{ e($content) }}">
+                            srcdoc="">
                         </iframe>
                     </div>
                 </div>
@@ -22,3 +23,15 @@
     </section>
 @endsection
 
+@section('scripts')
+    <script>
+        (function () {
+            const frame = document.getElementById('mailTemplatePreviewFrame');
+            if (!frame) {
+                return;
+            }
+
+            frame.srcdoc = @json($content);
+        })();
+    </script>
+@endsection

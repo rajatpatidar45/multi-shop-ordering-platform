@@ -150,13 +150,16 @@ Route::get('/login', function () {
             });
 
             Route::prefix('mail-templates')->group(function () {
-                Route::get('/', [ShopMailTemplateController::class, 'index'])->name('admin.shop.mail-template.index');
-                Route::post('/store', [ShopMailTemplateController::class, 'store'])->name('admin.shop.mail-template.store');
-                Route::post('/{template}/update', [ShopMailTemplateController::class, 'update'])->name('admin.shop.mail-template.update');
-                Route::get('/{template}/edit', [ShopMailTemplateController::class, 'edit'])->name('admin.shop.mail-template.edit');
-                Route::post('/{template}/update-builder', [ShopMailTemplateController::class, 'updateBuilder'])->name('admin.shop.mail-template.update-builder');
-                Route::get('/{template}/preview', [ShopMailTemplateController::class, 'preview'])->name('admin.shop.mail-template.preview');
-                Route::delete('/{template}/delete', [ShopMailTemplateController::class, 'destroy'])->name('admin.shop.mail-template.delete');
+                Route::get('/', [ShopMailTemplateController::class, 'index'])->name('admin.mail-template.index');
+                Route::post('/store', [ShopMailTemplateController::class, 'store'])->name('admin.mail-template.store');
+                Route::post('/{template}/update', [ShopMailTemplateController::class, 'update'])->name('admin.mail-template.update');
+                Route::get('/{template}/edit', [ShopMailTemplateController::class, 'edit'])->name('admin.mail-template.edit');
+                Route::get('/{template}/gp-data', [ShopMailTemplateController::class, 'gpData'])->name('admin.mail-template.gp-data');
+                Route::post('/{template}/upload-images', [ShopMailTemplateController::class, 'uploadImages'])->name('admin.mail-template.upload');
+                Route::get('/{template}/images', [ShopMailTemplateController::class, 'images'])->name('admin.mail-template.images');
+                Route::post('/{template}/update-builder', [ShopMailTemplateController::class, 'updateBuilder'])->name('admin.mail-template.update-builder');
+                Route::get('/{template}/preview', [ShopMailTemplateController::class, 'preview'])->name('admin.mail-template.preview');
+                Route::delete('/{template}/delete', [ShopMailTemplateController::class, 'destroy'])->name('admin.mail-template.delete');
             });
         });
            

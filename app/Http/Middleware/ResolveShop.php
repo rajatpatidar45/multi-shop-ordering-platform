@@ -12,22 +12,30 @@ class ResolveShop
 {
     public function handle(Request $request, Closure $next): Response
     {
+        $requestHost = strtolower(trim((string) $request->getHost()));
         $shop = null;
 
-        if (app()->environment('production', 'staging')) {
-            $shop = Domain::query()
-                ->with('shop')
-                ->where('domain', $request->getHost())
-                ->first()?->shop;
-        }
+        if ($requestHost !== '') {
+            $shop = Shop::query()
+                ->where('domain_host', $requestHost)
+                ->first();
 
-        if (! $shop && app()->environment('local')) {
-            $localShopId = config('admin.local_shop_id');
-
-            if ($localShopId) {
-                $shop = Shop::query()->find($localShopId);
+            if (! $shop) {
+                // Backward-compatible fallback for environments still using the legacy domains table.
+                $shop = Domain::query()
+                    ->with('shop')
+                    ->whereRaw('LOWER(domain) = ?', [$requestHost])
+                    ->first()?->shop;
             }
         }
+
+        // if (! $shop && app()->environment('local')) {
+        //     $localShopId = config('admin.local_shop_id');
+
+        //     if ($localShopId) {
+        //         $shop = Shop::query()->find($localShopId);
+        //     }
+        // }
 
         if (! $shop) {
             abort(404, 'Shop not found.');

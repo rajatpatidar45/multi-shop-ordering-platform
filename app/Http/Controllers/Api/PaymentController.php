@@ -55,7 +55,8 @@ class PaymentController extends Controller
     public function verify(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'checkout_session_id' => 'required|string|max:255',
+            'checkout_session_id' => 'nullable|required_without:order_number|string|max:255',
+            'order_number' => 'nullable|required_without:checkout_session_id|string|max:255',
         ]);
 
         if ($validator->fails()) {
@@ -65,10 +66,15 @@ class PaymentController extends Controller
         try {
             /** @var Shop $shop */
             $shop = $request->attributes->get('shop');
-            $data = $this->orderService->verifyStripeCheckoutSession(
-                $shop,
-                (string) $validator->validated()['checkout_session_id']
-            );
+            $validated = $validator->validated();
+            $checkoutSessionId = trim((string) ($validated['checkout_session_id'] ?? ''));
+            $orderNumber = trim((string) ($validated['order_number'] ?? ''));
+
+            if ($checkoutSessionId !== '') {
+                $data = $this->orderService->verifyStripeCheckoutSession($shop, $checkoutSessionId);
+            } else {
+                $data = $this->orderService->verifyStripeCheckoutSessionByOrderNumber($shop, $orderNumber);
+            }
         } catch (NotFoundHttpException $exception) {
             return $this->errorResponse($exception->getMessage(), null, Response::HTTP_NOT_FOUND);
         } catch (RuntimeException $exception) {

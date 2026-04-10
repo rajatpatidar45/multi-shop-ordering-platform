@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import APIClient from "../api/ApiClient";
 import { ShopHomeData } from "../helper/Constant";
 import { ArrowLeftIcon } from "../components/icons";
 
@@ -11,9 +12,14 @@ function ThankYouPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const state = (location.state as ThankYouLocationState | null) ?? null;
-  const queryOrderNumber = new URLSearchParams(location.search).get("order") ?? "";
+  const queryParams = new URLSearchParams(location.search);
+  const queryOrderNumber = queryParams.get("order") ?? "";
+  const queryCheckoutSessionId = queryParams.get("checkout_session_id") ?? "";
+  const paymentState = (queryParams.get("payment") ?? "").toLowerCase();
   const stateOrderNumber = typeof state?.orderNumber === "string" ? state.orderNumber : "";
   const orderNumber = stateOrderNumber || queryOrderNumber;
+  const hasVerifiedPayment = useRef(false);
+  const [verificationError, setVerificationError] = useState("");
   const shopData = (ShopHomeData ?? {}) as {
     name?: string;
     hero_banner?: string;
@@ -35,6 +41,32 @@ function ThankYouPage() {
     typeof shopData.hero_button_text === "string" && shopData.hero_button_text.trim()
       ? shopData.hero_button_text
       : "Terug naar home";
+
+  useEffect(() => {
+    if (paymentState !== "success" || hasVerifiedPayment.current) {
+      return;
+    }
+
+    if (!queryCheckoutSessionId && !queryOrderNumber) {
+      return;
+    }
+
+    hasVerifiedPayment.current = true;
+    setVerificationError("");
+
+    const payload = queryCheckoutSessionId
+      ? { checkout_session_id: queryCheckoutSessionId }
+      : { order_number: queryOrderNumber };
+
+    APIClient.verifyCheckoutSessionApi(payload).catch((error) => {
+      const apiMessage = error?.response?.data?.message;
+      setVerificationError(
+        typeof apiMessage === "string" && apiMessage
+          ? apiMessage
+          : "We konden je betaling niet bevestigen. Neem contact op met de winkel."
+      );
+    });
+  }, [paymentState, queryCheckoutSessionId, queryOrderNumber]);
 
   const handleScrollToOrder = () => {
     navigate("/");
@@ -89,6 +121,10 @@ function ThankYouPage() {
                 <p className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">Bestelnummer</p>
                 <p className="mt-1 text-lg font-bold text-foreground">{orderNumber}</p>
               </div>
+            ) : null}
+
+            {verificationError ? (
+              <p className="mt-4 text-sm text-red-600">{verificationError}</p>
             ) : null}
 
             <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">

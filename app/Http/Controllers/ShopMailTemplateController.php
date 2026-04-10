@@ -6,9 +6,11 @@ use App\AdminShopRouteId;
 use App\Models\Shop;
 use App\Models\ShopMailTemplate;
 use App\Utils\Constants;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class ShopMailTemplateController extends Controller
@@ -20,7 +22,8 @@ class ShopMailTemplateController extends Controller
         $templates = ShopMailTemplate::query()
             ->where('shop_id', $shop->id)
             ->orderByDesc('id')
-            ->get();
+            ->paginate(10)
+            ->withQueryString();
 
         $shopRouteValue = AdminShopRouteId::encode($shop, Auth::user());
 
@@ -89,7 +92,7 @@ class ShopMailTemplateController extends Controller
         return view('admin.mail-template.builder', compact('shop', 'template', 'shopRouteValue', 'projectData'));
     }
 
-    public function updateBuilder(Request $request, Shop $shop, ShopMailTemplate $template): RedirectResponse
+    public function updateBuilder(Request $request, Shop $shop, ShopMailTemplate $template): RedirectResponse|JsonResponse
     {
         $this->ensureShopAccess($shop);
         $this->ensureTemplateBelongsToShop($shop, $template);
@@ -106,9 +109,80 @@ class ShopMailTemplateController extends Controller
             'html_content' => $data['html_content'] ?? $template->html_content,
         ]);
 
+        if ($request->expectsJson() || $request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => true,
+                'message' => 'Template builder content saved successfully.',
+            ]);
+        }
+
         return redirect()
             ->route('admin.mail-template.edit', [AdminShopRouteId::encode($shop, Auth::user()), $template])
             ->with('success', 'Template builder content saved successfully.');
+    }
+
+    public function gpData(Shop $shop, ShopMailTemplate $template): JsonResponse
+    {
+        $this->ensureShopAccess($shop);
+        $this->ensureTemplateBelongsToShop($shop, $template);
+
+        $decoded = json_decode((string) ($template->gp_data ?: '{}'), true);
+        if (! is_array($decoded)) {
+            $decoded = [];
+        }
+
+        return response()->json($decoded);
+    }
+
+    public function uploadImages(Request $request, Shop $shop, ShopMailTemplate $template): JsonResponse
+    {
+        $this->ensureShopAccess($shop);
+        $this->ensureTemplateBelongsToShop($shop, $template);
+
+        $validated = $request->validate([
+            'images' => ['required', 'array'],
+            'images.*' => ['required', 'image', 'mimes:jpeg,png,jpg,gif,svg,webp', 'max:5120'],
+        ]);
+
+        $uploadedImages = [];
+        $baseDirectory = 'mail-template-images/' . $shop->id . '/' . $template->id;
+
+        foreach ($validated['images'] as $image) {
+            $path = $image->store($baseDirectory, 'public');
+            $uploadedImages[] = asset('storage/' . $path);
+        }
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Images uploaded successfully.',
+            'images' => $uploadedImages,
+        ]);
+    }
+
+    public function images(Shop $shop, ShopMailTemplate $template): JsonResponse
+    {
+        $this->ensureShopAccess($shop);
+        $this->ensureTemplateBelongsToShop($shop, $template);
+
+        $baseDirectory = 'mail-template-images/' . $shop->id . '/' . $template->id;
+        $disk = Storage::disk('public');
+
+        if (! $disk->exists($baseDirectory)) {
+            return response()->json([
+                'status' => true,
+                'images' => [],
+            ]);
+        }
+
+        $images = collect($disk->files($baseDirectory))
+            ->map(fn (string $path): string => asset('storage/' . $path))
+            ->values()
+            ->all();
+
+        return response()->json([
+            'status' => true,
+            'images' => $images,
+        ]);
     }
 
     public function preview(Shop $shop, ShopMailTemplate $template): View
@@ -153,4 +227,3 @@ class ShopMailTemplateController extends Controller
         abort_unless((int) $template->shop_id === (int) $shop->id, 404, 'Template not found for this shop.');
     }
 }
-

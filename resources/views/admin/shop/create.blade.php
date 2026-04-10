@@ -34,6 +34,16 @@
 
                                                 <div class="col-sm-12 col-lg-6 col-md-6">
                                                     <div class="form-group">
+                                                        <label for="domain_url" class="form-label">Domain URL</label>
+                                                        <input type="url" class="form-control" id="domain_url" name="domain_url" value="{{ old('domain_url') }}" placeholder="https://shop.example.com" required>
+                                                        <small class="form-text text-muted">Paste full URL. Routing is matched by host only.</small>
+                                                        <small class="form-text text-warning">Warning: Changing this URL affects customer access to the website. Update carefully (DNS/SSL) before saving.</small>
+                                                        @error('domain_url')<span class="error">{{ $message }}</span>@enderror
+                                                    </div>
+                                                </div>
+
+                                                <div class="col-sm-12 col-lg-6 col-md-6">
+                                                    <div class="form-group">
                                                         <label for="phone" class="form-label">Contact Phone</label>
                                                         <input type="text" class="form-control" id="phone" name="phone" value="{{ old('phone') }}" placeholder="Enter contact phone">
                                                         @error('phone')<span class="error">{{ $message }}</span>@enderror
@@ -128,5 +138,6 @@
                 reader.readAsDataURL(file);
             }
         }
+
     </script>
 @endsection

@@ -5,8 +5,8 @@
         $templateTypeOptions = [
             'general' => 'General',
             'order_placed' => 'Order Placed',
-            'order_status_updated' => 'Order Status Updated',
             'order_status_pending' => 'Order Status Pending',
+            'order_status_confirmed' => 'Order Status Confirmed',
             'order_status_processing' => 'Order Status Processing',
             'order_status_preparing' => 'Order Status Preparing',
             'order_status_ready' => 'Order Status Ready',
@@ -41,7 +41,7 @@
                                 <tbody>
                                 @forelse($templates as $template)
                                     <tr>
-                                        <td>{{ $loop->iteration }}</td>
+                                        <td>{{ ($templates->firstItem() ?? 1) + $loop->index }}</td>
                                         <td>{{ $template->name }}</td>
                                         <td>{{ strtoupper($template->type) }}</td>
                                         <td>{{ $template->subject ?: '-' }}</td>
@@ -53,9 +53,9 @@
                                             @endif
                                         </td>
                                         <td class="d-flex" style="gap: 8px;">
-                                            <a href="{{ route('admin.shop.mail-template.edit', [$shopRouteValue, $template]) }}"
+                                            <a href="{{ route('admin.mail-template.edit', [$shopRouteValue, $template]) }}"
                                                class="btn btn-sm btn-primary">Builder</a>
-                                            <a href="{{ route('admin.shop.mail-template.preview', [$shopRouteValue, $template]) }}"
+                                            <a href="{{ route('admin.mail-template.preview', [$shopRouteValue, $template]) }}"
                                                class="btn btn-sm btn-outline-primary" target="_blank">Preview</a>
                                             <button type="button"
                                                     class="btn btn-sm btn-warning edit-template-btn"
@@ -68,9 +68,10 @@
                                                     data-is-active="{{ $template->is_active ? '1' : '0' }}">
                                                 Edit
                                             </button>
-                                            <form action="{{ route('admin.shop.mail-template.delete', [$shopRouteValue, $template]) }}"
+                                            <form action="{{ route('admin.mail-template.delete', [$shopRouteValue, $template]) }}"
                                                   method="post"
-                                                  onsubmit="return confirm('Delete this template?');">
+                                                  class="js-mail-template-delete-form"
+                                                  data-template-name="{{ $template->name }}">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-sm btn-danger">Delete</button>
@@ -85,6 +86,12 @@
                                 </tbody>
                             </table>
                         </div>
+
+                        @if(method_exists($templates, 'hasPages') && $templates->hasPages())
+                            <div class="d-flex justify-content-end mt-3">
+                                {{ $templates->links('pagination::bootstrap-4') }}
+                            </div>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -93,7 +100,7 @@
 
     <div class="modal fade template-modal" id="createTemplateModal" tabindex="-1" role="dialog" aria-hidden="true">
         <div class="modal-dialog template-modal-dialog" role="document">
-            <form action="{{ route('admin.shop.mail-template.store', $shopRouteValue) }}" method="post" class="modal-content">
+            <form action="{{ route('admin.mail-template.store', $shopRouteValue) }}" method="post" class="modal-content">
                 @csrf
                 <div class="modal-header">
                     <h5 class="modal-title">Create Mail Template</h5>
@@ -232,6 +239,13 @@
 
         .template-switch-row {
             padding-top: 0.2rem;
+            display: flex;
+            justify-content: center;
+        }
+
+        .template-switch-row .custom-control {
+            display: inline-flex;
+            align-items: center;
         }
 
         .template-switch-row .custom-control-label {
@@ -242,6 +256,8 @@
         .template-modal .modal-footer {
             padding: 0.9rem 1.2rem;
             border-top: 1px solid #e4e8ef;
+            justify-content: center;
+            gap: 0.55rem;
         }
 
         .template-modal .modal-footer .btn {
@@ -277,8 +293,31 @@
             $('#edit_subject').val(subject);
             $('#edit_is_active').prop('checked', isActive);
 
-            const baseUrl = @json(route('admin.shop.mail-template.update', [$shopRouteValue, 'TEMPLATE_ID_PLACEHOLDER']));
+            const baseUrl = @json(route('admin.mail-template.update', [$shopRouteValue, 'TEMPLATE_ID_PLACEHOLDER']));
             $('#editTemplateForm').attr('action', baseUrl.replace('TEMPLATE_ID_PLACEHOLDER', id));
+        });
+
+        $(document).on('submit', '.js-mail-template-delete-form', function (event) {
+            event.preventDefault();
+
+            const form = this;
+            const templateName = $(form).data('template-name') || 'this template';
+
+            Swal.fire({
+                title: 'Delete template?',
+                text: `Are you sure you want to delete "${templateName}"?`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Yes, delete',
+                cancelButtonText: 'Cancel',
+                reverseButtons: true
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    form.submit();
+                }
+            });
         });
     </script>
 @endsection

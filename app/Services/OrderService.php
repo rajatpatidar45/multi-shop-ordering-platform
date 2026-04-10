@@ -30,8 +30,9 @@ class OrderService
     public function createOrder(Shop $shop, array $payload): array
     {
         $createdOrderId = null;
+        $shouldQueueOrderPlacedAfterCreate = false;
 
-        $response = DB::transaction(function () use ($shop, $payload, &$createdOrderId) {
+        $response = DB::transaction(function () use ($shop, $payload, &$createdOrderId, &$shouldQueueOrderPlacedAfterCreate) {
             $availablePaymentModes = $shop->paymentModes();
             $requestedPaymentMode = strtolower(trim((string) ($payload['payment_mode'] ?? '')));
             $paymentMode = $requestedPaymentMode !== '' ? $requestedPaymentMode : (
@@ -119,13 +120,14 @@ class OrderService
             }
 
             $createdOrderId = (int) $order->id;
+            $shouldQueueOrderPlacedAfterCreate = $paymentMode !== AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE;
 
             return $this->formatOrderResponse($order, $paymentMode, $stripeCheckoutUrl, $stripePublishableKey, $stripeSessionId);
         });
 
-        // if ($createdOrderId !== null) {
-        //     $this->orderMailService->queueOrderPlaced($createdOrderId);
-        // }
+        if ($createdOrderId !== null && $shouldQueueOrderPlacedAfterCreate) {
+            $this->orderMailService->queueOrderPlaced($createdOrderId);
+        }
 
         return $response;
     }
@@ -221,6 +223,8 @@ class OrderService
             throw new NotFoundHttpException('Order not found for this Stripe session.');
         }
 
+        $wasPaidBefore = strtolower((string) $order->payment_status) === 'paid';
+
         $stripePaymentStatus = strtolower((string) data_get($session, 'payment_status', ''));
         $stripeSessionStatus = strtolower((string) data_get($session, 'status', ''));
 
@@ -242,6 +246,10 @@ class OrderService
             'paid_at' => $paidAt,
         ]);
 
+        if (! $wasPaidBefore && $normalizedPaymentStatus === 'paid') {
+            $this->orderMailService->queueOrderPlaced((int) $order->id);
+        }
+
         return [
             'order_number' => $order->order_number,
             'payment_status' => $order->payment_status,
@@ -250,6 +258,30 @@ class OrderService
             'stripe_session_status' => $stripeSessionStatus,
             'paid_at' => $order->paid_at?->toIso8601String(),
         ];
+    }
+
+    public function verifyStripeCheckoutSessionByOrderNumber(Shop $shop, string $orderNumber): array
+    {
+        /** @var Order|null $order */
+        $order = Order::query()
+            ->where('shop_id', $shop->id)
+            ->where('order_number', $orderNumber)
+            ->first();
+
+        if (! $order) {
+            throw new NotFoundHttpException('Order not found for this shop.');
+        }
+
+        if (strtolower((string) $order->payment_provider) !== 'stripe') {
+            throw new RuntimeException('This order is not a Stripe payment order.');
+        }
+
+        $checkoutSessionId = trim((string) $order->payment_reference);
+        if ($checkoutSessionId === '') {
+            throw new RuntimeException('Stripe checkout session id not found for this order.');
+        }
+
+        return $this->verifyStripeCheckoutSession($shop, $checkoutSessionId);
     }
 
     public function markStripeOrderCancelled(Shop $shop, string $orderNumber): array
@@ -278,17 +310,31 @@ class OrderService
         }
 
         $paymentResponse = is_array($order->payment_response) ? $order->payment_response : [];
+        $wasCheckoutCancelled = (bool) data_get($paymentResponse, 'checkout_cancelled', false);
+        $previousStatus = strtolower((string) $order->status);
+        $nextStatus = 'cancelled';
+
         $paymentResponse['checkout_cancelled_at'] = Carbon::now()->toIso8601String();
         $paymentResponse['checkout_cancelled'] = true;
 
         $order->update([
+            'status' => $nextStatus,
             'payment_status' => 'failed',
             'payment_response' => $paymentResponse,
             'paid_at' => null,
         ]);
 
+        if (! $wasCheckoutCancelled || $previousStatus !== $nextStatus) {
+            $this->orderMailService->queueOrderStatusUpdated(
+                (int) $order->id,
+                $previousStatus,
+                $nextStatus
+            );
+        }
+
         return [
             'order_number' => $order->order_number,
+            'status' => $order->status,
             'payment_status' => $order->payment_status,
             'is_paid' => false,
         ];

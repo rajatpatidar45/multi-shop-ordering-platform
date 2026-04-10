@@ -54,7 +54,7 @@
 
 <li class="nav-item">
     <a href="{{ $mailTemplateRoute }}"
-        class="nav-link nav-tab {{ str_contains($currentRouteName, 'admin.shop.mail-template') ? 'active' : '' }}">
+        class="nav-link nav-tab {{ str_contains($currentRouteName, 'admin.mail-template') ? 'active' : '' }}">
         <i class="nav-icon fa fa-envelope" style="font-size: 0.8rem;"></i>
         <p class="brand-text font-weight-light">Mail Templates</p>
     </a>
@@ -75,4 +75,3 @@
         <p class="brand-text font-weight-light">Legal Pages</p>
     </a>
 </li>
-

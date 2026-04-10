@@ -16,6 +16,8 @@ class Shop extends Model
         'email',
         'phone',
         'address',
+        'domain_url',
+        'domain_host',
         'hero_banner',
         'hero_heading',
         'hero_description',

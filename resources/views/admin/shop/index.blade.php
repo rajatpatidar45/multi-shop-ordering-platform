@@ -34,6 +34,7 @@
                                                     <th>#</th>
                                                     <th>Name</th>
                                                     <th>Assigned Shop Admin</th>
+                                                    <th>Domain</th>
                                                     <th>Order / Contact Email</th>
                                                     <th>Contact Phone</th>
                                                     <th>Banner Image</th>
@@ -50,6 +51,7 @@
                                                         <td>{{ $loop->iteration }}</td>
                                                         <td>{{ $shop->name }}</td>
                                                         <td>{{ $shop->assigned_shop_admin_email ?: '' }}</td>
+                                                        <td>{{ $shop->domain_url ?: '' }}</td>
                                                         <td>{{ $shop->email ?: '' }}</td>
                                                         <td>{{ $shop->phone ?: '' }}</td>
                                                         <td>

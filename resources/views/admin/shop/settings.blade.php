@@ -75,6 +75,20 @@
 
                                                         <div class="col-sm-12 col-lg-6 col-md-6">
                                                             <div class="form-group">
+                                                                <label for="domain_url" class="form-label">Domain URL <small class="form-text text-warning">Warning: Changing this URL affects customer access to the website. Update carefully (DNS/SSL) before saving.</small></label>
+                                                                <input type="url"
+                                                                    class="form-control"
+                                                                    id="domain_url"
+                                                                    name="domain_url"
+                                                                    value="{{ old('domain_url', $shop->domain_url) }}"
+                                                                    placeholder="https://shop.example.com"
+                                                                    required>
+                                                                @error('domain_url')<span class="error">{{ $message }}</span>@enderror
+                                                            </div>
+                                                        </div>
+
+                                                        <div class="col-sm-12 col-lg-6 col-md-6">
+                                                            <div class="form-group">
                                                                 <label for="phone" class="form-label">Contact Phone</label>
                                                                 <input type="text"
                                                                     class="form-control"
@@ -262,7 +276,7 @@
 
                                                                         <div class="col-sm-12 col-lg-12 col-md-12">
                                                                             <div class="form-group">
-                                                                                <div class="form-check pl-0 d-flex align-items-center">
+                                                                                <div class="form-check  d-flex align-items-center">
                                                                                     <input type="checkbox"
                                                                                         class="form-check-input mr-2"
                                                                                         id="stripe_prefer_logo_over_icon"
@@ -610,5 +624,6 @@
                 }
             });
         }
+
     </script>
 @endsection

@@ -10,14 +10,13 @@ class SendOrderNotificationMailJob implements ShouldQueue
 {
     use Queueable;
 
-    public bool $afterCommit = true;
-
     public function __construct(
         private readonly int $orderId,
         private readonly string $eventType,
         private readonly ?string $oldStatus = null,
         private readonly ?string $newStatus = null
     ) {
+        $this->afterCommit();
     }
 
     public function handle(OrderMailService $orderMailService): void
@@ -30,4 +29,3 @@ class SendOrderNotificationMailJob implements ShouldQueue
         );
     }
 }
-

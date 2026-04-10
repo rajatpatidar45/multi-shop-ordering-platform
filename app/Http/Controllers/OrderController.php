@@ -372,13 +372,11 @@ class OrderController extends Controller
             'status' => $normalizedStatus,
         ]);
 
-        if (strtolower((string) $order->payment_provider) !== 'stripe') {
-            $this->orderMailService->queueOrderStatusUpdated(
-                (int) $order->id,
-                $previousStatus,
-                $normalizedStatus
-            );
-        }
+        $this->orderMailService->queueOrderStatusUpdated(
+            (int) $order->id,
+            $previousStatus,
+            $normalizedStatus
+        );
 
         if ($isShopContext && $shop) {
             if ($fromIndex) {

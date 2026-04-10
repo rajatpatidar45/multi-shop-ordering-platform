@@ -74,6 +74,20 @@ const APIClient = {
         }
     },
 
+    verifyCheckoutSessionApi: async (data: any, signal?: AbortSignal) => {
+        try {
+            const url = `${API_BASE_URL}/verify-checkout-session`;
+            const response = await axiosInstance.post(url, data, {
+                headers: API_HEADER,
+                signal: signal,
+            });
+            return response.data;
+        } catch (error) {
+            console.error('Error verifying Stripe checkout session:', error);
+            throw error;
+        }
+    },
+
     cancelCheckoutSessionApi: async (data: any, signal?: AbortSignal) => {
         try {
             const url = `${API_BASE_URL}/cancel-checkout-session`;

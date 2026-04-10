@@ -66,6 +66,12 @@ class ShopService
 
     private function prepareAttributes(array $data, ?Shop $shop = null): array
     {
+        if (array_key_exists('domain_url', $data)) {
+            $domainUrl = trim((string) $data['domain_url']);
+            $data['domain_url'] = $domainUrl;
+            $data['domain_host'] = $this->extractHostFromDomainUrl($domainUrl);
+        }
+
         if (isset($data['hero_banner']) && $data['hero_banner'] instanceof UploadedFile) {
             if ($shop?->hero_banner && Storage::disk('public')->exists($shop->hero_banner)) {
                 Storage::disk('public')->delete($shop->hero_banner);
@@ -77,5 +83,24 @@ class ShopService
         }
 
         return $data;
+    }
+
+    private function extractHostFromDomainUrl(string $domainUrl): ?string
+    {
+        $domainUrl = trim($domainUrl);
+        if ($domainUrl === '') {
+            return null;
+        }
+
+        $host = parse_url($domainUrl, PHP_URL_HOST);
+        if (! is_string($host) || trim($host) === '') {
+            $host = parse_url('//' . ltrim($domainUrl, '/'), PHP_URL_HOST);
+        }
+
+        if (! is_string($host) || trim($host) === '') {
+            return null;
+        }
+
+        return strtolower(trim($host));
     }
 }

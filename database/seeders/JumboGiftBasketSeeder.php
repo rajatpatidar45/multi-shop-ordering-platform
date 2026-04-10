@@ -19,11 +19,11 @@ class JumboGiftBasketSeeder extends Seeder
     public function run(): void
     {
         $shops = [
-            ['name' => 'Jumbo Lange Leemstraat', 'email' => 'lange-leemstraat@jumbo.local'],
-            ['name' => 'Jumbo Deurne Lakborslei', 'email' => 'deurne-lakborslei@jumbo.local'],
-            ['name' => 'Jumbo Balen', 'email' => 'balen@jumbo.local'],
-            ['name' => 'Jumbo Rumst', 'email' => 'rumst@jumbo.local'],
-            ['name' => 'Jumbo Rijkevorsel', 'email' => 'rijkevorsel@jumbo.local'],
+            ['name' => 'Jumbo Lange Leemstraat', 'email' => 'lange-leemstraat@jumbo.local', 'domain_url' => 'https://jumbo-lange-leemstraat.local'],
+            ['name' => 'Jumbo Deurne Lakborslei', 'email' => 'deurne-lakborslei@jumbo.local', 'domain_url' => 'https://jumbo-deurne-lakborslei.local'],
+            ['name' => 'Jumbo Balen', 'email' => 'balen@jumbo.local', 'domain_url' => 'https://jumbo-balen.local'],
+            ['name' => 'Jumbo Rumst', 'email' => 'rumst@jumbo.local', 'domain_url' => 'https://jumbo-rumst.local'],
+            ['name' => 'Jumbo Rijkevorsel', 'email' => 'rijkevorsel@jumbo.local', 'domain_url' => 'https://jumbo-rijkevorsel.local'],
         ];
 
         $defaultLegalPages = [
@@ -291,6 +291,8 @@ class JumboGiftBasketSeeder extends Seeder
                 ['name' => $shopData['name']],
                 [
                     'email' => $shopData['email'],
+                    'domain_url' => $shopData['domain_url'],
+                    'domain_host' => strtolower((string) parse_url($shopData['domain_url'], PHP_URL_HOST)),
                     'hero_banner' => 'https://jumbo-dilsen-stokkem.be/og-image.jpg',
                     'hero_heading' => 'Cadeaumanden',
                     'hero_description' => 'Bestel een prachtige cadeaumand en haal op in de winkel.',

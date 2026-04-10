@@ -33,7 +33,7 @@
             ? route('admin.shop.settings.edit', $shopRouteValue)
             : '#';
         $mailTemplateRoute = $currentShop
-            ? route('admin.shop.mail-template.index', $shopRouteValue)
+            ? route('admin.mail-template.index', $shopRouteValue)
             : '#';
     @endphp
 

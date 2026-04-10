@@ -45,13 +45,6 @@ class OrderMailService
             return;
         }
 
-        if (
-            $eventType === self::EVENT_ORDER_STATUS_UPDATED
-            && strtolower((string) $order->payment_provider) === 'stripe'
-        ) {
-            return;
-        }
-
         [$subject, $html] = $this->buildMessage($order, $eventType, $oldStatus, $newStatus);
 
         Mail::to($recipient)->send(new OrderDynamicTemplateMail($subject, $html));
@@ -260,4 +253,3 @@ HTML;
         return 'EUR ' . number_format($amount, 2);
     }
 }
-
