@@ -13,6 +13,7 @@
         <script>
             window.shop_data = @json($shop);
             window.shop_accent_color = @json($accentColor);
+            window.turnstile_site_key = @json($turnstileSiteKey ?? '');
         </script>
         <div id="root"></div>
     </body>

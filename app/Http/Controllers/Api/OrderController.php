@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponserTrait;
 use App\Models\Shop;
 use App\Services\OrderService;
+use App\Services\TurnstileService;
 use App\Services\ValidationMessageService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -21,12 +22,18 @@ class OrderController extends Controller
     private const HONEYPOT_MAX_FORM_AGE_SECONDS = 7200;
 
     private OrderService $orderService;
+    private TurnstileService $turnstileService;
     private ValidationMessageService $validationMessageService;
 
-    public function __construct(OrderService $orderService, ValidationMessageService $validationMessageService)
+    public function __construct(
+        OrderService $orderService,
+        ValidationMessageService $validationMessageService,
+        TurnstileService $turnstileService
+    )
     {
         $this->orderService = $orderService;
         $this->validationMessageService = $validationMessageService;
+        $this->turnstileService = $turnstileService;
     }
 
     public function indexAction(Request $request)
@@ -34,6 +41,7 @@ class OrderController extends Controller
         $productIdRule = config('api.encrypt_ids') ? 'required|string' : 'required|integer|exists:products,id';
         $optionGroupIdRule = config('api.encrypt_ids') ? 'required_with:items.*.options|string' : 'required_with:items.*.options|integer|exists:product_option_groups,id';
         $nullableIdRule = config('api.encrypt_ids') ? 'nullable|string' : 'nullable|integer|exists:product_option_values,id';
+        $turnstileTokenRule = $this->turnstileService->isEnabled() ? 'required|string' : 'nullable|string';
 
         $validator = Validator::make(
             $request->all(),
@@ -47,6 +55,7 @@ class OrderController extends Controller
                 'remark' => 'nullable|string',
                 'hp_field' => 'nullable|string|max:255',
                 'hp_started_at' => 'required|integer|min:1',
+                'turnstile_token' => $turnstileTokenRule,
                 'payment_mode' => 'nullable|in:normal,stripe',
                 'success_url' => 'nullable|url|max:1000',
                 'cancel_url' => 'nullable|url|max:1000',
@@ -74,7 +83,19 @@ class OrderController extends Controller
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        unset($validated['hp_field'], $validated['hp_started_at']);
+        if (
+            $this->turnstileService->isEnabled()
+            && ! $this->turnstileService->verify((string) ($validated['turnstile_token'] ?? ''), $request->ip())
+        ) {
+            $turnstileMessage = $this->validationMessageService->getFieldRuleMessage('turnstile_token.turnstile')
+                ?: 'Turnstile verification failed. Please try again.';
+
+            return $this->errorResponse('Request failed', [
+                'turnstile_token' => [$turnstileMessage],
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        unset($validated['hp_field'], $validated['hp_started_at'], $validated['turnstile_token']);
 
         try {
             /** @var Shop $shop */

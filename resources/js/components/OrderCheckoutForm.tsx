@@ -22,6 +22,17 @@ type OrderFormData = {
 type OrderFormField = keyof OrderFormData;
 type OrderFormFieldErrors = Partial<Record<OrderFormField, string>>;
 
+declare global {
+  interface Window {
+    turnstile_site_key?: string;
+    turnstile?: {
+      render: (container: HTMLElement, options: Record<string, unknown>) => string | number;
+      reset: (widgetId: string | number) => void;
+      remove?: (widgetId: string | number) => void;
+    };
+  }
+}
+
 type ExtraSelection = {
   groupIndex: number;
   valueIndex: number;
@@ -179,6 +190,10 @@ function parseOrderApiValidationErrors(errors: unknown): {
       return;
     }
 
+    if (apiField === "turnstile_token") {
+      return;
+    }
+
     const formField = API_FIELD_TO_FORM_FIELD[apiField];
     if (formField && !fieldErrors[formField]) {
       fieldErrors[formField] = message;
@@ -194,6 +209,14 @@ function parseOrderApiValidationErrors(errors: unknown): {
     fieldErrors,
     nonFieldMessage,
   };
+}
+
+function getTurnstileSiteKey(): string {
+  if (typeof window === "undefined") {
+    return "";
+  }
+
+  return String(window.turnstile_site_key ?? "").trim();
 }
 
 function buildStripeReturnUrls() {
@@ -562,6 +585,10 @@ const OrderCheckoutForm = ({
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<OrderFormFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const turnstileSiteKey = useMemo(() => getTurnstileSiteKey(), []);
+  const isTurnstileEnabled = turnstileSiteKey !== "";
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileError, setTurnstileError] = useState<string | null>(null);
   const availablePaymentModes = useMemo(() => {
     const sanitizedModes = Array.isArray(paymentModes)
       ? paymentModes
@@ -577,6 +604,8 @@ const OrderCheckoutForm = ({
   );
   const datePickerRef = useRef<HTMLDivElement | null>(null);
   const timeSelectRef = useRef<HTMLDivElement | null>(null);
+  const turnstileContainerRef = useRef<HTMLDivElement | null>(null);
+  const turnstileWidgetIdRef = useRef<string | number | null>(null);
   const formStartedAtRef = useRef<number>(Date.now());
   const [honeypotField, setHoneypotField] = useState("");
 
@@ -651,6 +680,74 @@ const OrderCheckoutForm = ({
     );
   }, [availablePaymentModes, selectedPaymentMode]);
 
+  useEffect(() => {
+    if (!isTurnstileEnabled) {
+      return;
+    }
+
+    let isUnmounted = false;
+    let scriptElement: HTMLScriptElement | null = null;
+    const existingScript = document.getElementById("cf-turnstile-script") as HTMLScriptElement | null;
+
+    const renderTurnstile = () => {
+      if (isUnmounted || !window.turnstile || !turnstileContainerRef.current) {
+        return;
+      }
+
+      if (turnstileWidgetIdRef.current !== null) {
+        return;
+      }
+
+      turnstileWidgetIdRef.current = window.turnstile.render(turnstileContainerRef.current, {
+        sitekey: turnstileSiteKey,
+        callback: (token: string) => {
+          console.log("Turnstile token ontvangen:", token);
+          setTurnstileToken(token);
+          setTurnstileError(null);
+          setFormError(null);
+        },
+        "expired-callback": () => {
+          setTurnstileToken("");
+          setTurnstileError("Verifieer dat je geen robot bent.");
+        },
+        "error-callback": () => {
+          setTurnstileToken("");
+          setTurnstileError("Bot verificatie is mislukt. Probeer opnieuw.");
+        },
+      });
+    };
+
+    if (window.turnstile) {
+      renderTurnstile();
+    } else if (existingScript) {
+      existingScript.addEventListener("load", renderTurnstile);
+    } else {
+      scriptElement = document.createElement("script");
+      scriptElement.id = "cf-turnstile-script";
+      scriptElement.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      scriptElement.async = true;
+      scriptElement.defer = true;
+      scriptElement.addEventListener("load", renderTurnstile);
+      document.head.appendChild(scriptElement);
+    }
+
+    return () => {
+      isUnmounted = true;
+      existingScript?.removeEventListener("load", renderTurnstile);
+      scriptElement?.removeEventListener("load", renderTurnstile);
+
+      if (
+        window.turnstile
+        && turnstileWidgetIdRef.current !== null
+        && typeof window.turnstile.remove === "function"
+      ) {
+        window.turnstile.remove(turnstileWidgetIdRef.current);
+      }
+
+      turnstileWidgetIdRef.current = null;
+    };
+  }, [isTurnstileEnabled, turnstileSiteKey]);
+
   const calendarCells = useMemo(() => buildCalendarCells(calendarMonth), [calendarMonth]);
   const calendarRows = useMemo(() => {
     const rows: CalendarCell[][] = [];
@@ -720,6 +817,17 @@ const OrderCheckoutForm = ({
     setIsTimeSelectOpen(false);
   };
 
+  const resetTurnstile = () => {
+    if (!isTurnstileEnabled) {
+      return;
+    }
+
+    setTurnstileToken("");
+    if (window.turnstile && turnstileWidgetIdRef.current !== null) {
+      window.turnstile.reset(turnstileWidgetIdRef.current);
+    }
+  };
+
   const handleFormFieldChange = (field: OrderFormField, value: string) => {
     onFieldChange(field, value);
     setFieldErrors((prev) => {
@@ -743,6 +851,13 @@ const OrderCheckoutForm = ({
 
     setFieldErrors({});
     setFormError(null);
+    setTurnstileError(null);
+
+    if (isTurnstileEnabled && turnstileToken.trim() === "") {
+      setTurnstileError("Verifieer dat je geen robot bent.");
+      return;
+    }
+
     setIsPlacingOrder(true);
 
     // Transform cart items into API format
@@ -777,6 +892,10 @@ const OrderCheckoutForm = ({
       hp_started_at: formStartedAtRef.current,
       items: items
     };
+
+    if (isTurnstileEnabled) {
+      payload.turnstile_token = turnstileToken;
+    }
 
     if (selectedPaymentMode === PAYMENT_MODE_STRIPE) {
       const { successUrl, cancelUrl } = buildStripeReturnUrls();
@@ -813,16 +932,22 @@ const OrderCheckoutForm = ({
       const apiErrors = error?.response?.data?.errors;
       const { fieldErrors: nextFieldErrors, nonFieldMessage } = parseOrderApiValidationErrors(apiErrors);
       const hasFieldErrors = Object.keys(nextFieldErrors).length > 0;
+      const turnstileApiMessage = getFirstMessageFromValidationEntry(apiErrors?.turnstile_token);
 
       if (hasFieldErrors) {
         setFieldErrors(nextFieldErrors);
       }
 
+      if (turnstileApiMessage) {
+        setTurnstileError(turnstileApiMessage);
+        resetTurnstile();
+      }
+
       const apiValidationMessage = getFirstApiValidationMessage(apiErrors);
-      const apiMessage = nonFieldMessage || apiValidationMessage || error?.response?.data?.message;
+      const apiMessage = nonFieldMessage || (turnstileApiMessage ? null : apiValidationMessage) || error?.response?.data?.message;
       const localizedMessage = translateOrderErrorMessage(apiMessage);
 
-      if (hasFieldErrors && !nonFieldMessage) {
+      if ((hasFieldErrors || turnstileApiMessage) && !nonFieldMessage) {
         return;
       }
 
@@ -833,6 +958,10 @@ const OrderCheckoutForm = ({
         window.setTimeout(() => {
           window.location.reload();
         }, 3200);
+      }
+
+      if (isTurnstileEnabled && !hasFieldErrors) {
+        resetTurnstile();
       }
     } finally {
       setIsPlacingOrder(false);
@@ -1209,6 +1338,14 @@ const OrderCheckoutForm = ({
                   );
                 })}
             </div>
+          </div>
+        ) : null}
+
+        {isTurnstileEnabled ? (
+          <div>
+            {/* <p className="block text-sm font-semibold text-foreground mb-2">Bot verificatie</p> */}
+            <div ref={turnstileContainerRef} />
+            {turnstileError ? <p className="mt-1 text-sm text-red-500">{turnstileError}</p> : null}
           </div>
         ) : null}
 

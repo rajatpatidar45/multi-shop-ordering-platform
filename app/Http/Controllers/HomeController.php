@@ -51,9 +51,13 @@ class HomeController extends Controller
             ->first();
 
         $shopData = $shop ? ShopResource::make($shop)->resolve() : null;
+        $turnstileEnabled = (bool) config('services.turnstile.enabled', false);
+        $turnstileSiteKey = $turnstileEnabled ? trim((string) config('services.turnstile.site_key', '')) : '';
+
         return view('home', [
             'shop' => $shopData,
             'accentColor' => data_get($shopData, 'accent_color'),
+            'turnstileSiteKey' => $turnstileSiteKey,
         ]);
     }
 }
