@@ -29,13 +29,13 @@ class ResolveShop
             }
         }
 
-        // if (! $shop && app()->environment('local')) {
-        //     $localShopId = config('admin.local_shop_id');
+        if (! $shop && app()->environment('local')) {
+            $localShopId = config('admin.local_shop_id');
 
-        //     if ($localShopId) {
-        //         $shop = Shop::query()->find($localShopId);
-        //     }
-        // }
+            if ($localShopId) {
+                $shop = Shop::query()->find($localShopId);
+            }
+        }
 
         if (! $shop) {
             abort(404, 'Shop not found.');

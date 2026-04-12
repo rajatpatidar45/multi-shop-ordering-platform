@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import APIClient from "../api/ApiClient";
 import { ShopHomeData } from "../helper/Constant";
@@ -20,46 +20,36 @@ function buildStripeReturnUrls(shopId: string | null) {
 
 function PaymentCancelledPage() {
   const location = useLocation();
-  const hasMarkedCancelled = useRef(false);
   const [isRetrying, setIsRetrying] = useState(false);
-  const [isMarkingCancelled, setIsMarkingCancelled] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   const queryParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const orderNumber = queryParams.get("order") ?? "";
+  const queryCheckoutSessionId = queryParams.get("checkout_session_id") ?? "";
+  const checkoutSessionId = useMemo(() => {
+    const fromQuery = queryCheckoutSessionId.trim();
+    if (fromQuery !== "") {
+      return fromQuery;
+    }
+
+    if (!orderNumber) {
+      return "";
+    }
+
+    try {
+      return (window.localStorage.getItem(`stripe_checkout_session_${orderNumber}`) ?? "").trim();
+    } catch {
+      return "";
+    }
+  }, [queryCheckoutSessionId, orderNumber]);
   const shopId = queryParams.get("shop_id");
   const homeUrl = shopId ? `/?shop_id=${encodeURIComponent(shopId)}` : "/";
 
   const shopData = (ShopHomeData ?? {}) as { name?: string };
   const shopName = typeof shopData.name === "string" && shopData.name.trim() ? shopData.name : "de winkel";
 
-  useEffect(() => {
-    if (!orderNumber || hasMarkedCancelled.current) {
-      return;
-    }
-
-    hasMarkedCancelled.current = true;
-    setIsMarkingCancelled(true);
-    setErrorMessage("");
-
-    APIClient.cancelCheckoutSessionApi({
-      order_number: orderNumber,
-    })
-      .catch((error) => {
-        const apiMessage = error?.response?.data?.message;
-        setErrorMessage(
-          typeof apiMessage === "string" && apiMessage
-            ? apiMessage
-            : "We konden de betalingsstatus niet bijwerken. Probeer opnieuw."
-        );
-      })
-      .finally(() => {
-        setIsMarkingCancelled(false);
-      });
-  }, [orderNumber]);
-
   const handleRetryPayment = async () => {
-    if (!orderNumber || isRetrying) {
+    if (!checkoutSessionId || isRetrying) {
       return;
     }
 
@@ -69,11 +59,23 @@ function PaymentCancelledPage() {
     try {
       const { successUrl, cancelUrl } = buildStripeReturnUrls(shopId);
       const response = await APIClient.createCheckoutSessionApi({
-        order_number: orderNumber,
+        checkout_session_id: checkoutSessionId,
         success_url: successUrl,
         cancel_url: cancelUrl,
       });
+      const nextCheckoutSessionId =
+        typeof response?.data?.checkout_session_id === "string"
+          ? response.data.checkout_session_id.trim()
+          : "";
       const checkoutUrl = response?.data?.checkout_url;
+
+      if (orderNumber && nextCheckoutSessionId !== "") {
+        try {
+          window.localStorage.setItem(`stripe_checkout_session_${orderNumber}`, nextCheckoutSessionId);
+        } catch {
+          // Ignore storage failures and continue checkout redirect.
+        }
+      }
 
       if (typeof checkoutUrl === "string" && checkoutUrl.trim() !== "") {
         window.location.href = checkoutUrl;
@@ -106,14 +108,14 @@ function PaymentCancelledPage() {
               </div>
             ) : null}
 
-            {isMarkingCancelled ? (
-              <p className="mt-4 text-sm text-muted-foreground">Status bijwerken...</p>
-            ) : null}
+            <p className="mt-4 text-sm text-muted-foreground">
+              De definitieve betaalstatus wordt via Stripe webhook op de server bijgewerkt.
+            </p>
 
             {errorMessage ? <p className="mt-4 text-sm text-red-600">{errorMessage}</p> : null}
 
             <div className="mt-7 flex flex-col sm:flex-row gap-3">
-              {orderNumber ? (
+              {checkoutSessionId ? (
                 <button
                   type="button"
                   onClick={handleRetryPayment}
@@ -122,7 +124,11 @@ function PaymentCancelledPage() {
                 >
                   {isRetrying ? "Doorsturen naar Stripe..." : "Opnieuw betalen"}
                 </button>
-              ) : null}
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Opnieuw betalen is alleen beschikbaar via een geldige Stripe checkout sessie.
+                </p>
+              )}
               <Link
                 to={homeUrl}
                 className="inline-flex items-center justify-center rounded-xl border border-border px-6 py-3 font-semibold text-foreground transition hover:bg-background"

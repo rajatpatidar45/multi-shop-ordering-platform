@@ -16,6 +16,10 @@ const axiosInstance = axios.create({
     withXSRFToken: true,
 });
 
+const isRequestCanceled = (error: any): boolean => {
+    return axios.isCancel(error) || error?.code === "ERR_CANCELED" || error?.name === "CanceledError";
+};
+
 const APIClient = {
     // ----------------------------- Legal Page API -----------------------------
     getLegalApi: async (shopId: string, pageType: string, signal?: AbortSignal) => {
@@ -27,7 +31,9 @@ const APIClient = {
             });
             return response.data;
         } catch (error) {
-            console.error('Error fetching legal page:', error);
+            if (!isRequestCanceled(error)) {
+                console.error('Error fetching legal page:', error);
+            }
             throw error;
         }
     },
@@ -41,7 +47,9 @@ const APIClient = {
             });
             return response.data;
         } catch (error) {
-            console.error('Error fetching subcategories:', error);
+            if (!isRequestCanceled(error)) {
+                console.error('Error fetching subcategories:', error);
+            }
             throw error;
         }
     },
@@ -55,7 +63,9 @@ const APIClient = {
             });
             return response.data;
         } catch (error) {
-            console.error('Error creating order:', error);
+            if (!isRequestCanceled(error)) {
+                console.error('Error creating order:', error);
+            }
             throw error;
         }
     },
@@ -69,7 +79,9 @@ const APIClient = {
             });
             return response.data;
         } catch (error) {
-            console.error('Error creating Stripe checkout session:', error);
+            if (!isRequestCanceled(error)) {
+                console.error('Error creating Stripe checkout session:', error);
+            }
             throw error;
         }
     },
@@ -83,21 +95,9 @@ const APIClient = {
             });
             return response.data;
         } catch (error) {
-            console.error('Error verifying Stripe checkout session:', error);
-            throw error;
-        }
-    },
-
-    cancelCheckoutSessionApi: async (data: any, signal?: AbortSignal) => {
-        try {
-            const url = `${API_BASE_URL}/cancel-checkout-session`;
-            const response = await axiosInstance.post(url, data, {
-                headers: API_HEADER,
-                signal: signal,
-            });
-            return response.data;
-        } catch (error) {
-            console.error('Error cancelling Stripe checkout session:', error);
+            if (!isRequestCanceled(error)) {
+                console.error('Error verifying Stripe checkout session:', error);
+            }
             throw error;
         }
     }

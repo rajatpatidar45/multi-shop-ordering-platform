@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AbuseUserEmailController;
+use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
@@ -17,6 +19,8 @@ use Illuminate\Support\Facades\Route;
 use App\Models\Product;
 use App\Models\order;
 use App\Models\Shop;
+use App\Models\AbuseUserEmail;
+use App\Models\ActivityLog;
 use App\Models\Category;
 use App\Models\SubCategory;
 use App\Models\ShopLegalPage;
@@ -102,6 +106,17 @@ Route::get('/login', function () {
             Route::post('/{order}/status', [OrderController::class, 'updateStatus'])->name('order.status.update')->can('update', 'order');
         });
 
+        Route::prefix('abuse-user-email')->group(function () {
+            Route::get('/', [AbuseUserEmailController::class, 'index'])->name('abuse-user-email.index')->middleware('admin.shop.context')->can('viewAny', AbuseUserEmail::class);
+            Route::get('/data', [AbuseUserEmailController::class, 'data'])->name('abuse-user-email.data')->middleware('admin.shop.context')->can('viewAny', AbuseUserEmail::class);
+            Route::post('/{abuseUserEmail}/toggle-block', [AbuseUserEmailController::class, 'toggleBlock'])->name('abuse-user-email.toggle-block')->can('update', 'abuseUserEmail');
+        });
+
+        Route::prefix('activity-log')->group(function () {
+            Route::get('/', [ActivityLogController::class, 'index'])->name('activity-log.index')->middleware('admin.shop.context')->can('viewAny', ActivityLog::class);
+            Route::get('/data', [ActivityLogController::class, 'data'])->name('activity-log.data')->middleware('admin.shop.context')->can('viewAny', ActivityLog::class);
+        });
+
         Route::prefix('shops/{shop}')->middleware('admin.shop.context')->group(function () {
             Route::get('/', [DashboardController::class, 'shopAction'])->name('admin.shop.dashboard');
 
@@ -152,9 +167,21 @@ Route::get('/login', function () {
                 Route::post('/{order}/status', [OrderController::class, 'updateStatusForShop'])->name('admin.shop.order.status.update')->can('update', 'order');
             });
 
+            Route::prefix('abuse-user-email')->group(function () {
+                Route::get('/', [AbuseUserEmailController::class, 'indexByShop'])->name('admin.shop.abuse-user-email.index')->can('viewAny', AbuseUserEmail::class);
+                Route::get('/data', [AbuseUserEmailController::class, 'dataByShop'])->name('admin.shop.abuse-user-email.data')->can('viewAny', AbuseUserEmail::class);
+                Route::post('/{abuseUserEmail}/toggle-block', [AbuseUserEmailController::class, 'toggleBlockByShop'])->name('admin.shop.abuse-user-email.toggle-block')->can('update', 'abuseUserEmail');
+            });
+
+            Route::prefix('activity-log')->group(function () {
+                Route::get('/', [ActivityLogController::class, 'indexByShop'])->name('admin.shop.activity-log.index')->can('viewAny', ActivityLog::class);
+                Route::get('/data', [ActivityLogController::class, 'dataByShop'])->name('admin.shop.activity-log.data')->can('viewAny', ActivityLog::class);
+            });
+
             Route::prefix('settings')->group(function () {
                 Route::get('/', [ShopController::class, 'editSettingsForShop'])->name('admin.shop.settings.edit');
                 Route::post('/update', [ShopController::class, 'updateSettingsForShop'])->name('admin.shop.settings.update');
+                Route::post('/stripe-secret/reveal', [ShopController::class, 'revealStripeSecretForShop'])->name('admin.shop.settings.stripe-secret.reveal');
             });
 
             Route::prefix('mail-templates')->group(function () {

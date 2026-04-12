@@ -1,6 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import APIClient from "../api/ApiClient";
+import React, { useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { ShopHomeData } from "../helper/Constant";
 import { ArrowLeftIcon } from "../components/icons";
 
@@ -9,7 +8,6 @@ type ThankYouLocationState = {
 };
 
 function ThankYouPage() {
-  const navigate = useNavigate();
   const location = useLocation();
   const state = (location.state as ThankYouLocationState | null) ?? null;
   const queryParams = new URLSearchParams(location.search);
@@ -18,8 +16,6 @@ function ThankYouPage() {
   const paymentState = (queryParams.get("payment") ?? "").toLowerCase();
   const stateOrderNumber = typeof state?.orderNumber === "string" ? state.orderNumber : "";
   const orderNumber = stateOrderNumber || queryOrderNumber;
-  const hasVerifiedPayment = useRef(false);
-  const [verificationError, setVerificationError] = useState("");
   const shopData = (ShopHomeData ?? {}) as {
     name?: string;
     hero_banner?: string;
@@ -37,40 +33,18 @@ function ThankYouPage() {
     typeof shopData.hero_description === "string" && shopData.hero_description.trim()
       ? shopData.hero_description
       : `Je bestelling is ontvangen bij ${shopName}.`;
-  const heroButtonText =
-    typeof shopData.hero_button_text === "string" && shopData.hero_button_text.trim()
-      ? shopData.hero_button_text
-      : "Terug naar home";
 
   useEffect(() => {
-    if (paymentState !== "success" || hasVerifiedPayment.current) {
+    if (!orderNumber) {
       return;
     }
 
-    if (!queryCheckoutSessionId && !queryOrderNumber) {
-      return;
+    try {
+      window.localStorage.removeItem(`stripe_checkout_session_${orderNumber}`);
+    } catch {
+      // Ignore storage failures.
     }
-
-    hasVerifiedPayment.current = true;
-    setVerificationError("");
-
-    const payload = queryCheckoutSessionId
-      ? { checkout_session_id: queryCheckoutSessionId }
-      : { order_number: queryOrderNumber };
-
-    APIClient.verifyCheckoutSessionApi(payload).catch((error) => {
-      const apiMessage = error?.response?.data?.message;
-      setVerificationError(
-        typeof apiMessage === "string" && apiMessage
-          ? apiMessage
-          : "We konden je betaling niet bevestigen. Neem contact op met de winkel."
-      );
-    });
-  }, [paymentState, queryCheckoutSessionId, queryOrderNumber]);
-
-  const handleScrollToOrder = () => {
-    navigate("/");
-  };
+  }, [orderNumber]);
 
   return (
     <main className="min-h-screen bg-background">
@@ -83,13 +57,6 @@ function ThankYouPage() {
           <div className="max-w-lg home-hero-content">
             <h1 className="text-3xl md:text-5xl font-extrabold text-white mb-3">{heroHeading}</h1>
             <p className="text-white/80 mb-6 max-w-md">{heroDescription}</p>
-            {/* <button
-              type="button"
-              onClick={handleScrollToOrder}
-              className="bg-primary hover:bg-accent font-bold px-6 py-3 rounded-xl transition "
-            >
-              {heroButtonText}
-            </button> */}
           </div>
         </div>
       </section>
@@ -123,8 +90,10 @@ function ThankYouPage() {
               </div>
             ) : null}
 
-            {verificationError ? (
-              <p className="mt-4 text-sm text-red-600">{verificationError}</p>
+            {paymentState === "success" || queryCheckoutSessionId || queryOrderNumber ? (
+              <p className="mt-4 text-sm text-muted-foreground">
+                Betalingsstatus wordt door de server verwerkt. Als je betaling net is afgerond, wordt dit automatisch bijgewerkt.
+              </p>
             ) : null}
 
             <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">

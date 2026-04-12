@@ -373,13 +373,59 @@
                                                                         <div class="col-sm-12 col-lg-12 col-md-12">
                                                                             <div class="form-group mb-0">
                                                                                 <label for="stripe_secret_key" class="form-label">Stripe Secret Key</label>
-                                                                                <input type="text"
-                                                                                    class="form-control"
-                                                                                    id="stripe_secret_key"
-                                                                                    name="stripe_secret_key"
-                                                                                    value="{{ old('stripe_secret_key', $stripeSecretKey) }}"
-                                                                                    placeholder="sk_live_...">
+                                                                                <div class="input-group">
+                                                                                    <input type="password"
+                                                                                        class="form-control"
+                                                                                        id="stripe_secret_key"
+                                                                                        name="stripe_secret_key"
+                                                                                        value=""
+                                                                                        autocomplete="new-password"
+                                                                                        placeholder="sk_live_...">
+                                                                                    <div class="input-group-append">
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            class="btn btn-outline-secondary"
+                                                                                            id="stripe_secret_reveal_btn"
+                                                                                            data-reveal-url="{{ route('admin.shop.settings.stripe-secret.reveal', $shopRouteValue) }}"
+                                                                                            title="Reveal Stripe Secret Key">
+                                                                                            <i class="fas fa-eye"></i>
+                                                                                        </button>
+                                                                                    </div>
+                                                                                </div>
+                                                                                @if($hasStripeSecretKey)
+                                                                                    <small class="form-text text-muted mb-2">Current key: {{ $stripeSecretKeyMasked }}</small>
+                                                                                @else
+                                                                                    <small class="form-text text-muted">No Stripe secret key configured yet.</small>
+                                                                                @endif
+                                                                                <small class="form-text text-muted d-block mt-2">Leave empty to keep current key unchanged.</small>
                                                                                 @error('stripe_secret_key')<span class="error">{{ $message }}</span>@enderror
+                                                                            </div>
+
+                                                                            <div class="modal fade" id="stripeSecretPasswordModal" tabindex="-1" role="dialog" aria-labelledby="stripeSecretPasswordModalLabel" aria-hidden="true">
+                                                                                <div class="modal-dialog" role="document">
+                                                                                    <div class="modal-content">
+                                                                                        <div class="modal-header">
+                                                                                            <h5 class="modal-title" id="stripeSecretPasswordModalLabel">Verify Password</h5>
+                                                                                            <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                                                                                                <span aria-hidden="true">&times;</span>
+                                                                                            </button>
+                                                                                        </div>
+                                                                                        <div class="modal-body">
+                                                                                            <p class="mb-2">Please verify your password to reveal the Stripe Secret Key.</p>
+                                                                                            <input
+                                                                                                type="password"
+                                                                                                class="form-control"
+                                                                                                id="stripe_secret_verify_password"
+                                                                                                placeholder="Enter your password"
+                                                                                                autocomplete="current-password">
+                                                                                            <small class="text-danger d-none mt-2" id="stripe_secret_verify_error"></small>
+                                                                                        </div>
+                                                                                        <div class="modal-footer">
+                                                                                            <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                                                                                            <button type="button" class="btn btn-primary" id="stripe_secret_verify_submit_btn">Verify</button>
+                                                                                        </div>
+                                                                                    </div>
+                                                                                </div>
                                                                             </div>
                                                                          </div>
                                                                     </div>
@@ -559,6 +605,14 @@
         const paymentModeStripeInput = document.getElementById('payment_mode_stripe');
         const paymentModeCheckboxes = document.querySelectorAll('.payment-mode-checkbox');
         const stripePaymentWrap = document.querySelector('.payment-stripe-wrap');
+        const stripeSecretInput = document.getElementById('stripe_secret_key');
+        const stripeSecretRevealBtn = document.getElementById('stripe_secret_reveal_btn');
+        const stripeSecretVerifyPasswordInput = document.getElementById('stripe_secret_verify_password');
+        const stripeSecretVerifyError = document.getElementById('stripe_secret_verify_error');
+        const stripeSecretVerifySubmitBtn = document.getElementById('stripe_secret_verify_submit_btn');
+        const csrfMetaToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const csrfFormToken = settingsForm?.querySelector('input[name="_token"]')?.value || '';
+        const csrfToken = csrfMetaToken || csrfFormToken;
 
         function toggleShopPassVisibility() {
             if (!shopAccessTypeInput || !shopAccessPassWrap) {
@@ -589,6 +643,99 @@
         if (paymentModeStripeInput) {
             paymentModeStripeInput.addEventListener('change', toggleStripeFields);
             toggleStripeFields();
+        }
+
+        function setVerifyError(message) {
+            if (!stripeSecretVerifyError) {
+                return;
+            }
+
+            stripeSecretVerifyError.textContent = message;
+            stripeSecretVerifyError.classList.toggle('d-none', message.trim() === '');
+        }
+
+        if (stripeSecretRevealBtn && stripeSecretInput) {
+            stripeSecretRevealBtn.addEventListener('click', function () {
+                const isCurrentlyVisible = stripeSecretInput.type === 'text' && stripeSecretInput.dataset.revealed === '1';
+                if (isCurrentlyVisible) {
+                    stripeSecretInput.type = 'password';
+                    stripeSecretInput.dataset.revealed = '0';
+                    stripeSecretRevealBtn.innerHTML = '<i class="fas fa-eye"></i>';
+                    return;
+                }
+
+                if (stripeSecretVerifyPasswordInput) {
+                    stripeSecretVerifyPasswordInput.value = '';
+                }
+                setVerifyError('');
+                $('#stripeSecretPasswordModal').modal('show');
+            });
+        }
+
+        if (stripeSecretVerifySubmitBtn && stripeSecretInput && stripeSecretRevealBtn) {
+            stripeSecretVerifySubmitBtn.addEventListener('click', async function () {
+                const revealUrl = stripeSecretRevealBtn.getAttribute('data-reveal-url');
+                const password = stripeSecretVerifyPasswordInput?.value || '';
+
+                if (!revealUrl) {
+                    setVerifyError('Missing reveal URL.');
+                    return;
+                }
+
+                if (password.trim() === '') {
+                    setVerifyError('Please enter your password.');
+                    return;
+                }
+
+                if (!csrfToken) {
+                    setVerifyError('Missing CSRF token. Please refresh page and try again.');
+                    return;
+                }
+
+                stripeSecretVerifySubmitBtn.disabled = true;
+                const originalLabel = stripeSecretVerifySubmitBtn.textContent;
+                stripeSecretVerifySubmitBtn.textContent = 'Verifying...';
+                setVerifyError('');
+
+                try {
+                    const response = await fetch(revealUrl, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': csrfToken,
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                        },
+                        body: JSON.stringify({ password }),
+                    });
+
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        const message = typeof data?.message === 'string' && data.message.trim() !== ''
+                            ? data.message
+                            : 'Password verification failed.';
+                        setVerifyError(message);
+                        return;
+                    }
+
+                    const secretKey = typeof data?.secret_key === 'string' ? data.secret_key.trim() : '';
+                    if (!secretKey) {
+                        setVerifyError('Stripe secret key is not configured.');
+                        return;
+                    }
+
+                    stripeSecretInput.value = secretKey;
+                    stripeSecretInput.type = 'text';
+                    stripeSecretInput.dataset.revealed = '1';
+                    stripeSecretRevealBtn.innerHTML = '<i class="fas fa-eye-slash"></i>';
+                    $('#stripeSecretPasswordModal').modal('hide');
+                } catch (error) {
+                    setVerifyError('Unable to verify password right now. Please try again.');
+                } finally {
+                    stripeSecretVerifySubmitBtn.disabled = false;
+                    stripeSecretVerifySubmitBtn.textContent = originalLabel;
+                }
+            });
         }
 
         if (settingsForm) {

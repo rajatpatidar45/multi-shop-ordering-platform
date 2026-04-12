@@ -26,6 +26,12 @@
         $orderRoute = $currentShop
             ? route('admin.shop.order.index', $shopRouteValue)
             : route('order.index');
+        $abuseUserEmailRoute = $currentShop
+            ? route('admin.shop.abuse-user-email.index', $shopRouteValue)
+            : route('abuse-user-email.index');
+        $activityLogRoute = $currentShop
+            ? route('admin.shop.activity-log.index', $shopRouteValue)
+            : route('activity-log.index');
         $legalPageRoute = $currentShop
             ? route('admin.shop.legal-page.index', $shopRouteValue)
             : '#';
@@ -53,6 +59,8 @@
                         'subCategoryRoute' => $subCategoryRoute,
                         'productRoute' => $productRoute,
                         'orderRoute' => $orderRoute,
+                        'abuseUserEmailRoute' => $abuseUserEmailRoute,
+                        'activityLogRoute' => $activityLogRoute,
                         'legalPageRoute' => $legalPageRoute,
                         'settingsRoute' => $settingsRoute,
                         'mailTemplateRoute' => $mailTemplateRoute,
@@ -66,6 +74,8 @@
                         'subCategoryRoute' => $subCategoryRoute,
                         'productRoute' => $productRoute,
                         'orderRoute' => $orderRoute,
+                        'abuseUserEmailRoute' => $abuseUserEmailRoute,
+                        'activityLogRoute' => $activityLogRoute,
                         'legalPageRoute' => $legalPageRoute,
                         'settingsRoute' => $settingsRoute,
                         'mailTemplateRoute' => $mailTemplateRoute,

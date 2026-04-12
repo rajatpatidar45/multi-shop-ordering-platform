@@ -35,10 +35,21 @@ return [
         ],
     ],
 
+    'stripe' => [
+        'checkout_expires_minutes' => env('STRIPE_CHECKOUT_EXPIRES_MINUTES', 30),
+        'checkout_recreate_cooldown_seconds' => env('STRIPE_CHECKOUT_RECREATE_COOLDOWN_SECONDS', 30),
+        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+    ],
+
     'turnstile' => [
         'enabled' => env('TURNSTILE_ENABLED', false),
         'site_key' => env('TURNSTILE_SITE_KEY'),
         'secret_key' => env('TURNSTILE_SECRET_KEY'),
+    ],
+
+    'order_abuse' => [
+        'threshold' => env('ORDER_ABUSE_THRESHOLD', 10),
+        'enabled' => env('ORDER_ABUSE_ENABLED', env('ORDER_ABUSE_ALERT_ENABLED', true)),
     ],
 
 ];

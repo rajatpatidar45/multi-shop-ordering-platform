@@ -8,6 +8,8 @@ use App\Models\Category;
 use App\Models\SubCategory;
 use App\Models\Product;
 use App\Models\Order;
+use App\Models\AbuseUserEmail;
+use App\Models\ActivityLog;
 use App\Models\ShopLegalPage;
 use App\Utils\Constants;
 use App\Policies\ShopPolicy;
@@ -15,6 +17,8 @@ use App\Policies\CategoryPolicy;
 use App\Policies\SubCategoryPolicy;
 use App\Policies\ProductPolicy;
 use App\Policies\OrderPolicy;
+use App\Policies\AbuseUserEmailPolicy;
+use App\Policies\ActivityLogPolicy;
 use App\Policies\ShopLegalPagePolicy;
 use Illuminate\Support\ServiceProvider;
 use App\Interfaces\ShopRepositoryInterface;
@@ -41,6 +45,12 @@ use App\Repositories\OrderItemRepository;
 use App\Repositories\SubCategoryRepository;
 use App\Repositories\ShopLegalPageRepository;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Http\Request;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Support\Facades\RateLimiter;
+
 class AppServiceProvider extends ServiceProvider
 {
     /**
@@ -66,12 +76,40 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        \Illuminate\Support\Facades\Gate::policy(Shop::class, ShopPolicy::class);
-        \Illuminate\Support\Facades\Gate::policy(Category::class, CategoryPolicy::class);
-        \Illuminate\Support\Facades\Gate::policy(SubCategory::class, SubCategoryPolicy::class);
-        \Illuminate\Support\Facades\Gate::policy(Product::class, ProductPolicy::class);
-        \Illuminate\Support\Facades\Gate::policy(Order::class, OrderPolicy::class);
-        \Illuminate\Support\Facades\Gate::policy(ShopLegalPage::class, ShopLegalPagePolicy::class);
+        // if (app()->environment('local')) {
+        //         URL::forceScheme('https');
+        // }
+
+        RateLimiter::for('order-submit', function (Request $request) {
+            $shopId = (string) data_get($request->attributes->get('shop'), 'id', 'unknown');
+            $ip = (string) $request->ip();
+
+            $key = $shopId . '|' . $ip;
+
+            return Limit::perMinute(3)->by($key);
+        });
+
+        RateLimiter::for('stripe-create-checkout', function (Request $request) {
+            $shopId = (string) data_get($request->attributes->get('shop'), 'id', 'unknown');
+            $ip = (string) $request->ip();
+
+            return Limit::perMinute(15)->by('stripe:create:' . $shopId . '|' . $ip);
+        });
+
+        RateLimiter::for('stripe-verify-checkout', function (Request $request) {
+            $shopId = (string) data_get($request->attributes->get('shop'), 'id', 'unknown');
+            $ip = (string) $request->ip();
+
+            return Limit::perMinute(30)->by('stripe:verify:' . $shopId . '|' . $ip);
+        });
+        Gate::policy(Shop::class, ShopPolicy::class);
+        Gate::policy(Category::class, CategoryPolicy::class);
+        Gate::policy(SubCategory::class, SubCategoryPolicy::class);
+        Gate::policy(Product::class, ProductPolicy::class);
+        Gate::policy(Order::class, OrderPolicy::class);
+        Gate::policy(AbuseUserEmail::class, AbuseUserEmailPolicy::class);
+        Gate::policy(ActivityLog::class, ActivityLogPolicy::class);
+        Gate::policy(ShopLegalPage::class, ShopLegalPagePolicy::class);
 
         Route::bind('shop', function ($value) {
             try {
