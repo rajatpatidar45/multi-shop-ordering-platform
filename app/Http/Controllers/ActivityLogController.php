@@ -215,7 +215,7 @@ class ActivityLogController extends Controller
                     'event' => ucfirst((string) $log->event),
                     'subject_id' => (string) ($log->subject_id ?? '-'),
                     'shop_name' => $this->hasShopIdColumn() ? ($log->shop?->name ?: '-') : '-',
-                    'causer' => $log->causer?->email ?: ($log->causer?->name ?: 'System'),
+                    'causer' => $log->causer?->email ?: ($log->causer?->name ?: ''),
                     'ip_address' => $log->ip_address ?: '-',
                     'created_at' => $log->created_at?->format('d M Y h:i A') ?? '-',
                     'description' => (string) $log->description,
