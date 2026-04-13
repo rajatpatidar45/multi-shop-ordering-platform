@@ -51,13 +51,21 @@ class EnsureAdminShopContext
             'dashboard.index' => 'admin.shop.dashboard',
             'category.index' => 'admin.shop.category.index',
             'category.create' => 'admin.shop.category.create',
+            'subcategory.index' => 'admin.shop.subcategory.index',
+            'subcategory.create' => 'admin.shop.subcategory.create',
+            'product.index' => 'admin.shop.product.index',
+            'product.create' => 'admin.shop.product.create',
             'order.index' => 'admin.shop.order.index',
+            'order.data' => 'admin.shop.order.data',
+            'abuse-user-email.index' => 'admin.shop.abuse-user-email.index',
+            'abuse-user-email.data' => 'admin.shop.abuse-user-email.data',
+            'activity-log.index' => 'admin.shop.activity-log.index',
+            'activity-log.data' => 'admin.shop.activity-log.data',
         ];
 
         if (! $routeShopId && isset($redirectRoutes[$routeName])) {
-            return redirect()
-                ->route($redirectRoutes[$routeName], ['shop' => $assignedShopRouteValue])
-                ->with('error', 'You are not authorized to access that page.');
+            // Generic admin route for shop-admin: switch to same page in assigned shop context.
+            return redirect()->route($redirectRoutes[$routeName], ['shop' => $assignedShopRouteValue]);
         }
 
         if ($routeShopId && $routeShopId !== $assignedShopId) {

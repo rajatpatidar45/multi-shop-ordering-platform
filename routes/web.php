@@ -182,6 +182,7 @@ Route::get('/login', function () {
                 Route::get('/', [ShopController::class, 'editSettingsForShop'])->name('admin.shop.settings.edit');
                 Route::post('/update', [ShopController::class, 'updateSettingsForShop'])->name('admin.shop.settings.update');
                 Route::post('/stripe-secret/reveal', [ShopController::class, 'revealStripeSecretForShop'])->name('admin.shop.settings.stripe-secret.reveal');
+                Route::post('/stripe-webhook-secret/reveal', [ShopController::class, 'revealStripeWebhookSecretForShop'])->name('admin.shop.settings.stripe-webhook-secret.reveal');
             });
 
             Route::prefix('mail-templates')->group(function () {

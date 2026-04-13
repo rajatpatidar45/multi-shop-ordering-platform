@@ -17,6 +17,8 @@ class AppSettingKeys
     public const SHOP_STRIPE_ICON_PATH = 'shop_stripe_icon_path';
     public const SHOP_STRIPE_LOGO_PATH = 'shop_stripe_logo_path';
     public const SHOP_STRIPE_PREFER_LOGO_OVER_ICON = 'shop_stripe_prefer_logo_over_icon';
+    public const SHOP_STRIPE_CHECKOUT_EXPIRES_MINUTES = 'shop_stripe_checkout_expires_minutes';
+    public const SHOP_STRIPE_WEBHOOK_SECRET = 'shop_stripe_webhook_secret';
 
     public const DEFAULT_PICKUP_LEAD_DAYS = 3;
     public const DEFAULT_ACCENT_COLOR = '#FFC61A';
@@ -29,4 +31,5 @@ class AppSettingKeys
     public const DEFAULT_SHOP_PAYMENT_MODE = self::SHOP_PAYMENT_MODE_NORMAL;
     public const DEFAULT_STRIPE_BACKGROUND_COLOR = '#FFFFFF';
     public const DEFAULT_SHOP_STRIPE_PREFER_LOGO_OVER_ICON = true;
+    public const DEFAULT_STRIPE_CHECKOUT_EXPIRES_MINUTES = 30;
 }

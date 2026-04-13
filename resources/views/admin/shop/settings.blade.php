@@ -219,7 +219,7 @@
                                                                         <label class="form-check-label" for="payment_mode_stripe">Stripe Checkout</label>
                                                                     </div>
                                                                     </div>
-                                                                    <small class="form-text text-muted">You can enable one mode or both. If Stripe is enabled, publishable and secret key are required.</small>
+                                                                    <small class="form-text text-muted">You can enable one mode or both. If Stripe is enabled, publishable key, secret key, and webhook secret are required.</small>
                                                                     @error('payment_modes')<span class="error">{{ $message }}</span>@enderror
                                                                     @error('payment_modes.*')<span class="error">{{ $message }}</span>@enderror
                                                                 </div>
@@ -401,6 +401,56 @@
                                                                                 @error('stripe_secret_key')<span class="error">{{ $message }}</span>@enderror
                                                                             </div>
 
+                                                                            <div class="row">
+                                                                                <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                                    <div class="form-group">
+                                                                                        <label for="stripe_checkout_expires_minutes" class="form-label">Stripe Checkout Expiry (Minutes)</label>
+                                                                                        <input type="number"
+                                                                                            min="30"
+                                                                                            max="1440"
+                                                                                            class="form-control"
+                                                                                            id="stripe_checkout_expires_minutes"
+                                                                                            name="stripe_checkout_expires_minutes"
+                                                                                            value="{{ old('stripe_checkout_expires_minutes', $stripeCheckoutExpiresMinutes) }}"
+                                                                                            placeholder="30">
+                                                                                        <small class="form-text text-muted">Allowed range: 30 to 1440 minutes.</small>
+                                                                                        @error('stripe_checkout_expires_minutes')<span class="error">{{ $message }}</span>@enderror
+                                                                                    </div>
+                                                                                </div>
+
+                                                                                <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                                    <div class="form-group mb-0">
+                                                                                        <label for="stripe_webhook_secret" class="form-label">Stripe Webhook Secret</label>
+                                                                                        <div class="input-group">
+                                                                                            <input type="password"
+                                                                                                class="form-control"
+                                                                                                id="stripe_webhook_secret"
+                                                                                                name="stripe_webhook_secret"
+                                                                                                value=""
+                                                                                                autocomplete="new-password"
+                                                                                                placeholder="whsec_...">
+                                                                                            <div class="input-group-append">
+                                                                                                <button
+                                                                                                    type="button"
+                                                                                                    class="btn btn-outline-secondary"
+                                                                                                    id="stripe_webhook_secret_reveal_btn"
+                                                                                                    data-reveal-url="{{ route('admin.shop.settings.stripe-webhook-secret.reveal', $shopRouteValue) }}"
+                                                                                                    title="Reveal Stripe Webhook Secret">
+                                                                                                    <i class="fas fa-eye"></i>
+                                                                                                </button>
+                                                                                            </div>
+                                                                                        </div>
+                                                                                        @if($hasStripeWebhookSecret)
+                                                                                            <small class="form-text text-muted mb-2">Current secret: {{ $stripeWebhookSecretMasked }}</small>
+                                                                                        @else
+                                                                                            <small class="form-text text-muted">No Stripe webhook secret configured yet.</small>
+                                                                                        @endif
+                                                                                        <small class="form-text text-muted d-block mt-2">Leave empty to keep current webhook secret unchanged.</small>
+                                                                                        @error('stripe_webhook_secret')<span class="error">{{ $message }}</span>@enderror
+                                                                                    </div>
+                                                                                </div>
+                                                                            </div>
+
                                                                             <div class="modal fade" id="stripeSecretPasswordModal" tabindex="-1" role="dialog" aria-labelledby="stripeSecretPasswordModalLabel" aria-hidden="true">
                                                                                 <div class="modal-dialog" role="document">
                                                                                     <div class="modal-content">
@@ -411,7 +461,7 @@
                                                                                             </button>
                                                                                         </div>
                                                                                         <div class="modal-body">
-                                                                                            <p class="mb-2">Please verify your password to reveal the Stripe Secret Key.</p>
+                                                                                            <p class="mb-2">Please verify your password to reveal the Stripe secret value.</p>
                                                                                             <input
                                                                                                 type="password"
                                                                                                 class="form-control"
@@ -607,12 +657,17 @@
         const stripePaymentWrap = document.querySelector('.payment-stripe-wrap');
         const stripeSecretInput = document.getElementById('stripe_secret_key');
         const stripeSecretRevealBtn = document.getElementById('stripe_secret_reveal_btn');
+        const stripeWebhookSecretInput = document.getElementById('stripe_webhook_secret');
+        const stripeWebhookSecretRevealBtn = document.getElementById('stripe_webhook_secret_reveal_btn');
         const stripeSecretVerifyPasswordInput = document.getElementById('stripe_secret_verify_password');
         const stripeSecretVerifyError = document.getElementById('stripe_secret_verify_error');
         const stripeSecretVerifySubmitBtn = document.getElementById('stripe_secret_verify_submit_btn');
         const csrfMetaToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
         const csrfFormToken = settingsForm?.querySelector('input[name="_token"]')?.value || '';
         const csrfToken = csrfMetaToken || csrfFormToken;
+        let activeRevealInput = null;
+        let activeRevealButton = null;
+        let activeRevealEmptyMessage = 'Stripe secret value is not configured.';
 
         function toggleShopPassVisibility() {
             if (!shopAccessTypeInput || !shopAccessPassWrap) {
@@ -654,15 +709,23 @@
             stripeSecretVerifyError.classList.toggle('d-none', message.trim() === '');
         }
 
-        if (stripeSecretRevealBtn && stripeSecretInput) {
-            stripeSecretRevealBtn.addEventListener('click', function () {
-                const isCurrentlyVisible = stripeSecretInput.type === 'text' && stripeSecretInput.dataset.revealed === '1';
+        function bindRevealButton(button, input, emptyMessage) {
+            if (!button || !input) {
+                return;
+            }
+
+            button.addEventListener('click', function () {
+                const isCurrentlyVisible = input.type === 'text' && input.dataset.revealed === '1';
                 if (isCurrentlyVisible) {
-                    stripeSecretInput.type = 'password';
-                    stripeSecretInput.dataset.revealed = '0';
-                    stripeSecretRevealBtn.innerHTML = '<i class="fas fa-eye"></i>';
+                    input.type = 'password';
+                    input.dataset.revealed = '0';
+                    button.innerHTML = '<i class="fas fa-eye"></i>';
                     return;
                 }
+
+                activeRevealInput = input;
+                activeRevealButton = button;
+                activeRevealEmptyMessage = emptyMessage;
 
                 if (stripeSecretVerifyPasswordInput) {
                     stripeSecretVerifyPasswordInput.value = '';
@@ -672,13 +735,20 @@
             });
         }
 
-        if (stripeSecretVerifySubmitBtn && stripeSecretInput && stripeSecretRevealBtn) {
+        bindRevealButton(stripeSecretRevealBtn, stripeSecretInput, 'Stripe secret key is not configured.');
+        bindRevealButton(stripeWebhookSecretRevealBtn, stripeWebhookSecretInput, 'Stripe webhook secret is not configured.');
+
+        if (stripeSecretVerifySubmitBtn) {
             stripeSecretVerifySubmitBtn.addEventListener('click', async function () {
-                const revealUrl = stripeSecretRevealBtn.getAttribute('data-reveal-url');
+                const revealUrl = activeRevealButton?.getAttribute('data-reveal-url') || '';
                 const password = stripeSecretVerifyPasswordInput?.value || '';
 
                 if (!revealUrl) {
                     setVerifyError('Missing reveal URL.');
+                    return;
+                }
+                if (!activeRevealInput || !activeRevealButton) {
+                    setVerifyError('Please select which secret you want to reveal.');
                     return;
                 }
 
@@ -720,14 +790,14 @@
 
                     const secretKey = typeof data?.secret_key === 'string' ? data.secret_key.trim() : '';
                     if (!secretKey) {
-                        setVerifyError('Stripe secret key is not configured.');
+                        setVerifyError(activeRevealEmptyMessage);
                         return;
                     }
 
-                    stripeSecretInput.value = secretKey;
-                    stripeSecretInput.type = 'text';
-                    stripeSecretInput.dataset.revealed = '1';
-                    stripeSecretRevealBtn.innerHTML = '<i class="fas fa-eye-slash"></i>';
+                    activeRevealInput.value = secretKey;
+                    activeRevealInput.type = 'text';
+                    activeRevealInput.dataset.revealed = '1';
+                    activeRevealButton.innerHTML = '<i class="fas fa-eye-slash"></i>';
                     $('#stripeSecretPasswordModal').modal('hide');
                 } catch (error) {
                     setVerifyError('Unable to verify password right now. Please try again.');

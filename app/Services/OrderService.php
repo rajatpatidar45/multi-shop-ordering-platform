@@ -733,7 +733,7 @@ class OrderService
             'mode' => 'payment',
             'success_url' => $successUrl,
             'cancel_url' => $cancelUrl,
-            'expires_at' => $this->stripeCheckoutExpiresAt(),
+            'expires_at' => $this->stripeCheckoutExpiresAt($shop),
             'customer_email' => (string) $order->customer_email,
             'line_items[0][price_data][currency]' => 'eur',
             'line_items[0][price_data][product_data][name]' => 'Order ' . $order->order_number,
@@ -975,10 +975,9 @@ class OrderService
             && (str_contains($message, 'order_number') || str_contains($message, 'orders_order_number_unique'));
     }
 
-    private function stripeCheckoutExpiresAt(): int
+    private function stripeCheckoutExpiresAt(Shop $shop): int
     {
-        $configuredMinutes = (int) config('services.stripe.checkout_expires_minutes', 30);
-        $minutes = max(30, min(1440, $configuredMinutes));
+        $minutes = $shop->stripeCheckoutExpiresMinutes();
 
         return now()->addMinutes($minutes)->timestamp;
     }

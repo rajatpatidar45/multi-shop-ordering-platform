@@ -262,6 +262,26 @@ class Shop extends Model
         return in_array($value, ['1', 'true', 'yes', 'on'], true);
     }
 
+    public function stripeCheckoutExpiresMinutes(): int
+    {
+        $value = (int) $this->appSettingValue(
+            AppSettingKeys::SHOP_STRIPE_CHECKOUT_EXPIRES_MINUTES,
+            config('services.stripe.checkout_expires_minutes', AppSettingKeys::DEFAULT_STRIPE_CHECKOUT_EXPIRES_MINUTES)
+        );
+
+        return max(30, min(1440, $value));
+    }
+
+    public function stripeWebhookSecret(): ?string
+    {
+        $value = trim((string) $this->appSettingValue(
+            AppSettingKeys::SHOP_STRIPE_WEBHOOK_SECRET,
+            config('services.stripe.webhook_secret', '')
+        ));
+
+        return $value !== '' ? $value : null;
+    }
+
     protected function heroBannerUrl(): Attribute
     {
         return Attribute::make(

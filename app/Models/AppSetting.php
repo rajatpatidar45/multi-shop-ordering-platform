@@ -22,6 +22,7 @@ class AppSetting extends Model
         AppSettingKeys::SHOP_ACCESS_PASS_HASH,
         AppSettingKeys::SHOP_STRIPE_PUBLISHABLE_KEY,
         AppSettingKeys::SHOP_STRIPE_SECRET_KEY,
+        AppSettingKeys::SHOP_STRIPE_WEBHOOK_SECRET,
     ];
 
     public function shop()
