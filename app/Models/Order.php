@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Model;
 
 class Order extends Model
 {
+    use LogsActivity;
+
     protected $table = "orders";
     protected $fillable = [
         'shop_id',
@@ -38,5 +41,10 @@ class Order extends Model
     public function items()
     { 
         return $this->hasMany(OrderItem::class);
+    }
+
+    protected function activityLogIgnoredAttributes(): array
+    {
+        return ['updated_at', 'payment_response'];
     }
 }

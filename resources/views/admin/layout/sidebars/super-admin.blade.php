@@ -32,6 +32,22 @@
     </li>
 
     <li class="nav-item">
+        <a href="{{ $abuseUserEmailRoute }}"
+            class="nav-link nav-tab {{ str_contains($currentRouteName, 'abuse-user-email') ? 'active' : '' }}">
+            <i class="nav-icon fa fa-shield" style="font-size: 0.8rem;"></i>
+            <p class="brand-text font-weight-light">Abuse User Email</p>
+        </a>
+    </li>
+
+    <li class="nav-item">
+        <a href="{{ $activityLogRoute }}"
+            class="nav-link nav-tab {{ str_contains($currentRouteName, 'activity-log') ? 'active' : '' }}">
+            <i class="nav-icon fa fa-history" style="font-size: 0.8rem;"></i>
+            <p class="brand-text font-weight-light">Activity Logs</p>
+        </a>
+    </li>
+
+    <li class="nav-item">
         <a href="{{ route('validation-message.index') }}"
             class="nav-link nav-tab {{ str_starts_with($currentRouteName, 'validation-message.') ? 'active' : '' }}">
             <i class="nav-icon fa fa-check-circle" style="font-size: 0.8rem;"></i>
@@ -81,6 +97,22 @@
             class="nav-link nav-tab {{ str_contains($currentRouteName, 'order') ? 'active' : '' }}">
             <i class="nav-icon fa fa-shopping-bag" style="font-size: 0.8rem;"></i>
             <p class="brand-text font-weight-light">Orders</p>
+        </a>
+    </li>
+
+    <li class="nav-item">
+        <a href="{{ $abuseUserEmailRoute }}"
+            class="nav-link nav-tab {{ str_contains($currentRouteName, 'abuse-user-email') ? 'active' : '' }}">
+            <i class="nav-icon fa fa-shield" style="font-size: 0.8rem;"></i>
+            <p class="brand-text font-weight-light">Abuse User Email</p>
+        </a>
+    </li>
+
+    <li class="nav-item">
+        <a href="{{ $activityLogRoute }}"
+            class="nav-link nav-tab {{ str_contains($currentRouteName, 'activity-log') ? 'active' : '' }}">
+            <i class="nav-icon fa fa-history" style="font-size: 0.8rem;"></i>
+            <p class="brand-text font-weight-light">Activity Logs</p>
         </a>
     </li>
 

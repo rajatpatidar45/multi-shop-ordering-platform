@@ -48,6 +48,14 @@ function parsePriceToNumber(priceText) {
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 
+function toCents(value) {
+  return Math.round(Number(value ?? 0) * 100);
+}
+
+function fromCents(valueInCents) {
+  return valueInCents / 100;
+}
+
 function splitProductContent(content) {
   if (Array.isArray(content)) {
     return content.map((line) => String(line).trim()).filter(Boolean);
@@ -269,25 +277,26 @@ function normalizePaymentModes(value) {
 function getSelectedExtrasTotal(item) {
   const optionGroups = getProductExtras(item);
   const selected = Array.isArray(item.selectedExtraIndices) ? item.selectedExtraIndices : [];
-  let total = 0;
+  let totalCents = 0;
 
   selected.forEach((selection) => {
     if (typeof selection === 'object' && selection.groupIndex !== undefined && selection.valueIndex !== undefined) {
       const group = optionGroups[selection.groupIndex];
       const value = group?.values?.[selection.valueIndex];
       if (value) {
-        total += value.price;
+        totalCents += toCents(value.price);
       }
     }
   });
 
-  return total;
+  return fromCents(totalCents);
 }
 
 function getCartItemLineTotal(item) {
-  const unitPrice = getProductUnitPrice(item);
-  const extrasTotal = getSelectedExtrasTotal(item);
-  return (unitPrice + extrasTotal) * item.quantity;
+  const quantity = Math.max(Number.parseInt(String(item.quantity ?? 1), 10) || 1, 1);
+  const unitPriceCents = toCents(getProductUnitPrice(item));
+  const extrasTotalCents = toCents(getSelectedExtrasTotal(item));
+  return fromCents((unitPriceCents + extrasTotalCents) * quantity);
 }
 
 const HomePage = () => {
@@ -562,7 +571,10 @@ const HomePage = () => {
   // const formattedDonutTotal = useMemo(() => formatCurrency(donutTotalAmount), [donutTotalAmount]);
 
   const cartTotal = useMemo(
-    () => cartItems.reduce((sum, item) => sum + getCartItemLineTotal(item), 0),
+    () =>
+      fromCents(
+        cartItems.reduce((sumInCents, item) => sumInCents + toCents(getCartItemLineTotal(item)), 0),
+      ),
     [cartItems],
   );
   const basketSections = useMemo(() => mapSubcategoriesToSections(subcategoryData), [subcategoryData]);

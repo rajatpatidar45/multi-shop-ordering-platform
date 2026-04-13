@@ -14,9 +14,12 @@ use App\Utils\AppSettingKeys;
 use App\Utils\Constants;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 
 class ShopController extends Controller
@@ -79,6 +82,8 @@ class ShopController extends Controller
         $paymentModes = $shop->paymentModes();
         $stripePublishableKey = $shop->stripePublishableKey();
         $stripeSecretKey = $shop->stripeSecretKey();
+        $hasStripeSecretKey = $stripeSecretKey !== null;
+        $stripeSecretKeyMasked = $this->maskSecretValue($stripeSecretKey);
         $stripeBackgroundColor = $shop->stripeBackgroundColor();
         $stripeButtonColor = $shop->stripeButtonColor();
         $stripeDisplayName = $shop->stripeDisplayName();
@@ -87,7 +92,7 @@ class ShopController extends Controller
         $stripePreferLogoOverIcon = $shop->stripePreferLogoOverIcon();
         $defaultStripeBackgroundColor = AppSettingKeys::DEFAULT_STRIPE_BACKGROUND_COLOR;
 
-        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor', 'defaultAccentColor', 'shopAccessType', 'shopAccessPassValue', 'hasShopAccessPass', 'shopAccessPassNeedsReset', 'paymentModes', 'stripePublishableKey', 'stripeSecretKey', 'stripeBackgroundColor', 'stripeButtonColor', 'stripeDisplayName', 'stripeIconUrl', 'stripeLogoUrl', 'stripePreferLogoOverIcon', 'defaultStripeBackgroundColor'));
+        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor', 'defaultAccentColor', 'shopAccessType', 'shopAccessPassValue', 'hasShopAccessPass', 'shopAccessPassNeedsReset', 'paymentModes', 'stripePublishableKey', 'hasStripeSecretKey', 'stripeSecretKeyMasked', 'stripeBackgroundColor', 'stripeButtonColor', 'stripeDisplayName', 'stripeIconUrl', 'stripeLogoUrl', 'stripePreferLogoOverIcon', 'defaultStripeBackgroundColor'));
     }
 
     public function update(UpdateShopRequest $request, Shop $shop): RedirectResponse
@@ -371,6 +376,40 @@ class ShopController extends Controller
         ]);
     }
 
+    public function revealStripeSecretForShop(Request $request, Shop $shop): JsonResponse
+    {
+        $this->ensureShopSettingsAccess($shop);
+
+        $validator = Validator::make($request->all(), [
+            'password' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Please enter your password to reveal the Stripe key.',
+                'errors' => $validator->errors()->toArray(),
+            ], 422);
+        }
+
+        $currentUser = Auth::user();
+        if (! $currentUser || ! Hash::check((string) $validator->validated()['password'], (string) $currentUser->password)) {
+            return response()->json([
+                'message' => 'Password verification failed.',
+            ], 422);
+        }
+
+        $stripeSecretKey = $shop->stripeSecretKey();
+        if (! $stripeSecretKey) {
+            return response()->json([
+                'message' => 'Stripe secret key is not configured for this shop.',
+            ], 404);
+        }
+
+        return response()->json([
+            'secret_key' => $stripeSecretKey,
+        ]);
+    }
+
     private function storeStripeBrandingImage(Shop $shop, UploadedFile $file, string $settingKey): string
     {
         $currentPath = AppSetting::query()
@@ -398,5 +437,19 @@ class ShopController extends Controller
             403,
             'You are not allowed to access this shop.'
         );
+    }
+
+    private function maskSecretValue(?string $secret): ?string
+    {
+        $value = trim((string) $secret);
+        if ($value === '') {
+            return null;
+        }
+
+        $visibleSuffixLength = min(4, strlen($value));
+        $suffix = substr($value, -$visibleSuffixLength);
+        $maskedLength = max(strlen($value) - $visibleSuffixLength, 0);
+
+        return str_repeat('*', $maskedLength) . $suffix;
     }
 }

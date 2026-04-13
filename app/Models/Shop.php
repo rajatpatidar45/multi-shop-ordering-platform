@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use App\Utils\AppSettingKeys;
@@ -9,6 +10,8 @@ use App\Utils\Constants;
 
 class Shop extends Model
 {
+    use LogsActivity;
+
     protected $table = "shops";
     protected $fillable = [
         'name',
@@ -57,6 +60,11 @@ class Shop extends Model
     public function orders() 
     { 
         return $this->hasMany(Order::class); 
+    }
+
+    public function abuseUserEmails()
+    {
+        return $this->hasMany(AbuseUserEmail::class);
     }
 
     public function appSettings()
