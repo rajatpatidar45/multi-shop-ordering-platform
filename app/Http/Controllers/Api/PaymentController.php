@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponserTrait;
+use App\Models\AppSetting;
 use App\Models\Shop;
 use App\Services\OrderService;
 use App\Services\ValidationMessageService;
+use App\Utils\AppSettingKeys;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -66,16 +68,14 @@ class PaymentController extends Controller
     {
         $payload = $request->getContent();
         $signatureHeader = (string) $request->header('Stripe-Signature', '');
-        $secret = trim((string) config('services.stripe.webhook_secret', ''));
+        $secrets = $this->stripeWebhookSecrets();
 
-        if ($secret === '') {
+        if (count($secrets) === 0) {
             Log::warning('Stripe webhook secret is not configured.');
             return response()->json(['message' => 'Webhook secret not configured.'], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
 
-        try {
-            Webhook::constructEvent($payload, $signatureHeader, $secret);
-        } catch (SignatureVerificationException|\UnexpectedValueException $exception) {
+        if (! $this->isStripeWebhookSignatureValid($payload, $signatureHeader, $secrets)) {
             return response()->json(['message' => 'Invalid Stripe webhook signature.'], Response::HTTP_BAD_REQUEST);
         }
 
@@ -101,6 +101,48 @@ class PaymentController extends Controller
         }
 
         return response()->json(['received' => true], Response::HTTP_OK);
+    }
+
+    private function stripeWebhookSecrets(): array
+    {
+        $secrets = [];
+
+        $envSecret = trim((string) config('services.stripe.webhook_secret', ''));
+        if ($envSecret !== '') {
+            $secrets[] = $envSecret;
+        }
+
+        $appSecrets = AppSetting::query()
+            ->where('key', AppSettingKeys::SHOP_STRIPE_WEBHOOK_SECRET)
+            ->whereNotNull('value')
+            ->pluck('value')
+            ->all();
+
+        foreach ($appSecrets as $value) {
+            $secret = trim((string) $value);
+            if ($secret === '') {
+                continue;
+            }
+            if (! in_array($secret, $secrets, true)) {
+                $secrets[] = $secret;
+            }
+        }
+
+        return $secrets;
+    }
+
+    private function isStripeWebhookSignatureValid(string $payload, string $signatureHeader, array $secrets): bool
+    {
+        foreach ($secrets as $secret) {
+            try {
+                Webhook::constructEvent($payload, $signatureHeader, $secret);
+                return true;
+            } catch (SignatureVerificationException|\UnexpectedValueException $exception) {
+                continue;
+            }
+        }
+
+        return false;
     }
 
     public function verify(Request $request)

@@ -60,6 +60,8 @@ class UpdateShopBannerSettingsRequest extends FormRequest
             'stripe_icon' => 'nullable|file|mimes:jpg,jpeg,png,webp,svg|max:10240',
             'stripe_logo' => 'nullable|file|mimes:jpg,jpeg,png,webp,svg|max:10240',
             'stripe_prefer_logo_over_icon' => 'nullable|boolean',
+            'stripe_checkout_expires_minutes' => 'nullable|integer|min:30|max:1440',
+            'stripe_webhook_secret' => 'nullable|string|max:255',
         ];
     }
 

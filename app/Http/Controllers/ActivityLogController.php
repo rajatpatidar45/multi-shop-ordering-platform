@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\AdminShopRouteId;
 use App\Models\ActivityLog;
 use App\Models\Shop;
+use App\Models\User;
 use App\Utils\Constants;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,14 +21,15 @@ class ActivityLogController extends Controller
         $isContextShop = false;
         $selectedShopId = (int) $request->integer('shop_id');
 
-        return view('admin.activity-log.index', compact(
-            'currentShop',
-            'isContextShop',
-            'selectedShopId'
-        ));
+        return $this->renderIndex(
+            $request,
+            $currentShop,
+            $isContextShop,
+            $selectedShopId
+        );
     }
 
-    public function indexByShop(Shop $shop): View
+    public function indexByShop(Request $request, Shop $shop): View
     {
         $this->authorize('viewAny', ActivityLog::class);
         $this->ensureShopContextAccess($shop);
@@ -37,11 +38,12 @@ class ActivityLogController extends Controller
         $isContextShop = true;
         $selectedShopId = (int) $shop->id;
 
-        return view('admin.activity-log.index', compact(
-            'currentShop',
-            'isContextShop',
-            'selectedShopId'
-        ));
+        return $this->renderIndex(
+            $request,
+            $currentShop,
+            $isContextShop,
+            $selectedShopId
+        );
     }
 
     public function data(Request $request): JsonResponse
@@ -67,6 +69,57 @@ class ActivityLogController extends Controller
         return $this->toDataTableResponse($request, $query, false);
     }
 
+    private function renderIndex(Request $request, ?Shop $currentShop, bool $isContextShop, int $selectedShopId): View
+    {
+        $user = Auth::user();
+        $effectiveShopId = $isContextShop ? $selectedShopId : ($selectedShopId ?: null);
+        $query = $this->buildQuery($user, $effectiveShopId);
+
+        $filters = [
+            'model' => trim((string) $request->query('model', '')),
+            'event' => trim((string) $request->query('event', '')),
+            'user_email' => trim((string) $request->query('user_email', '')),
+            'start_date' => trim((string) $request->query('start_date', '')),
+            'end_date' => trim((string) $request->query('end_date', '')),
+        ];
+
+        $counterQuery = clone $query;
+        $this->applyUserAndDateFilters(
+            $counterQuery,
+            $filters['user_email'],
+            $filters['start_date'],
+            $filters['end_date']
+        );
+
+        $rows = $counterQuery
+            ->selectRaw('subject_type, event, COUNT(*) as total')
+            ->groupBy('subject_type', 'event')
+            ->get();
+
+        $groupedCounts = [];
+        foreach ($rows as $row) {
+            $modelLabel = $this->modelDisplayName((string) $row->subject_type);
+            $groupedCounts[$modelLabel] ??= [];
+            $groupedCounts[$modelLabel][] = [
+                'event' => ucfirst((string) $row->event),
+                'event_key' => (string) $row->event,
+                'total' => (int) $row->total,
+            ];
+        }
+        ksort($groupedCounts);
+
+        $userEmails = $this->resolveUserEmails($user, $effectiveShopId);
+
+        return view('admin.activity-log.index', compact(
+            'currentShop',
+            'isContextShop',
+            'selectedShopId',
+            'filters',
+            'groupedCounts',
+            'userEmails'
+        ));
+    }
+
     private function buildQuery($user, ?int $shopId = null)
     {
         $query = ActivityLog::query()
@@ -84,6 +137,8 @@ class ActivityLogController extends Controller
 
     private function toDataTableResponse(Request $request, $baseQuery, bool $showShopColumn): JsonResponse
     {
+        $this->applyScopeFilters($baseQuery, $request);
+
         $recordsTotal = (clone $baseQuery)->count();
         $searchValue = trim((string) data_get($request->input('search'), 'value', ''));
         $filteredQuery = clone $baseQuery;
@@ -93,6 +148,10 @@ class ActivityLogController extends Controller
                 $builder->where('event', 'like', '%' . $searchValue . '%')
                     ->orWhere('description', 'like', '%' . $searchValue . '%')
                     ->orWhere('subject_type', 'like', '%' . $searchValue . '%')
+                    ->orWhere('subject_id', 'like', '%' . $searchValue . '%')
+                    ->orWhereHas('shop', function ($shopQuery) use ($searchValue) {
+                        $shopQuery->where('name', 'like', '%' . $searchValue . '%');
+                    })
                     ->orWhereHasMorph('causer', ['*'], function ($causerQuery) use ($searchValue) {
                         $causerQuery->where('email', 'like', '%' . $searchValue . '%')
                             ->orWhere('name', 'like', '%' . $searchValue . '%');
@@ -109,24 +168,20 @@ class ActivityLogController extends Controller
 
         $sortableColumns = $showShopColumn
             ? [
-                1 => 'event',
-                2 => 'subject_type',
-                3 => 'subject_id',
-                4 => 'shop_id',
-                5 => 'causer_id',
-                6 => 'ip_address',
-                7 => 'created_at',
+                1 => 'subject_type',
+                2 => 'shop_id',
+                3 => 'event',
+                4 => 'causer_id',
+                5 => 'created_at',
             ]
             : [
-                1 => 'event',
-                2 => 'subject_type',
-                3 => 'subject_id',
-                4 => 'causer_id',
-                5 => 'ip_address',
-                6 => 'created_at',
+                1 => 'subject_type',
+                2 => 'event',
+                3 => 'causer_id',
+                4 => 'created_at',
             ];
 
-        $orderColumnIndex = (int) $request->input('order.0.column', $showShopColumn ? 7 : 6);
+        $orderColumnIndex = (int) $request->input('order.0.column', $showShopColumn ? 5 : 4);
         $orderDirection = strtolower((string) $request->input('order.0.dir', 'desc')) === 'asc' ? 'asc' : 'desc';
 
         if (isset($sortableColumns[$orderColumnIndex])) {
@@ -139,14 +194,15 @@ class ActivityLogController extends Controller
 
         $data = $rows->map(function (ActivityLog $log) {
             return [
-                'event' => ucfirst((string) $log->event),
                 'model' => class_basename((string) $log->subject_type),
+                'event' => ucfirst((string) $log->event),
                 'subject_id' => (string) ($log->subject_id ?? '-'),
                 'shop_name' => $log->shop?->name ?: '-',
                 'causer' => $log->causer?->email ?: ($log->causer?->name ?: 'System'),
                 'ip_address' => $log->ip_address ?: '-',
                 'created_at' => $log->created_at?->format('d M Y h:i A') ?? '-',
                 'description' => (string) $log->description,
+                'properties' => $log->properties ?? [],
             ];
         })->values();
 
@@ -156,6 +212,73 @@ class ActivityLogController extends Controller
             'recordsFiltered' => $recordsFiltered,
             'data' => $data,
         ]);
+    }
+
+    private function applyScopeFilters($query, Request $request): void
+    {
+        $model = trim((string) $request->input('model', ''));
+        $event = trim((string) $request->input('event', ''));
+        $userEmail = trim((string) $request->input('user_email', ''));
+        $startDate = trim((string) $request->input('start_date', ''));
+        $endDate = trim((string) $request->input('end_date', ''));
+
+        if ($model !== '') {
+            $query->where(function ($builder) use ($model) {
+                $builder->where('subject_type', $model)
+                    ->orWhere('subject_type', 'like', '%\\' . $model);
+            });
+        }
+
+        if ($event !== '') {
+            $query->where('event', strtolower($event));
+        }
+
+        $this->applyUserAndDateFilters($query, $userEmail, $startDate, $endDate);
+    }
+
+    private function applyUserAndDateFilters($query, string $userEmail, string $startDate, string $endDate): void
+    {
+        if ($userEmail !== '') {
+            $query->whereHasMorph('causer', [User::class], function ($causerQuery) use ($userEmail) {
+                $causerQuery->where('email', $userEmail);
+            });
+        }
+
+        if ($startDate !== '' && $endDate !== '') {
+            $query->whereDate('created_at', '>=', $startDate)
+                ->whereDate('created_at', '<=', $endDate);
+        } elseif ($startDate !== '') {
+            $query->whereDate('created_at', '>=', $startDate);
+        } elseif ($endDate !== '') {
+            $query->whereDate('created_at', '<=', $endDate);
+        }
+    }
+
+    private function resolveUserEmails($user, ?int $shopId = null)
+    {
+        $query = User::query()->whereIn('role', [
+            Constants::USER_TYPE_SUPER_ADMIN,
+            Constants::USER_TYPE_SHOP_ADMIN,
+        ]);
+
+        if ($user->role === Constants::USER_TYPE_SHOP_ADMIN) {
+            $query->where(function ($builder) use ($user) {
+                $builder->where('shop_id', (int) $user->shop_id)
+                    ->orWhere('role', Constants::USER_TYPE_SUPER_ADMIN);
+            });
+        } elseif ($shopId) {
+            $query->where(function ($builder) use ($shopId) {
+                $builder->where('shop_id', $shopId)
+                    ->orWhere('role', Constants::USER_TYPE_SUPER_ADMIN);
+            });
+        }
+
+        return $query->orderBy('email')->distinct()->pluck('email');
+    }
+
+    private function modelDisplayName(string $subjectType): string
+    {
+        return class_basename($subjectType ?: 'System');
     }
 
     private function ensureShopContextAccess(Shop $shop): void

@@ -90,9 +90,13 @@ class ShopController extends Controller
         $stripeIconUrl = $shop->stripeIconUrl();
         $stripeLogoUrl = $shop->stripeLogoUrl();
         $stripePreferLogoOverIcon = $shop->stripePreferLogoOverIcon();
+        $stripeCheckoutExpiresMinutes = $shop->stripeCheckoutExpiresMinutes();
+        $stripeWebhookSecret = $shop->stripeWebhookSecret();
+        $hasStripeWebhookSecret = $stripeWebhookSecret !== null;
+        $stripeWebhookSecretMasked = $this->maskSecretValue($stripeWebhookSecret);
         $defaultStripeBackgroundColor = AppSettingKeys::DEFAULT_STRIPE_BACKGROUND_COLOR;
 
-        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor', 'defaultAccentColor', 'shopAccessType', 'shopAccessPassValue', 'hasShopAccessPass', 'shopAccessPassNeedsReset', 'paymentModes', 'stripePublishableKey', 'hasStripeSecretKey', 'stripeSecretKeyMasked', 'stripeBackgroundColor', 'stripeButtonColor', 'stripeDisplayName', 'stripeIconUrl', 'stripeLogoUrl', 'stripePreferLogoOverIcon', 'defaultStripeBackgroundColor'));
+        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor', 'defaultAccentColor', 'shopAccessType', 'shopAccessPassValue', 'hasShopAccessPass', 'shopAccessPassNeedsReset', 'paymentModes', 'stripePublishableKey', 'hasStripeSecretKey', 'stripeSecretKeyMasked', 'stripeBackgroundColor', 'stripeButtonColor', 'stripeDisplayName', 'stripeIconUrl', 'stripeLogoUrl', 'stripePreferLogoOverIcon', 'stripeCheckoutExpiresMinutes', 'hasStripeWebhookSecret', 'stripeWebhookSecretMasked', 'defaultStripeBackgroundColor'));
     }
 
     public function update(UpdateShopRequest $request, Shop $shop): RedirectResponse
@@ -137,6 +141,8 @@ class ShopController extends Controller
         $stripeButtonColor = strtoupper((string) ($data['stripe_button_color'] ?? $accentColor));
         $stripeDisplayName = trim((string) ($data['stripe_display_name'] ?? ''));
         $stripePreferLogoOverIcon = filter_var($data['stripe_prefer_logo_over_icon'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $stripeCheckoutExpiresMinutes = (int) ($data['stripe_checkout_expires_minutes'] ?? $shop->stripeCheckoutExpiresMinutes());
+        $stripeWebhookSecret = trim((string) ($data['stripe_webhook_secret'] ?? ''));
         $stripeIconPath = isset($data['stripe_icon']) && $data['stripe_icon'] instanceof UploadedFile
             ? $this->storeStripeBrandingImage($shop, $data['stripe_icon'], AppSettingKeys::SHOP_STRIPE_ICON_PATH)
             : $shop->stripeIconPath();
@@ -151,6 +157,7 @@ class ShopController extends Controller
         if (! preg_match('/^#[0-9A-F]{6}$/', $stripeButtonColor)) {
             $stripeButtonColor = $accentColor;
         }
+        $stripeCheckoutExpiresMinutes = max(30, min(1440, $stripeCheckoutExpiresMinutes));
 
         unset(
             $data['pickup_lead_days'],
@@ -164,6 +171,8 @@ class ShopController extends Controller
             $data['stripe_background_color'],
             $data['stripe_button_color'],
             $data['stripe_display_name'],
+            $data['stripe_checkout_expires_minutes'],
+            $data['stripe_webhook_secret'],
             $data['stripe_icon'],
             $data['stripe_logo'],
             $data['stripe_prefer_logo_over_icon']
@@ -179,6 +188,7 @@ class ShopController extends Controller
         if (in_array(AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE, $paymentModes, true)) {
             $effectivePublishableKey = $stripePublishableKey !== '' ? $stripePublishableKey : ($shop->stripePublishableKey() ?? '');
             $effectiveSecretKey = $stripeSecretKey !== '' ? $stripeSecretKey : ($shop->stripeSecretKey() ?? '');
+            $effectiveWebhookSecret = $stripeWebhookSecret !== '' ? $stripeWebhookSecret : ($shop->stripeWebhookSecret() ?? '');
             if ($effectivePublishableKey === '') {
                 return redirect()
                     ->back()
@@ -189,6 +199,12 @@ class ShopController extends Controller
                 return redirect()
                     ->back()
                     ->withErrors(['stripe_secret_key' => 'Stripe Secret Key is required when Stripe payment is enabled.'])
+                    ->withInput();
+            }
+            if ($effectiveWebhookSecret === '') {
+                return redirect()
+                    ->back()
+                    ->withErrors(['stripe_webhook_secret' => 'Stripe Webhook Secret is required when Stripe payment is enabled.'])
                     ->withInput();
             }
         }
@@ -330,6 +346,28 @@ class ShopController extends Controller
             ]
         );
 
+        AppSetting::query()->updateOrCreate(
+            [
+                'shop_id' => $shop->id,
+                'key' => AppSettingKeys::SHOP_STRIPE_CHECKOUT_EXPIRES_MINUTES,
+            ],
+            [
+                'value' => (string) $stripeCheckoutExpiresMinutes,
+            ]
+        );
+
+        if ($stripeWebhookSecret !== '') {
+            AppSetting::query()->updateOrCreate(
+                [
+                    'shop_id' => $shop->id,
+                    'key' => AppSettingKeys::SHOP_STRIPE_WEBHOOK_SECRET,
+                ],
+                [
+                    'value' => $stripeWebhookSecret,
+                ]
+            );
+        }
+
         if ($shopAccessType === AppSettingKeys::SHOP_ACCESS_RESTRICTED) {
             if ($shopAccessPass !== '') {
                 AppSetting::query()->updateOrCreate(
@@ -378,36 +416,22 @@ class ShopController extends Controller
 
     public function revealStripeSecretForShop(Request $request, Shop $shop): JsonResponse
     {
-        $this->ensureShopSettingsAccess($shop);
+        return $this->revealStripeSensitiveValueForShop(
+            $request,
+            $shop,
+            fn (Shop $targetShop): ?string => $targetShop->stripeSecretKey(),
+            'Stripe secret key is not configured for this shop.'
+        );
+    }
 
-        $validator = Validator::make($request->all(), [
-            'password' => 'required|string',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'message' => 'Please enter your password to reveal the Stripe key.',
-                'errors' => $validator->errors()->toArray(),
-            ], 422);
-        }
-
-        $currentUser = Auth::user();
-        if (! $currentUser || ! Hash::check((string) $validator->validated()['password'], (string) $currentUser->password)) {
-            return response()->json([
-                'message' => 'Password verification failed.',
-            ], 422);
-        }
-
-        $stripeSecretKey = $shop->stripeSecretKey();
-        if (! $stripeSecretKey) {
-            return response()->json([
-                'message' => 'Stripe secret key is not configured for this shop.',
-            ], 404);
-        }
-
-        return response()->json([
-            'secret_key' => $stripeSecretKey,
-        ]);
+    public function revealStripeWebhookSecretForShop(Request $request, Shop $shop): JsonResponse
+    {
+        return $this->revealStripeSensitiveValueForShop(
+            $request,
+            $shop,
+            fn (Shop $targetShop): ?string => $targetShop->stripeWebhookSecret(),
+            'Stripe webhook secret is not configured for this shop.'
+        );
     }
 
     private function storeStripeBrandingImage(Shop $shop, UploadedFile $file, string $settingKey): string
@@ -451,5 +475,43 @@ class ShopController extends Controller
         $maskedLength = max(strlen($value) - $visibleSuffixLength, 0);
 
         return str_repeat('*', $maskedLength) . $suffix;
+    }
+
+    private function revealStripeSensitiveValueForShop(
+        Request $request,
+        Shop $shop,
+        \Closure $resolver,
+        string $notConfiguredMessage
+    ): JsonResponse {
+        $this->ensureShopSettingsAccess($shop);
+
+        $validator = Validator::make($request->all(), [
+            'password' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Please enter your password to reveal the Stripe key.',
+                'errors' => $validator->errors()->toArray(),
+            ], 422);
+        }
+
+        $currentUser = Auth::user();
+        if (! $currentUser || ! Hash::check((string) $validator->validated()['password'], (string) $currentUser->password)) {
+            return response()->json([
+                'message' => 'Password verification failed.',
+            ], 422);
+        }
+
+        $secretValue = trim((string) $resolver($shop));
+        if ($secretValue === '') {
+            return response()->json([
+                'message' => $notConfiguredMessage,
+            ], 404);
+        }
+
+        return response()->json([
+            'secret_key' => $secretValue,
+        ]);
     }
 }

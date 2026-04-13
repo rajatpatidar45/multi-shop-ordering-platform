@@ -53,22 +53,6 @@
 </li>
 
 <li class="nav-item">
-    <a href="{{ $abuseUserEmailRoute }}"
-        class="nav-link nav-tab {{ str_contains($currentRouteName, 'abuse-user-email') ? 'active' : '' }}">
-        <i class="nav-icon fa fa-shield" style="font-size: 0.8rem;"></i>
-        <p class="brand-text font-weight-light">Abuse User Email</p>
-    </a>
-</li>
-
-<li class="nav-item">
-    <a href="{{ $activityLogRoute }}"
-        class="nav-link nav-tab {{ str_contains($currentRouteName, 'activity-log') ? 'active' : '' }}">
-        <i class="nav-icon fa fa-history" style="font-size: 0.8rem;"></i>
-        <p class="brand-text font-weight-light">Activity Logs</p>
-    </a>
-</li>
-
-<li class="nav-item">
     <a href="{{ $mailTemplateRoute }}"
         class="nav-link nav-tab {{ str_contains($currentRouteName, 'admin.mail-template') ? 'active' : '' }}">
         <i class="nav-icon fa fa-envelope" style="font-size: 0.8rem;"></i>
@@ -81,6 +65,23 @@
         class="nav-link nav-tab {{ str_contains($currentRouteName, 'admin.shop.settings') ? 'active' : '' }}">
         <i class="nav-icon fa fa-cog" style="font-size: 0.8rem;"></i>
         <p class="brand-text font-weight-light">App Setting</p>
+    </a>
+</li>
+
+
+<!-- <li class="nav-item">
+    <a href="{{ $abuseUserEmailRoute }}"
+        class="nav-link nav-tab {{ str_contains($currentRouteName, 'abuse-user-email') ? 'active' : '' }}">
+        <i class="nav-icon fa fa-shield" style="font-size: 0.8rem;"></i>
+        <p class="brand-text font-weight-light">Abuse User Email</p>
+    </a>
+</li> -->
+
+<li class="nav-item">
+    <a href="{{ $activityLogRoute }}"
+        class="nav-link nav-tab {{ str_contains($currentRouteName, 'activity-log') ? 'active' : '' }}">
+        <i class="nav-icon fa fa-history" style="font-size: 0.8rem;"></i>
+        <p class="brand-text font-weight-light">Logbook</p>
     </a>
 </li>
 
