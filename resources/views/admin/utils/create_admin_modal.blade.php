@@ -31,6 +31,16 @@
                                 </select>
                                 <span class="error"></span>
                             </div>
+                            <div class="form-group d-none" id="shop-id-group">
+                                <label for="shop_id">Shop</label>
+                                <select class="form-control" id="shop_id" name="shop_id">
+                                    <option value="">Select shop</option>
+                                    @foreach(($shops ?? collect()) as $shop)
+                                        <option value="{{ $shop->id }}">{{ $shop->name }}</option>
+                                    @endforeach
+                                </select>
+                                <span class="error"></span>
+                            </div>
                             <div class="form-group">
                                 <label for="exampleInputPassword1">Password</label>
                                 <input type="password" class="form-control" id="exampleInputPassword1"

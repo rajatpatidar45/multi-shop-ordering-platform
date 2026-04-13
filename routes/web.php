@@ -17,7 +17,7 @@ use App\Http\Controllers\ValidationMessageController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use App\Models\Product;
-use App\Models\order;
+use App\Models\Order;
 use App\Models\Shop;
 use App\Models\AbuseUserEmail;
 use App\Models\ActivityLog;

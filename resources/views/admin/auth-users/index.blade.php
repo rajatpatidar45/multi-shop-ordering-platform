@@ -76,6 +76,24 @@
 @section('scripts')
     <script>
         $(document).ready(function() {
+            function toggleShopSelectionByRole() {
+                const isShopAdmin = $('#role').val() === '{{ \App\Utils\Constants::USER_TYPE_SHOP_ADMIN }}';
+                const shopGroup = $('#shop-id-group');
+                const shopField = $('#shop_id');
+
+                if (isShopAdmin) {
+                    shopGroup.removeClass('d-none');
+                    shopField.prop('required', true);
+                } else {
+                    shopGroup.addClass('d-none');
+                    shopField.prop('required', false).val('');
+                    shopField.next('.error').text('');
+                }
+            }
+
+            $('#role').on('change', toggleShopSelectionByRole);
+            toggleShopSelectionByRole();
+
               
             $(".toggle-password").click(function () {
                 var inputId = $(this).attr("data-target");
@@ -109,6 +127,11 @@
                     role: {
                         required: true,
                     },
+                    shop_id: {
+                        required: function () {
+                            return $('#role').val() === '{{ \App\Utils\Constants::USER_TYPE_SHOP_ADMIN }}';
+                        },
+                    },
                     password: {
                         required:true,
                         minlength: 8,
@@ -132,6 +155,9 @@
                     },
                     role: {
                         required: "This field is required",
+                    },
+                    shop_id: {
+                        required: "Please select a shop for shop admin",
                     },
                     password: {
                         required: "This field is required",

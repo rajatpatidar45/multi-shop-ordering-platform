@@ -6,12 +6,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use App\Models\User;
+use App\Models\Shop;
 use App\Interfaces\AdminRepositoryInterface;
 use App\Mail\MondayTicketMail;
 use App\Utils\Constants;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rule;
 
 class AdminController extends Controller
 {
@@ -23,17 +25,31 @@ class AdminController extends Controller
 
     public function indexAction(){
         $admin = $this->adminRepository->index();
-        return view('admin.auth-users.index',compact('admin'));
+        $shops = Shop::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        return view('admin.auth-users.index',compact('admin', 'shops'));
     }
     public function storeAction(Request $request){
         $request->validate([
             'email' => 'required|email|unique:users,email',
             'name' => 'required|string|max:255',
             'role' => 'required|in:' . Constants::USER_TYPE_SHOP_ADMIN . ',' . Constants::USER_TYPE_SUPER_ADMIN,
+            'shop_id' => [
+                Rule::requiredIf(fn () => $request->input('role') === Constants::USER_TYPE_SHOP_ADMIN),
+                'nullable',
+                'integer',
+                'exists:shops,id',
+            ],
             'password' => 'required|string|min:8|max:20',
             'confirm_password' => 'required|same:password',
         ]);
         $data = $request->except(['_token', 'confirm_password']);
+        if (($data['role'] ?? null) !== Constants::USER_TYPE_SHOP_ADMIN) {
+            $data['shop_id'] = null;
+        }
         $data['password'] = Hash::make($data['password']);
         $admin =  $this->adminRepository->store($data);
        if(!empty($admin)){
