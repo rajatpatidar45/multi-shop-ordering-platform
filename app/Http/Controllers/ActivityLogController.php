@@ -6,6 +6,7 @@ use App\Models\ActivityLog;
 use App\Models\Shop;
 use App\Models\User;
 use App\Utils\Constants;
+use Throwable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -76,7 +77,6 @@ class ActivityLogController extends Controller
     {
         $user = Auth::user();
         $effectiveShopId = $isContextShop ? $selectedShopId : ($selectedShopId ?: null);
-        $query = $this->buildQuery($user, $effectiveShopId);
 
         $filters = [
             'model' => trim((string) $request->query('model', '')),
@@ -86,30 +86,35 @@ class ActivityLogController extends Controller
             'end_date' => trim((string) $request->query('end_date', '')),
         ];
 
-        $counterQuery = clone $query;
-        $this->applyUserAndDateFilters(
-            $counterQuery,
-            $filters['user_email'],
-            $filters['start_date'],
-            $filters['end_date']
-        );
-
-        $rows = $counterQuery
-            ->selectRaw('subject_type, event, COUNT(*) as total')
-            ->groupBy('subject_type', 'event')
-            ->get();
-
         $groupedCounts = [];
-        foreach ($rows as $row) {
-            $modelLabel = $this->modelDisplayName((string) $row->subject_type);
-            $groupedCounts[$modelLabel] ??= [];
-            $groupedCounts[$modelLabel][] = [
-                'event' => ucfirst((string) $row->event),
-                'event_key' => (string) $row->event,
-                'total' => (int) $row->total,
-            ];
+        try {
+            $query = $this->buildQuery($user, $effectiveShopId);
+            $counterQuery = clone $query;
+            $this->applyUserAndDateFilters(
+                $counterQuery,
+                $filters['user_email'],
+                $filters['start_date'],
+                $filters['end_date']
+            );
+
+            $rows = $counterQuery
+                ->selectRaw('subject_type, event, COUNT(*) as total')
+                ->groupBy('subject_type', 'event')
+                ->get();
+
+            foreach ($rows as $row) {
+                $modelLabel = $this->modelDisplayName((string) $row->subject_type);
+                $groupedCounts[$modelLabel] ??= [];
+                $groupedCounts[$modelLabel][] = [
+                    'event' => ucfirst((string) $row->event),
+                    'event_key' => (string) $row->event,
+                    'total' => (int) $row->total,
+                ];
+            }
+            ksort($groupedCounts);
+        } catch (Throwable) {
+            // Fallback to render page even when activity_logs schema is out of sync on target server.
         }
-        ksort($groupedCounts);
 
         $userEmails = $this->resolveUserEmails($user, $effectiveShopId);
 
@@ -145,77 +150,83 @@ class ActivityLogController extends Controller
 
     private function toDataTableResponse(Request $request, $baseQuery, bool $showShopColumn): JsonResponse
     {
-        $this->applyScopeFilters($baseQuery, $request);
+        try {
+            $this->applyScopeFilters($baseQuery, $request);
 
-        $recordsTotal = (clone $baseQuery)->count();
-        $searchValue = trim((string) data_get($request->input('search'), 'value', ''));
-        $filteredQuery = clone $baseQuery;
+            $recordsTotal = (clone $baseQuery)->count();
+            $searchValue = trim((string) data_get($request->input('search'), 'value', ''));
+            $filteredQuery = clone $baseQuery;
 
-        if ($searchValue !== '') {
-            $filteredQuery->where(function ($builder) use ($searchValue) {
-                $builder->where('event', 'like', '%' . $searchValue . '%')
-                    ->orWhere('description', 'like', '%' . $searchValue . '%')
-                    ->orWhere('subject_type', 'like', '%' . $searchValue . '%')
-                    ->orWhere('subject_id', 'like', '%' . $searchValue . '%')
-                    ->orWhereHasMorph('causer', ['*'], function ($causerQuery) use ($searchValue) {
-                        $causerQuery->where('email', 'like', '%' . $searchValue . '%')
-                            ->orWhere('name', 'like', '%' . $searchValue . '%');
-                    });
+            if ($searchValue !== '') {
+                $filteredQuery->where(function ($builder) use ($searchValue) {
+                    $builder->where('event', 'like', '%' . $searchValue . '%')
+                        ->orWhere('description', 'like', '%' . $searchValue . '%')
+                        ->orWhere('subject_type', 'like', '%' . $searchValue . '%')
+                        ->orWhere('subject_id', 'like', '%' . $searchValue . '%')
+                        ->orWhereHasMorph('causer', ['*'], function ($causerQuery) use ($searchValue) {
+                            $causerQuery->where('email', 'like', '%' . $searchValue . '%')
+                                ->orWhere('name', 'like', '%' . $searchValue . '%');
+                        });
 
-                if ($this->hasShopIdColumn()) {
-                    $builder->orWhereHas('shop', function ($shopQuery) use ($searchValue) {
-                        $shopQuery->where('name', 'like', '%' . $searchValue . '%');
-                    });
-                }
-            });
+                    if ($this->hasShopIdColumn()) {
+                        $builder->orWhereHas('shop', function ($shopQuery) use ($searchValue) {
+                            $shopQuery->where('name', 'like', '%' . $searchValue . '%');
+                        });
+                    }
+                });
+            }
+
+            $recordsFiltered = (clone $filteredQuery)->count();
+            $start = max((int) $request->input('start', 0), 0);
+            $length = (int) $request->input('length', 20);
+            if ($length === 0) {
+                $length = 20;
+            }
+
+            $sortableColumns = $showShopColumn
+                ? [
+                    1 => 'subject_type',
+                    2 => $this->hasShopIdColumn() ? 'shop_id' : 'created_at',
+                    3 => 'event',
+                    4 => 'causer_id',
+                    5 => 'created_at',
+                ]
+                : [
+                    1 => 'subject_type',
+                    2 => 'event',
+                    3 => 'causer_id',
+                    4 => 'created_at',
+                ];
+
+            $orderColumnIndex = (int) $request->input('order.0.column', $showShopColumn ? 5 : 4);
+            $orderDirection = strtolower((string) $request->input('order.0.dir', 'desc')) === 'asc' ? 'asc' : 'desc';
+
+            if (isset($sortableColumns[$orderColumnIndex])) {
+                $filteredQuery->orderBy($sortableColumns[$orderColumnIndex], $orderDirection);
+            }
+
+            $rows = $length < 0
+                ? $filteredQuery->get()
+                : $filteredQuery->skip($start)->take($length)->get();
+
+            $data = $rows->map(function (ActivityLog $log) {
+                return [
+                    'model' => class_basename((string) $log->subject_type),
+                    'event' => ucfirst((string) $log->event),
+                    'subject_id' => (string) ($log->subject_id ?? '-'),
+                    'shop_name' => $this->hasShopIdColumn() ? ($log->shop?->name ?: '-') : '-',
+                    'causer' => $log->causer?->email ?: ($log->causer?->name ?: 'System'),
+                    'ip_address' => $log->ip_address ?: '-',
+                    'created_at' => $log->created_at?->format('d M Y h:i A') ?? '-',
+                    'description' => (string) $log->description,
+                    'properties' => $log->properties ?? [],
+                ];
+            })->values();
+        } catch (Throwable) {
+            $recordsTotal = 0;
+            $recordsFiltered = 0;
+            $data = collect();
         }
-
-        $recordsFiltered = (clone $filteredQuery)->count();
-        $start = max((int) $request->input('start', 0), 0);
-        $length = (int) $request->input('length', 20);
-        if ($length === 0) {
-            $length = 20;
-        }
-
-        $sortableColumns = $showShopColumn
-            ? [
-                1 => 'subject_type',
-                2 => $this->hasShopIdColumn() ? 'shop_id' : 'created_at',
-                3 => 'event',
-                4 => 'causer_id',
-                5 => 'created_at',
-            ]
-            : [
-                1 => 'subject_type',
-                2 => 'event',
-                3 => 'causer_id',
-                4 => 'created_at',
-            ];
-
-        $orderColumnIndex = (int) $request->input('order.0.column', $showShopColumn ? 5 : 4);
-        $orderDirection = strtolower((string) $request->input('order.0.dir', 'desc')) === 'asc' ? 'asc' : 'desc';
-
-        if (isset($sortableColumns[$orderColumnIndex])) {
-            $filteredQuery->orderBy($sortableColumns[$orderColumnIndex], $orderDirection);
-        }
-
-        $rows = $length < 0
-            ? $filteredQuery->get()
-            : $filteredQuery->skip($start)->take($length)->get();
-
-        $data = $rows->map(function (ActivityLog $log) {
-            return [
-                'model' => class_basename((string) $log->subject_type),
-                'event' => ucfirst((string) $log->event),
-                'subject_id' => (string) ($log->subject_id ?? '-'),
-                'shop_name' => $this->hasShopIdColumn() ? ($log->shop?->name ?: '-') : '-',
-                'causer' => $log->causer?->email ?: ($log->causer?->name ?: 'System'),
-                'ip_address' => $log->ip_address ?: '-',
-                'created_at' => $log->created_at?->format('d M Y h:i A') ?? '-',
-                'description' => (string) $log->description,
-                'properties' => $log->properties ?? [],
-            ];
-        })->values();
 
         return response()->json([
             'draw' => (int) $request->input('draw', 1),
@@ -294,8 +305,12 @@ class ActivityLogController extends Controller
 
     private function hasShopIdColumn(): bool
     {
-        if ($this->hasShopIdColumn === null) {
-            $this->hasShopIdColumn = Schema::hasColumn('activity_logs', 'shop_id');
+        try {
+            if ($this->hasShopIdColumn === null) {
+                $this->hasShopIdColumn = Schema::hasColumn('activity_logs', 'shop_id');
+            }
+        } catch (Throwable) {
+            $this->hasShopIdColumn = false;
         }
 
         return $this->hasShopIdColumn;
