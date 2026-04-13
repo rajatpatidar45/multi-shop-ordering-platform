@@ -9,10 +9,13 @@ use App\Utils\Constants;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class ActivityLogController extends Controller
 {
+    private ?bool $hasShopIdColumn = null;
+
     public function index(Request $request): View
     {
         $this->authorize('viewAny', ActivityLog::class);
@@ -123,13 +126,18 @@ class ActivityLogController extends Controller
     private function buildQuery($user, ?int $shopId = null)
     {
         $query = ActivityLog::query()
-            ->with(['causer', 'shop'])
+            ->with($this->hasShopIdColumn() ? ['causer', 'shop'] : ['causer'])
             ->latest('id');
 
-        if ($user->role === Constants::USER_TYPE_SHOP_ADMIN) {
-            $query->where('shop_id', (int) $user->shop_id);
-        } elseif ($shopId) {
-            $query->where('shop_id', $shopId);
+        if ($this->hasShopIdColumn()) {
+            if ($user->role === Constants::USER_TYPE_SHOP_ADMIN) {
+                $query->where('shop_id', (int) $user->shop_id);
+            } elseif ($shopId) {
+                $query->where('shop_id', $shopId);
+            }
+        } elseif ($user->role === Constants::USER_TYPE_SHOP_ADMIN || $shopId) {
+            // If shop_id does not exist in DB yet, do not leak cross-shop logs.
+            $query->whereRaw('1 = 0');
         }
 
         return $query;
@@ -149,13 +157,16 @@ class ActivityLogController extends Controller
                     ->orWhere('description', 'like', '%' . $searchValue . '%')
                     ->orWhere('subject_type', 'like', '%' . $searchValue . '%')
                     ->orWhere('subject_id', 'like', '%' . $searchValue . '%')
-                    ->orWhereHas('shop', function ($shopQuery) use ($searchValue) {
-                        $shopQuery->where('name', 'like', '%' . $searchValue . '%');
-                    })
                     ->orWhereHasMorph('causer', ['*'], function ($causerQuery) use ($searchValue) {
                         $causerQuery->where('email', 'like', '%' . $searchValue . '%')
                             ->orWhere('name', 'like', '%' . $searchValue . '%');
                     });
+
+                if ($this->hasShopIdColumn()) {
+                    $builder->orWhereHas('shop', function ($shopQuery) use ($searchValue) {
+                        $shopQuery->where('name', 'like', '%' . $searchValue . '%');
+                    });
+                }
             });
         }
 
@@ -169,7 +180,7 @@ class ActivityLogController extends Controller
         $sortableColumns = $showShopColumn
             ? [
                 1 => 'subject_type',
-                2 => 'shop_id',
+                2 => $this->hasShopIdColumn() ? 'shop_id' : 'created_at',
                 3 => 'event',
                 4 => 'causer_id',
                 5 => 'created_at',
@@ -197,7 +208,7 @@ class ActivityLogController extends Controller
                 'model' => class_basename((string) $log->subject_type),
                 'event' => ucfirst((string) $log->event),
                 'subject_id' => (string) ($log->subject_id ?? '-'),
-                'shop_name' => $log->shop?->name ?: '-',
+                'shop_name' => $this->hasShopIdColumn() ? ($log->shop?->name ?: '-') : '-',
                 'causer' => $log->causer?->email ?: ($log->causer?->name ?: 'System'),
                 'ip_address' => $log->ip_address ?: '-',
                 'created_at' => $log->created_at?->format('d M Y h:i A') ?? '-',
@@ -279,6 +290,15 @@ class ActivityLogController extends Controller
     private function modelDisplayName(string $subjectType): string
     {
         return class_basename($subjectType ?: 'System');
+    }
+
+    private function hasShopIdColumn(): bool
+    {
+        if ($this->hasShopIdColumn === null) {
+            $this->hasShopIdColumn = Schema::hasColumn('activity_logs', 'shop_id');
+        }
+
+        return $this->hasShopIdColumn;
     }
 
     private function ensureShopContextAccess(Shop $shop): void
