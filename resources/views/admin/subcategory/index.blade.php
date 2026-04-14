@@ -10,6 +10,13 @@
         $indexRoute = $currentShop
             ? route('admin.shop.subcategory.index', $shopRouteValue)
             : route('subcategory.index');
+        $mainIndexRouteParams = [];
+        if (! $currentShop && (int) ($selectedShopId ?? 0) > 0) {
+            $mainIndexRouteParams['shop_id'] = (int) $selectedShopId;
+        }
+        $mainIndexRoute = $currentShop
+            ? route('admin.shop.category.index', $shopRouteValue)
+            : route('category.index', $mainIndexRouteParams);
         $createRoute = $currentShop
             ? route('admin.shop.subcategory.create', $shopRouteValue)
             : route('subcategory.create');
@@ -24,7 +31,7 @@
         <div class="col-sm-11 col-md-11 col-lg-11 px-0">
             <div class="card">
                 <div class="card-header">
-                    <h3 class="card-title">Subcategory</h3>
+                    <h3 class="card-title">Sub Category</h3>
                     @can('create', \App\Models\SubCategory::class)
                         <div class="card-tools">
                             <a href="{{ $createRoute }}" class="btn btn-primary">Add</a>
@@ -34,6 +41,14 @@
                 <div class="card-body">
                     <div class="col-lg-12 col-md-12">
                         <div class="box-bg">
+                            <ul class="nav nav-tabs category-page-tabs mb-3">
+                                <li class="nav-item">
+                                    <a class="nav-link" href="{{ $mainIndexRoute }}">Main</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link active" href="{{ $indexRoute }}">Sub</a>
+                                </li>
+                            </ul>
                             <form method="get" action="{{ $indexRoute }}" class="mb-3">
                                 <div class="row align-items-end">
                                     @if($isSuperAdmin && ! $isContextShop)
@@ -288,6 +303,33 @@
         });
     </script>
     <style>
+        .category-page-tabs {
+            border-bottom: 0;
+            gap: 10px;
+        }
+
+        .category-page-tabs .nav-link {
+            border: 1px solid #cfd4da;
+            background: #f3f4f6;
+            color: #495057;
+            font-weight: 600;
+            border-radius: 6px;
+            padding: 8px 18px;
+            transition: all 0.2s ease;
+        }
+
+        .category-page-tabs .nav-link:hover {
+            background: #e9ecef;
+            border-color: #bfc5cc;
+            color: #343a40;
+        }
+
+        .category-page-tabs .nav-link.active {
+            background: #6c757d;
+            border-color: #6c757d;
+            color: #fff;
+        }
+
         .subcategory-info-tooltip {
             position: relative;
             display: inline-flex;
