@@ -38,6 +38,21 @@
         $stripeSessionStatus = (string) (data_get($order->payment_response, 'status') ?: '-');
         $stripePaymentStatus = (string) (data_get($order->payment_response, 'payment_status') ?: '-');
         $paidAtLabel = $order->paid_at?->format('d M Y - h:i A') ?: '-';
+        $truncateHalf = static function (string $value): string {
+            if ($value === '-' || $value === '') {
+                return '-';
+            }
+
+            $length = strlen($value);
+            if ($length <= 20) {
+                return $value;
+            }
+
+            $halfLength = (int) ceil($length / 2);
+            return substr($value, 0, $halfLength) . '...';
+        };
+        $stripeSessionIdDisplay = $truncateHalf($stripeSessionId);
+        $stripePaymentIntentDisplay = $truncateHalf($stripePaymentIntent);
         $pickupDateTime = $order->pickup_info ?: 'Pickup info not provided';
         $pickupLocation = null;
         if (is_string($order->pickup_info) && str_contains($order->pickup_info, '|')) {
@@ -142,23 +157,33 @@
                             @if($isStripePayment)
                                 <hr class="order-sep">
                                 <h4 class="item-subheading mb-2">Stripe Details</h4>
-                                <div class="summary-row mb-2">
+                                <div class="summary-row summary-row-stripe mb-2">
                                     <span>Checkout session</span>
-                                    <strong>{{ $stripeSessionId }}</strong>
+                                    <div class="stripe-value-wrap">
+                                        <strong class="stripe-value-text" title="{{ $stripeSessionId }}">{{ $stripeSessionIdDisplay }}</strong>
+                                        @if($stripeSessionId !== '-')
+                                            <button type="button" class="btn btn-outline-secondary stripe-copy-btn" data-copy-value="{{ $stripeSessionId }}">Copy</button>
+                                        @endif
+                                    </div>
                                 </div>
-                                <div class="summary-row mb-2">
+                                <div class="summary-row summary-row-stripe mb-2">
                                     <span>Payment intent</span>
-                                    <strong>{{ $stripePaymentIntent }}</strong>
+                                    <div class="stripe-value-wrap">
+                                        <strong class="stripe-value-text" title="{{ $stripePaymentIntent }}">{{ $stripePaymentIntentDisplay }}</strong>
+                                        @if($stripePaymentIntent !== '-')
+                                            <button type="button" class="btn btn-outline-secondary stripe-copy-btn" data-copy-value="{{ $stripePaymentIntent }}">Copy</button>
+                                        @endif
+                                    </div>
                                 </div>
-                                <div class="summary-row mb-2">
+                                <div class="summary-row summary-row-stripe mb-2">
                                     <span>Session status</span>
                                     <strong>{{ strtoupper($stripeSessionStatus) }}</strong>
                                 </div>
-                                <div class="summary-row mb-2">
+                                <div class="summary-row summary-row-stripe mb-2">
                                     <span>Stripe payment status</span>
                                     <strong>{{ strtoupper($stripePaymentStatus) }}</strong>
                                 </div>
-                                <div class="summary-row mb-0">
+                                <div class="summary-row summary-row-stripe mb-0">
                                     <span>Paid at</span>
                                     <strong>{{ $paidAtLabel }}</strong>
                                 </div>
@@ -454,6 +479,61 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 10px;
+        }
+
+        .summary-row-stripe {
+            display: grid;
+            grid-template-columns: minmax(120px, 38%) minmax(0, 1fr);
+            align-items: flex-start;
+            column-gap: 12px;
+        }
+
+        .summary-row-stripe strong {
+            text-align: right;
+            min-width: 0;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+            line-height: 1.3;
+        }
+
+        .stripe-value-wrap {
+            display: inline-flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            min-width: 0;
+            max-width: 100%;
+            width: 100%;
+            flex-wrap: nowrap;
+            overflow: hidden;
+        }
+
+        .stripe-value-text {
+            display: inline-block;
+            flex: 1 1 auto;
+            min-width: 0;
+            text-align: right;
+            white-space: nowrap !important;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            word-break: normal !important;
+            overflow-wrap: normal !important;
+        }
+
+        .stripe-copy-btn {
+            font-size: 0.76rem;
+            line-height: 1;
+            padding: 0.28rem 0.5rem;
+            border-radius: 6px;
+            white-space: nowrap;
+            min-width: 56px;
+        }
+
+        .stripe-copy-btn--copied {
+            border-color: #16a34a;
+            color: #166534;
         }
 
         .summary-row-head {
@@ -616,4 +696,63 @@
             }
         }
     </style>
+    <script>
+        document.addEventListener('click', function (event) {
+            const copyButton = event.target.closest('.stripe-copy-btn');
+            if (!copyButton) {
+                return;
+            }
+
+            const value = copyButton.getAttribute('data-copy-value') || '';
+            if (!value.trim()) {
+                return;
+            }
+
+            const originalText = copyButton.textContent;
+
+            const setButtonState = function (text, isSuccess) {
+                copyButton.textContent = text;
+                copyButton.classList.toggle('stripe-copy-btn--copied', isSuccess);
+                setTimeout(function () {
+                    copyButton.textContent = originalText;
+                    copyButton.classList.remove('stripe-copy-btn--copied');
+                }, 1200);
+            };
+
+            const fallbackCopy = function (text) {
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                textArea.style.position = 'fixed';
+                textArea.style.opacity = '0';
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+
+                let copied = false;
+                try {
+                    copied = document.execCommand('copy');
+                } catch (error) {
+                    copied = false;
+                }
+
+                document.body.removeChild(textArea);
+                return copied;
+            };
+
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(value)
+                    .then(function () {
+                        setButtonState('Copied', true);
+                    })
+                    .catch(function () {
+                        const copied = fallbackCopy(value);
+                        setButtonState(copied ? 'Copied' : 'Failed', copied);
+                    });
+                return;
+            }
+
+            const copied = fallbackCopy(value);
+            setButtonState(copied ? 'Copied' : 'Failed', copied);
+        });
+    </script>
 @endsection

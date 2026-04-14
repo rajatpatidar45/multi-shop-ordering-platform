@@ -56,7 +56,7 @@
                                        @if($user->role == Constants::USER_TYPE_SUPER_ADMIN)
                                          <td>
 
-                                            @if($value->id != Auth::user()->id && $value->role == Constants::USER_TYPE_SUPER_ADMIN)
+                                            @if($value->id != Auth::user()->id && ($value->role == Constants::USER_TYPE_SUPER_ADMIN || $value->role == Constants::USER_TYPE_SHOP_ADMIN))
                                             <form action="{{route('auth-user.delete',['id'=>$value->id])}}" method="post">
                                                 @method('DELETE')
                                                 @csrf
