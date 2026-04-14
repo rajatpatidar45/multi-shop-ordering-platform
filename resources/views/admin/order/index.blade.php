@@ -39,30 +39,28 @@
                         <div class="box-bg">
                             <div class="row">
                                 <div class="col-lg-12 p-0">
-                                    <div class="table-responsive">
-                                        <table id="registerUsersTable" class="table table-striped table-bordered">
-                                            <thead>
-                                                <tr>
-                                                    <th>#</th>
-                                                    <th>Order No.</th>
-                                                    @if($showShopColumn)
-                                                        <th>Shop</th>
-                                                    @endif
-                                                    <th>Name</th>
-                                                    <th>Email</th>
-                                                    <th>Phone</th>
-                                                    <th>Quantity</th>
-                                                    <th>Total</th>
-                                                    <th>Order Type</th>
-                                                    <th>Payment Status</th>
-                                                    <th>Order Status</th>
-                                                    <th>Ordered At</th>
-                                                    <th>Actions</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody></tbody>
-                                        </table>
-                                    </div>
+                                    <table id="registerUsersTable" class="table table-striped table-bordered">
+                                        <thead>
+                                            <tr>
+                                                <th>#</th>
+                                                <th>Order No.</th>
+                                                @if($showShopColumn)
+                                                    <th>Shop</th>
+                                                @endif
+                                                <th>Name</th>
+                                                <th>Email</th>
+                                                <th>Phone</th>
+                                                <th>Quantity</th>
+                                                <th>Total</th>
+                                                <th>Order Type</th>
+                                                <th>Payment Status</th>
+                                                <th>Order Status</th>
+                                                <th>Ordered At</th>
+                                                <th>Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody></tbody>
+                                    </table>
                                 </div>
                             </div>
 
@@ -231,7 +229,8 @@
             const table = $('#registerUsersTable').DataTable({
                 processing: true,
                 serverSide: true,
-                responsive: true,
+                responsive: false,
+                scrollX: true,
                 lengthChange: !isDashboardFiltered,
                 autoWidth: false,
                 pageLength: 10,
@@ -374,6 +373,10 @@
     <style>
         .order-status-swal-over-modal {
             z-index: 20000 !important;
+        }
+
+        #registerUsersTable_wrapper .dataTables_scroll {
+            margin-bottom: 0.5rem;
         }
     </style>
 @endsection
