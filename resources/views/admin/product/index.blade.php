@@ -21,6 +21,7 @@
         $selectedCategoryId = (int) ($selectedCategoryId ?? 0);
         $selectedSubCategoryId = (int) ($selectedSubCategoryId ?? 0);
         $selectedStatus = $selectedStatus ?? '';
+        $dashboardFilter = $dashboardFilter ?? '';
         $search = $search ?? '';
     @endphp
 
@@ -34,6 +35,13 @@
                     </div>
                 </div>
                 <div class="card-body">
+                    @if($dashboardFilter === 'without_image')
+                        <div class="alert alert-info">Showing products without image.</div>
+                    @elseif($dashboardFilter === 'without_options')
+                        <div class="alert alert-info">Showing products without option groups.</div>
+                    @elseif($dashboardFilter === 'with_options')
+                        <div class="alert alert-info">Showing products that have option groups.</div>
+                    @endif
                     <div class="col-lg-12 col-md-12">
                         <div class="box-bg">
                             <form method="get" action="{{ $indexRoute }}" class="mb-3">

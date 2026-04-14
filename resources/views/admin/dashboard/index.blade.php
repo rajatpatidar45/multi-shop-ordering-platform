@@ -202,6 +202,17 @@
                                 $pendingPickupRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'dashboard_filter' => 'pending_pickup']);
                                 $activeProductsRoute = route('admin.shop.product.index', ['shop' => $selectedShopRouteValue, 'status' => 'active']);
                                 $revenueTodayRoute = $ordersTodayRoute;
+                                $newOrdersRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'status' => 'new']);
+                                $preparingOrdersRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'status' => 'preparing']);
+                                $readyOrdersRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'status' => 'ready']);
+                                $completedOrdersRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'status' => 'completed']);
+                                $productsWithoutImageRoute = route('admin.shop.product.index', ['shop' => $selectedShopRouteValue, 'dashboard_filter' => 'without_image']);
+                                $inactiveProductsRoute = route('admin.shop.product.index', ['shop' => $selectedShopRouteValue, 'status' => 'inactive']);
+                                $ordersWithNotesRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'dashboard_filter' => 'orders_with_notes']);
+                                $productsWithoutOptionsRoute = route('admin.shop.product.index', ['shop' => $selectedShopRouteValue, 'dashboard_filter' => 'without_options']);
+                                $categoriesRoute = route('admin.shop.category.index', $selectedShopRouteValue);
+                                $subcategoriesRoute = route('admin.shop.subcategory.index', $selectedShopRouteValue);
+                                $optionGroupsRoute = route('admin.shop.product.index', ['shop' => $selectedShopRouteValue, 'dashboard_filter' => 'with_options']);
                             @endphp
                             <div class="row mb-4">
                                 <div class="col-lg-3 col-md-6 col-sm-12 mb-3">
@@ -390,11 +401,26 @@
                                         <div class="card-body">
                                             @php
                                                 $statusSummary = data_get($shopDashboardData, 'status_summary', []);
+                                                $statusItems = [
+                                                    ['label' => 'New', 'count' => (int) ($statusSummary['new'] ?? 0), 'badge' => 'badge-primary', 'route' => $newOrdersRoute],
+                                                    ['label' => 'Preparing', 'count' => (int) ($statusSummary['preparing'] ?? 0), 'badge' => 'badge-warning', 'route' => $preparingOrdersRoute],
+                                                    ['label' => 'Ready', 'count' => (int) ($statusSummary['ready'] ?? 0), 'badge' => 'badge-success', 'route' => $readyOrdersRoute],
+                                                    ['label' => 'Completed', 'count' => (int) ($statusSummary['completed'] ?? 0), 'badge' => 'badge-secondary', 'route' => $completedOrdersRoute],
+                                                ];
                                             @endphp
-                                            <div class="dashboard-list-row"><span>New</span><span class="badge badge-primary">{{ (int) ($statusSummary['new'] ?? 0) }}</span></div>
-                                            <div class="dashboard-list-row"><span>Preparing</span><span class="badge badge-warning">{{ (int) ($statusSummary['preparing'] ?? 0) }}</span></div>
-                                            <div class="dashboard-list-row"><span>Ready</span><span class="badge badge-success">{{ (int) ($statusSummary['ready'] ?? 0) }}</span></div>
-                                            <div class="dashboard-list-row"><span>Completed</span><span class="badge badge-secondary">{{ (int) ($statusSummary['completed'] ?? 0) }}</span></div>
+                                            @foreach($statusItems as $item)
+                                                @if($item['count'] > 0)
+                                                    <a href="{{ $item['route'] }}" class="dashboard-list-row dashboard-list-row-link">
+                                                        <span>{{ $item['label'] }}</span>
+                                                        <span class="badge {{ $item['badge'] }}">{{ $item['count'] }}</span>
+                                                    </a>
+                                                @else
+                                                    <div class="dashboard-list-row dashboard-list-row-disabled">
+                                                        <span>{{ $item['label'] }}</span>
+                                                        <span class="badge {{ $item['badge'] }}">{{ $item['count'] }}</span>
+                                                    </div>
+                                                @endif
+                                            @endforeach
                                         </div>
                                     </div>
 
@@ -405,11 +431,26 @@
                                         <div class="card-body">
                                             @php
                                                 $attention = data_get($shopDashboardData, 'attention_items', []);
+                                                $attentionItems = [
+                                                    ['label' => 'Products without image', 'count' => (int) ($attention['products_without_image'] ?? 0), 'badge' => 'badge-warning', 'route' => $productsWithoutImageRoute],
+                                                    ['label' => 'Inactive products', 'count' => (int) ($attention['inactive_products'] ?? 0), 'badge' => 'badge-secondary', 'route' => $inactiveProductsRoute],
+                                                    ['label' => 'Orders with notes', 'count' => (int) ($attention['orders_with_notes'] ?? 0), 'badge' => 'badge-info', 'route' => $ordersWithNotesRoute],
+                                                    ['label' => 'Products without options', 'count' => (int) ($attention['products_without_options'] ?? 0), 'badge' => 'badge-danger', 'route' => $productsWithoutOptionsRoute],
+                                                ];
                                             @endphp
-                                            <div class="dashboard-list-row"><span>Products without image</span><span class="badge badge-warning">{{ (int) ($attention['products_without_image'] ?? 0) }}</span></div>
-                                            <div class="dashboard-list-row"><span>Inactive products</span><span class="badge badge-secondary">{{ (int) ($attention['inactive_products'] ?? 0) }}</span></div>
-                                            <div class="dashboard-list-row"><span>Orders with notes</span><span class="badge badge-info">{{ (int) ($attention['orders_with_notes'] ?? 0) }}</span></div>
-                                            <div class="dashboard-list-row"><span>Products without options</span><span class="badge badge-danger">{{ (int) ($attention['products_without_options'] ?? 0) }}</span></div>
+                                            @foreach($attentionItems as $item)
+                                                @if($item['count'] > 0)
+                                                    <a href="{{ $item['route'] }}" class="dashboard-list-row dashboard-list-row-link">
+                                                        <span>{{ $item['label'] }}</span>
+                                                        <span class="badge {{ $item['badge'] }}">{{ $item['count'] }}</span>
+                                                    </a>
+                                                @else
+                                                    <div class="dashboard-list-row dashboard-list-row-disabled">
+                                                        <span>{{ $item['label'] }}</span>
+                                                        <span class="badge {{ $item['badge'] }}">{{ $item['count'] }}</span>
+                                                    </div>
+                                                @endif
+                                            @endforeach
                                         </div>
                                     </div>
 
@@ -420,32 +461,29 @@
                                         <div class="card-body">
                                             @php
                                                 $catalog = data_get($shopDashboardData, 'catalog_snapshot', []);
+                                                $catalogItems = [
+                                                    ['label' => 'Categories', 'count' => (int) ($catalog['categories'] ?? 0), 'route' => $categoriesRoute],
+                                                    ['label' => 'Subcategories', 'count' => (int) ($catalog['subcategories'] ?? 0), 'route' => $subcategoriesRoute],
+                                                    ['label' => 'Option Groups', 'count' => (int) ($catalog['option_groups'] ?? 0), 'route' => $optionGroupsRoute],
+                                                    ['label' => 'Inactive Products', 'count' => (int) ($catalog['inactive_products'] ?? 0), 'route' => $inactiveProductsRoute],
+                                                ];
                                             @endphp
                                             <div class="row">
-                                                <div class="col-6 mb-3">
-                                                    <div class="dashboard-mini-stat">
-                                                        <small>Categories</small>
-                                                        <strong>{{ (int) ($catalog['categories'] ?? 0) }}</strong>
+                                                @foreach($catalogItems as $item)
+                                                    <div class="col-6 mb-3">
+                                                        @if($item['count'] > 0)
+                                                            <a href="{{ $item['route'] }}" class="dashboard-mini-stat dashboard-mini-stat-link">
+                                                                <small>{{ $item['label'] }}</small>
+                                                                <strong>{{ $item['count'] }}</strong>
+                                                            </a>
+                                                        @else
+                                                            <div class="dashboard-mini-stat dashboard-mini-stat-disabled">
+                                                                <small>{{ $item['label'] }}</small>
+                                                                <strong>{{ $item['count'] }}</strong>
+                                                            </div>
+                                                        @endif
                                                     </div>
-                                                </div>
-                                                <div class="col-6 mb-3">
-                                                    <div class="dashboard-mini-stat">
-                                                        <small>Subcategories</small>
-                                                        <strong>{{ (int) ($catalog['subcategories'] ?? 0) }}</strong>
-                                                    </div>
-                                                </div>
-                                                <div class="col-6 mb-3">
-                                                    <div class="dashboard-mini-stat">
-                                                        <small>Option Groups</small>
-                                                        <strong>{{ (int) ($catalog['option_groups'] ?? 0) }}</strong>
-                                                    </div>
-                                                </div>
-                                                <div class="col-6 mb-3">
-                                                    <div class="dashboard-mini-stat">
-                                                        <small>Inactive Products</small>
-                                                        <strong>{{ (int) ($catalog['inactive_products'] ?? 0) }}</strong>
-                                                    </div>
-                                                </div>
+                                                @endforeach
                                             </div>
                                         </div>
                                     </div>
@@ -578,6 +616,48 @@
             width: 110px;
             white-space: nowrap;
             text-align: left;
+        }
+
+        .dashboard-list-row-link {
+            display: flex;
+            color: inherit;
+            text-decoration: none !important;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+        }
+
+        .dashboard-list-row-link:hover,
+        .dashboard-list-row-link:focus {
+            color: inherit;
+            text-decoration: none !important;
+            border-color: #cbd5e1;
+            box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+            transform: translateY(-1px);
+        }
+
+        .dashboard-list-row-disabled {
+            opacity: 0.75;
+            cursor: not-allowed;
+        }
+
+        .dashboard-mini-stat-link {
+            display: block;
+            color: inherit;
+            text-decoration: none !important;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+        }
+
+        .dashboard-mini-stat-link:hover,
+        .dashboard-mini-stat-link:focus {
+            color: inherit;
+            text-decoration: none !important;
+            border-color: #cbd5e1;
+            box-shadow: 0 10px 20px rgba(15, 23, 42, 0.08);
+            transform: translateY(-1px);
+        }
+
+        .dashboard-mini-stat-disabled {
+            opacity: 0.75;
+            cursor: not-allowed;
         }
 
         .super-admin-shop-name {

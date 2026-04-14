@@ -16,7 +16,8 @@ class ProductRepository implements ProductRepositoryInterface
         ?int $categoryId = null,
         ?int $subCategoryId = null,
         ?string $search = null,
-        ?string $status = null
+        ?string $status = null,
+        ?string $dashboardFilter = null
     ): Collection
     {
         $query = Product::query()
@@ -51,6 +52,16 @@ class ProductRepository implements ProductRepositoryInterface
             $query->where('is_active', true);
         } elseif ($status === 'inactive') {
             $query->where('is_active', false);
+        }
+
+        if ($dashboardFilter === 'without_image') {
+            $query->where(function ($builder) {
+                $builder->whereNull('image')->orWhere('image', '');
+            });
+        } elseif ($dashboardFilter === 'without_options') {
+            $query->doesntHave('optionGroups');
+        } elseif ($dashboardFilter === 'with_options') {
+            $query->has('optionGroups');
         }
 
         return $query->get();

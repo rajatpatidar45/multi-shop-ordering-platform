@@ -42,13 +42,15 @@ class ProductController extends Controller
         $selectedSubCategoryId = (int) $request->integer('subcategory_id');
         $search = trim((string) $request->string('search'));
         $selectedStatus = trim((string) $request->string('status'));
+        $dashboardFilter = trim((string) $request->string('dashboard_filter'));
         $products = $this->productRepository->forAdminList(
             $user,
             $selectedShopId ?: null,
             $selectedCategoryId ?: null,
             $selectedSubCategoryId ?: null,
             $search !== '' ? $search : null,
-            $selectedStatus !== '' ? $selectedStatus : null
+            $selectedStatus !== '' ? $selectedStatus : null,
+            $dashboardFilter !== '' ? $dashboardFilter : null
         );
         $shops = $this->shopRepository->active();
         $categories = $this->categoryRepository->forAdminList($user, $selectedShopId ?: null);
@@ -67,29 +69,32 @@ class ProductController extends Controller
             'selectedSubCategoryId',
             'search',
             'selectedStatus',
+            'dashboardFilter',
             'currentShop',
             'isContextShop',
             'isPreviewOnly'
         ));
     }
 
-    public function indexByShop(Shop $shop): View
+    public function indexByShop(Request $request, Shop $shop): View
     {
         $this->authorize('viewAny', Product::class);
         $this->ensureShopContextAccess($shop);
 
         $user = Auth::user();
-        $selectedCategoryId = (int) request()->integer('category_id');
-        $selectedSubCategoryId = (int) request()->integer('subcategory_id');
-        $search = trim((string) request()->string('search'));
-        $selectedStatus = trim((string) request()->string('status'));
+        $selectedCategoryId = (int) $request->integer('category_id');
+        $selectedSubCategoryId = (int) $request->integer('subcategory_id');
+        $search = trim((string) $request->string('search'));
+        $selectedStatus = trim((string) $request->string('status'));
+        $dashboardFilter = trim((string) $request->string('dashboard_filter'));
         $products = $this->productRepository->forAdminList(
             $user,
             (int) $shop->id,
             $selectedCategoryId ?: null,
             $selectedSubCategoryId ?: null,
             $search !== '' ? $search : null,
-            $selectedStatus !== '' ? $selectedStatus : null
+            $selectedStatus !== '' ? $selectedStatus : null,
+            $dashboardFilter !== '' ? $dashboardFilter : null
         );
         $shops = $this->shopRepository->active();
         $categories = Category::query()->where('shop_id', $shop->id)->orderBy('sort_order')->get();
@@ -109,6 +114,7 @@ class ProductController extends Controller
             'selectedSubCategoryId',
             'search',
             'selectedStatus',
+            'dashboardFilter',
             'currentShop',
             'isContextShop',
             'isPreviewOnly'

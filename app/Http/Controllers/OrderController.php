@@ -212,6 +212,13 @@ class OrderController extends Controller
 
         if ($dashboardFilter === 'pending_pickup') {
             $query->whereIn('status', ['pending', 'confirmed', 'preparing', 'ready', 'new']);
+            return;
+        }
+
+        if ($dashboardFilter === 'orders_with_notes') {
+            $query->whereDate('created_at', Carbon::today())
+                ->whereNotNull('notes')
+                ->where('notes', '!=', '');
         }
     }
 

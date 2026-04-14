@@ -184,7 +184,6 @@ class DashboardController extends Controller
         $statusSummary = Order::query()
             ->selectRaw('LOWER(status) as status_key, COUNT(*) as total')
             ->where('shop_id', $shopId)
-            ->whereDate('created_at', $today)
             ->groupByRaw('LOWER(status)')
             ->pluck('total', 'status_key');
 

@@ -34,6 +34,8 @@
                         <div class="alert alert-info">Showing orders placed today.</div>
                     @elseif($dashboardFilter === 'pending_pickup')
                         <div class="alert alert-info">Showing pending pickup orders.</div>
+                    @elseif($dashboardFilter === 'orders_with_notes')
+                        <div class="alert alert-info">Showing today's orders with notes.</div>
                     @endif
                     <div class="col-lg-12 col-md-12">
                         <div class="box-bg">
