@@ -183,8 +183,7 @@ class OrderController extends Controller
     {
         $query = Order::query()
             ->with('shop')
-            ->withCount('items')
-            ->latest('id');
+            ->withCount('items');
 
         if ($user->role === Constants::USER_TYPE_SHOP_ADMIN) {
             $query->where('shop_id', (int) $user->shop_id);
@@ -271,9 +270,13 @@ class OrderController extends Controller
             ];
 
         if (isset($sortableColumns[$orderColumnIndex])) {
-            $filteredQuery->orderBy($sortableColumns[$orderColumnIndex], $orderDirection);
+            $filteredQuery
+                ->orderBy($sortableColumns[$orderColumnIndex], $orderDirection)
+                ->orderBy('id', 'desc');
         } else {
-            $filteredQuery->orderBy('created_at', 'desc');
+            $filteredQuery
+                ->orderBy('created_at', 'desc')
+                ->orderBy('id', 'desc');
         }
 
         $rows = $length < 0
