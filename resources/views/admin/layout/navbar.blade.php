@@ -6,7 +6,7 @@
     <!-- Left navbar links -->
     <ul class="navbar-nav">
         <li class="nav-item">
-            <a class="nav-link" id="pushmenu-new" data-widget="pushmenu" href="#" role="button"><i class="fas fa-bars"></i></a>
+            <a class="nav-link" data-widget="pushmenu" href="#" role="button"><i class="fas fa-bars"></i></a>
         </li>
     </ul>
     <!-- Right navbar links -->
@@ -43,15 +43,4 @@
         </ul>
     </ul>
 </nav>
-
-<script>
-  document.addEventListener('DOMContentLoaded', function () {
-    const pushMenuButton = document.getElementById('pushmenu-new');
-
-    pushMenuButton.addEventListener('click', function (event) {
-      event.preventDefault(); // Prevent the default link behavior
-      document.body.classList.toggle('sidebar-collapse');
-    });
-  });
-</script>
 <!-- /.navbar -->
