@@ -6,7 +6,7 @@
     </a>
 </li>
 
-@if(! $selectedShopId)
+@if(!$selectedShopId)
     <li class="nav-item">
         <a href="{{ route('auth-user.index') }}"
             class="nav-link nav-tab {{ substr($currentRouteName, 0, 9) === 'auth-user' ? 'active' : '' }}">
@@ -107,23 +107,6 @@
         </a>
     </li> -->
 
-    <li class="nav-item">
-        <a href="{{ $activityLogRoute }}"
-            class="nav-link nav-tab {{ str_contains($currentRouteName, 'activity-log') ? 'active' : '' }}">
-            <i class="nav-icon fa fa-history" style="font-size: 0.8rem;"></i>
-            <p class="brand-text font-weight-light">Activity Logs</p>
-        </a>
-    </li>
-
-    <li class="nav-item">
-        <a href="{{ route('validation-message.index') }}"
-            class="nav-link nav-tab {{ str_starts_with($currentRouteName, 'validation-message.') ? 'active' : '' }}">
-            <i class="nav-icon fa fa-check-circle" style="font-size: 0.8rem;"></i>
-            <p class="brand-text font-weight-light">Validation Messages</p>
-        </a>
-    </li>
-
-    
     <li class="nav-item">
         <a href="{{ $legalPageRoute }}"
             class="nav-link nav-tab {{ str_contains($currentRouteName, 'legal-page') ? 'active' : '' }}">
