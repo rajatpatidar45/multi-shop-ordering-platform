@@ -26,9 +26,8 @@ class AdminController extends Controller
     public function indexAction(){
         $admin = $this->adminRepository->index();
         $shops = Shop::query()
-            ->where('is_active', true)
             ->orderBy('name')
-            ->get(['id', 'name']);
+            ->get(['id', 'name', 'is_active']);
 
         return view('admin.auth-users.index',compact('admin', 'shops'));
     }

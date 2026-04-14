@@ -7,128 +7,170 @@
     <div class="row">
         <div class="col-12">
             @if($isSuperAdmin && !$selectedShop)
-                <div class="card border-0 shadow-sm">
+                @php
+                    $totalShopCount = (int) $shops->count();
+                    $activeShopCount = (int) $shops->where('is_active', true)->count();
+                    $noAdminShopCount = (int) $shops->filter(fn ($shop) => empty($shop->assigned_shop_admin_email))->count();
+                    $issuesShopCount = (int) $shops->filter(function ($shop) {
+                        return empty($shop->assigned_shop_admin_email)
+                            || ! $shop->is_active
+                            || (int) ($shop->pending_orders_count ?? 0) > 0;
+                    })->count();
+                @endphp
+                <div class="card border-0 shadow-sm super-admin-dashboard-card">
                     <div class="card-body p-4">
                         <div class="d-flex justify-content-between align-items-center flex-wrap mb-4">
-                            <div>
-                                <h2 class="mb-1">Dashboard</h2>
-                                <p class="text-muted mb-0">Select a shop to enter its admin area.</p>
-                            </div>
-                            <a href="{{ route('shop.create') }}" class="btn btn-primary">Add Shop</a>
+                            <h2 class="mb-0">Dashboard</h2>
+                            <a href="{{ route('shop.create') }}" class="btn btn-primary px-4">Add Shop</a>
                         </div>
 
                         @if(!empty($dashboardSummary))
                             <div class="row mb-4">
-                                <div class="col-sm-6 col-md-4 col-lg-2 mb-3">
-                                    <div class="dashboard-summary-card">
-                                        <span class="dashboard-summary-label">Shops</span>
-                                        <span class="dashboard-summary-value">{{ $dashboardSummary['total_shops'] }}</span>
+                                <div class="col-sm-6 col-lg-3 mb-3">
+                                    <div class="super-admin-kpi-card">
+                                        <div class="super-admin-kpi-icon">
+                                            <i class="fa fa-euro-sign"></i>
+                                        </div>
+                                        <div class="super-admin-kpi-body">
+                                            <div class="super-admin-kpi-value">{{ $formatCurrency($dashboardSummary['total_earnings']) }}</div>
+                                            <div class="super-admin-kpi-label">Revenue</div>
+                                        </div>
                                     </div>
                                 </div>
-                                <div class="col-sm-6 col-md-4 col-lg-2 mb-3">
-                                    <div class="dashboard-summary-card">
-                                        <span class="dashboard-summary-label">Active Shops</span>
-                                        <span class="dashboard-summary-value">{{ $dashboardSummary['active_shops'] }}</span>
+                                <div class="col-sm-6 col-lg-3 mb-3">
+                                    <div class="super-admin-kpi-card">
+                                        <div class="super-admin-kpi-icon">
+                                            <i class="fa fa-shopping-cart"></i>
+                                        </div>
+                                        <div class="super-admin-kpi-body">
+                                            <div class="super-admin-kpi-value">{{ (int) $dashboardSummary['total_orders'] }}</div>
+                                            <div class="super-admin-kpi-label">Orders</div>
+                                        </div>
                                     </div>
                                 </div>
-                                <div class="col-sm-6 col-md-4 col-lg-2 mb-3">
-                                    <div class="dashboard-summary-card">
-                                        <span class="dashboard-summary-label">Categories</span>
-                                        <span class="dashboard-summary-value">{{ $dashboardSummary['total_categories'] }}</span>
+                                <div class="col-sm-6 col-lg-3 mb-3">
+                                    <div class="super-admin-kpi-card">
+                                        <div class="super-admin-kpi-icon">
+                                            <i class="fa fa-chart-line"></i>
+                                        </div>
+                                        <div class="super-admin-kpi-body">
+                                            <div class="super-admin-kpi-value">{{ $formatCurrency($dashboardSummary['avg_order_value']) }}</div>
+                                            <div class="super-admin-kpi-label">Avg Order</div>
+                                        </div>
                                     </div>
                                 </div>
-                                <div class="col-sm-6 col-md-4 col-lg-2 mb-3">
-                                    <div class="dashboard-summary-card">
-                                        <span class="dashboard-summary-label">Products</span>
-                                        <span class="dashboard-summary-value">{{ $dashboardSummary['total_products'] }}</span>
-                                    </div>
-                                </div>
-                                <div class="col-sm-6 col-md-4 col-lg-2 mb-3">
-                                    <div class="dashboard-summary-card">
-                                        <span class="dashboard-summary-label">Orders</span>
-                                        <span class="dashboard-summary-value">{{ $dashboardSummary['total_orders'] }}</span>
-                                    </div>
-                                </div>
-                                <div class="col-sm-6 col-md-4 col-lg-2 mb-3">
-                                    <div class="dashboard-summary-card dashboard-summary-card--highlight">
-                                        <span class="dashboard-summary-label">Total Earnings</span>
-                                        <span class="dashboard-summary-value">{{ $formatCurrency($dashboardSummary['total_earnings']) }}</span>
-                                        <small class="dashboard-summary-footnote">Avg Order {{ $formatCurrency($dashboardSummary['avg_order_value']) }}</small>
+                                <div class="col-sm-6 col-lg-3 mb-3">
+                                    <div class="super-admin-kpi-card">
+                                        <div class="super-admin-kpi-icon">
+                                            <i class="fa fa-store"></i>
+                                        </div>
+                                        <div class="super-admin-kpi-body">
+                                            <div class="super-admin-kpi-value">{{ (int) $dashboardSummary['active_shops'] }}</div>
+                                            <div class="super-admin-kpi-label">Active Shops</div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         @endif
 
-                        <div class="row">
-                            @forelse($shops as $shop)
-                                @php
-                                    $shopRouteValue = \App\AdminShopRouteId::encode($shop, auth()->user());
-                                @endphp
-                                <div class="col-sm-12 col-md-6 col-lg-4 mb-4">
-                                    <div class="card h-100 border-0 shadow-sm dashboard-shop-card">
-                                        <div class="card-body">
-                                            <div class="d-flex justify-content-between align-items-start mb-3">
-                                                @if($isSuperAdmin)
-                                                    <div>
-                                                        <h4 class="mb-1">{{ $shop->name }}</h4>
-                                                        <p class="text-muted mb-0">
-                                                            {{ $shop->assigned_shop_admin_email ?: 'No shop admin assigned' }}
-                                                        </p>
+                        @if($totalShopCount > 0)
+                            <div class="super-admin-toolbar mb-3">
+                                <div class="super-admin-filter-tabs">
+                                    <button type="button" class="super-admin-filter-tab is-active js-shop-filter" data-filter="all">All ({{ $totalShopCount }})</button>
+                                    <button type="button" class="super-admin-filter-tab js-shop-filter" data-filter="active">Active ({{ $activeShopCount }})</button>
+                                    <button type="button" class="super-admin-filter-tab js-shop-filter" data-filter="issues">Issues ({{ $issuesShopCount }})</button>
+                                    <button type="button" class="super-admin-filter-tab js-shop-filter" data-filter="no-admin">No Admin ({{ $noAdminShopCount }})</button>
+                                </div>
+                                <div class="super-admin-toolbar-controls">
+                                    <select id="super-admin-shop-scope" class="custom-select custom-select-sm" aria-label="Shop scope">
+                                        <option value="all">All Shops</option>
+                                        @foreach($shops as $shop)
+                                            <option value="{{ $shop->id }}">{{ $shop->name }}</option>
+                                        @endforeach
+                                    </select>
+                                    <select id="super-admin-sort" class="custom-select custom-select-sm" aria-label="Sort shops">
+                                        <option value="revenue_desc" selected>Sort: Revenue</option>
+                                        <option value="orders_desc">Sort: Orders</option>
+                                        <option value="avg_desc">Sort: Avg Order</option>
+                                        <option value="name_asc">Sort: Name</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="table-responsive super-admin-table-wrap">
+                                <table class="table table-borderless super-admin-shop-table mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Shop</th>
+                                            <th>Status</th>
+                                            <th>Orders</th>
+                                            <th>Revenue</th>
+                                            <th>Avg Order</th>
+                                            <th class="super-admin-issues-col">Issues</th>
+                                            <th class="super-admin-action-col">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="super-admin-shop-body">
+                                        @foreach($shops as $shop)
+                                            @php
+                                                $shopRouteValue = \App\AdminShopRouteId::encode($shop, auth()->user());
+                                                $ordersCount = (int) ($shop->orders_count ?? 0);
+                                                $shopRevenue = (float) ($shop->orders_total_amount ?? 0);
+                                                $avgOrderValue = $ordersCount > 0 ? ($shopRevenue / $ordersCount) : 0;
+                                                $hasNoAdmin = empty($shop->assigned_shop_admin_email);
+                                                $pendingOrdersCount = (int) ($shop->pending_orders_count ?? 0);
+                                                $hasIssues = $hasNoAdmin || ! $shop->is_active || $pendingOrdersCount > 0;
+                                                $statusLabel = $hasNoAdmin ? 'No admin' : ($shop->is_active ? 'Active' : 'Inactive');
+                                                $statusBadgeClass = $hasNoAdmin ? 'badge-warning' : ($shop->is_active ? 'badge-success' : 'badge-secondary');
+                                            @endphp
+                                            <tr class="super-admin-shop-row"
+                                                data-shop-id="{{ $shop->id }}"
+                                                data-filter-active="{{ $shop->is_active ? '1' : '0' }}"
+                                                data-filter-no-admin="{{ $hasNoAdmin ? '1' : '0' }}"
+                                                data-filter-issues="{{ $hasIssues ? '1' : '0' }}"
+                                                data-sort-name="{{ strtolower($shop->name) }}"
+                                                data-sort-orders="{{ $ordersCount }}"
+                                                data-sort-revenue="{{ number_format($shopRevenue, 2, '.', '') }}"
+                                                data-sort-avg="{{ number_format($avgOrderValue, 2, '.', '') }}">
+                                                <td>
+                                                    <div class="d-flex align-items-start">
+                                                        <span class="shop-health-dot {{ (!$hasNoAdmin && $shop->is_active) ? 'is-good' : 'is-risk' }}">
+                                                            <i class="fa {{ (!$hasNoAdmin && $shop->is_active) ? 'fa-check-circle' : 'fa-exclamation-circle' }}"></i>
+                                                        </span>
+                                                        <div>
+                                                            <div class="super-admin-shop-name">{{ $shop->name }}</div>
+                                                            <div class="super-admin-shop-subtext">{{ $hasNoAdmin ? 'No shop admin assigned' : $shop->assigned_shop_admin_email }}</div>
+                                                        </div>
                                                     </div>
-                                                @endif
-                                                <span class="badge {{ $shop->is_active ? 'badge-success' : 'badge-danger' }}">
-                                                    {{ $shop->is_active ? 'Active' : 'Inactive' }}
-                                                </span>
-                                            </div>
+                                                </td>
+                                                <td><span class="badge {{ $statusBadgeClass }}">{{ $statusLabel }}</span></td>
+                                                <td>{{ $ordersCount }}</td>
+                                                <td>{{ $formatCurrency($shopRevenue) }}</td>
+                                                <td>{{ $formatCurrency($avgOrderValue) }}</td>
+                                                <td class="super-admin-issues-col">
+                                                    @if($hasNoAdmin)
+                                                        <a href="{{ route('auth-user.index', ['shop_id' => $shop->id, 'open_create_admin' => 1]) }}" class="btn btn-sm btn-outline-primary">Assign Admin</a>
+                                                    @elseif($pendingOrdersCount > 0)
+                                                        <span class="badge badge-warning">{{ $pendingOrdersCount }} Pending</span>
+                                                    @else
+                                                        <span class="text-muted">-</span>
+                                                    @endif
+                                                </td>
+                                                <td class="super-admin-action-col">
+                                                    <a href="{{ route('admin.shop.dashboard', $shopRouteValue) }}" class="btn btn-sm btn-primary">Open</a>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
 
-                                            <div class="dashboard-metric-grid">
-                                                <a href="{{ route('admin.shop.category.index', $shopRouteValue) }}"
-                                                    class="dashboard-metric-box dashboard-metric-link text-decoration-none">
-                                                    <span class="dashboard-metric-value">{{ $shop->categories_count }}</span>
-                                                    <span class="dashboard-metric-label">Categories</span>
-                                                </a>
-                                                <a href="{{ route('admin.shop.product.index', $shopRouteValue) }}"
-                                                    class="dashboard-metric-box dashboard-metric-link text-decoration-none">
-                                                    <span class="dashboard-metric-value">{{ $shop->products_count }}</span>
-                                                    <span class="dashboard-metric-label">Products</span>
-                                                </a>
-                                                <a href="{{ route('admin.shop.order.index', $shopRouteValue) }}"
-                                                    class="dashboard-metric-box dashboard-metric-link text-decoration-none">
-                                                    <span class="dashboard-metric-value">{{ $shop->orders_count }}</span>
-                                                    <span class="dashboard-metric-label">Orders</span>
-                                                </a>
-                                            </div>
-
-                                            <div class="dashboard-shop-extra">
-                                                <div class="dashboard-shop-extra-item">
-                                                    <span>Total Earnings</span>
-                                                    <strong>{{ $formatCurrency($shop->orders_total_amount ?? 0) }}</strong>
-                                                </div>
-                                                <div class="dashboard-shop-extra-item">
-                                                    <span>Avg Order</span>
-                                                    <strong>{{ $formatCurrency(($shop->orders_count ?? 0) > 0 ? (($shop->orders_total_amount ?? 0) / $shop->orders_count) : 0) }}</strong>
-                                                </div>
-                                                <div class="dashboard-shop-extra-item">
-                                                    <span>Pending Orders</span>
-                                                    <strong>{{ (int) ($shop->pending_orders_count ?? 0) }}</strong>
-                                                </div>
-                                            </div>
-
-                                            <div class="dashboard-shop-card-footer">
-                                                <a href="{{ route('admin.shop.dashboard', $shopRouteValue) }}" class="text-decoration-none">
-                                                    <span>Open Shop Dashboard</span>
-                                                    <i class="fa fa-arrow-right"></i>
-                                                </a>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            @empty
-                                <div class="col-12">
-                                    <div class="alert alert-info mb-0">No shops found.</div>
-                                </div>
-                            @endforelse
-                        </div>
+                            <div id="super-admin-empty-state" class="alert alert-light border text-muted mt-3 mb-0 d-none">
+                                No shops match this filter.
+                            </div>
+                        @else
+                            <div class="alert alert-info mb-0">No shops found.</div>
+                        @endif
                     </div>
                 </div>
             @else
@@ -418,3 +460,255 @@
         </div>
     </div>
 @endsection
+
+@push('page-styles')
+    <style>
+        .super-admin-kpi-card {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 16px;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            background: #fff;
+            min-height: 86px;
+        }
+
+        .super-admin-kpi-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: #e8eefc;
+            color: #2563eb;
+            font-size: 13px;
+            flex-shrink: 0;
+        }
+
+        .super-admin-kpi-value {
+            font-size: 30px;
+            line-height: 1.2;
+            font-weight: 700;
+            color: #111827;
+        }
+
+        .super-admin-kpi-label {
+            color: #6b7280;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .super-admin-toolbar {
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            padding: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .super-admin-filter-tabs {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .super-admin-filter-tab {
+            border: 0;
+            border-radius: 8px;
+            padding: 8px 14px;
+            font-size: 15px;
+            font-weight: 600;
+            color: #6b7280;
+            background: #f3f4f6;
+        }
+
+        .super-admin-filter-tab.is-active {
+            background: #e5e7eb;
+            color: #111827;
+        }
+
+        .super-admin-toolbar-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .super-admin-toolbar-controls .custom-select {
+            min-width: 160px;
+            border-radius: 8px;
+        }
+
+        .super-admin-table-wrap {
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            overflow: auto;
+        }
+
+        .super-admin-shop-table thead th {
+            color: #6b7280;
+            font-weight: 700;
+            font-size: 14px;
+            border-bottom: 1px solid #e5e7eb;
+            padding: 14px 12px;
+            white-space: nowrap;
+        }
+
+        .super-admin-shop-table tbody td {
+            padding: 14px 12px;
+            border-bottom: 1px solid #f1f5f9;
+            vertical-align: middle;
+        }
+
+        .super-admin-shop-table tbody tr:last-child td {
+            border-bottom: 0;
+        }
+
+        .super-admin-shop-table .super-admin-issues-col {
+            width: 170px;
+            white-space: nowrap;
+        }
+
+        .super-admin-shop-table .super-admin-action-col {
+            width: 110px;
+            white-space: nowrap;
+            text-align: left;
+        }
+
+        .super-admin-shop-name {
+            font-weight: 700;
+            color: #111827;
+            line-height: 1.25;
+        }
+
+        .super-admin-shop-subtext {
+            margin-top: 2px;
+            color: #6b7280;
+            font-size: 13px;
+            line-height: 1.2;
+        }
+
+        .shop-health-dot {
+            margin-right: 10px;
+            margin-top: 1px;
+            font-size: 15px;
+        }
+
+        .shop-health-dot.is-good {
+            color: #16a34a;
+        }
+
+        .shop-health-dot.is-risk {
+            color: #dc2626;
+        }
+
+        @media (max-width: 767.98px) {
+            .super-admin-toolbar-controls {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .super-admin-toolbar-controls .custom-select {
+                min-width: 0;
+                width: 49%;
+            }
+        }
+    </style>
+@endpush
+
+@push('page-scripts')
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const body = document.getElementById('super-admin-shop-body');
+            if (!body) {
+                return;
+            }
+
+            const rows = Array.from(body.querySelectorAll('.super-admin-shop-row'));
+            const filterButtons = Array.from(document.querySelectorAll('.js-shop-filter'));
+            const sortSelect = document.getElementById('super-admin-sort');
+            const shopScopeSelect = document.getElementById('super-admin-shop-scope');
+            const emptyState = document.getElementById('super-admin-empty-state');
+            let activeFilter = 'all';
+
+            function matchesFilter(row, filter, shopScope) {
+                if (shopScope && shopScope !== 'all' && String(row.dataset.shopId) !== String(shopScope)) {
+                    return false;
+                }
+
+                if (filter === 'active') {
+                    return row.dataset.filterActive === '1';
+                }
+
+                if (filter === 'issues') {
+                    return row.dataset.filterIssues === '1';
+                }
+
+                if (filter === 'no-admin') {
+                    return row.dataset.filterNoAdmin === '1';
+                }
+
+                return true;
+            }
+
+            function compareRows(left, right, sortValue) {
+                if (sortValue === 'orders_desc') {
+                    return Number(right.dataset.sortOrders) - Number(left.dataset.sortOrders);
+                }
+
+                if (sortValue === 'avg_desc') {
+                    return Number(right.dataset.sortAvg) - Number(left.dataset.sortAvg);
+                }
+
+                if (sortValue === 'name_asc') {
+                    return String(left.dataset.sortName || '').localeCompare(String(right.dataset.sortName || ''));
+                }
+
+                return Number(right.dataset.sortRevenue) - Number(left.dataset.sortRevenue);
+            }
+
+            function renderRows() {
+                const sortValue = sortSelect ? sortSelect.value : 'revenue_desc';
+                const selectedShopScope = shopScopeSelect ? shopScopeSelect.value : 'all';
+                const visibleRows = rows
+                    .filter((row) => matchesFilter(row, activeFilter, selectedShopScope))
+                    .sort((left, right) => compareRows(left, right, sortValue));
+
+                rows.forEach((row) => row.classList.add('d-none'));
+
+                visibleRows.forEach((row) => {
+                    row.classList.remove('d-none');
+                    body.appendChild(row);
+                });
+
+                if (emptyState) {
+                    emptyState.classList.toggle('d-none', visibleRows.length > 0);
+                }
+            }
+
+            filterButtons.forEach((button) => {
+                button.addEventListener('click', function () {
+                    activeFilter = this.dataset.filter || 'all';
+                    filterButtons.forEach((item) => item.classList.remove('is-active'));
+                    this.classList.add('is-active');
+                    renderRows();
+                });
+            });
+
+            if (sortSelect) {
+                sortSelect.addEventListener('change', renderRows);
+            }
+
+            if (shopScopeSelect) {
+                shopScopeSelect.addEventListener('change', renderRows);
+            }
+
+            renderRows();
+        });
+    </script>
+@endpush

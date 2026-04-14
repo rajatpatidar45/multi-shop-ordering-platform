@@ -85,6 +85,8 @@
             const roleField = createAdminForm.find('#admin_role');
             const shopGroup = createAdminForm.find('#admin-shop-id-group');
             const shopField = createAdminForm.find('#shop_id');
+            const presetShopId = @json((string) request()->query('shop_id', ''));
+            const shouldOpenCreateAdmin = @json(request()->has('open_create_admin') || request()->filled('shop_id'));
 
             function toggleShopSelectionByRole() {
                 const isShopAdmin = roleField.val() === shopAdminRole;
@@ -102,6 +104,31 @@
             roleField.on('change', toggleShopSelectionByRole);
             createAdminModal.on('shown.bs.modal', toggleShopSelectionByRole);
             toggleShopSelectionByRole();
+
+            function applyCreateAdminPreset() {
+                if (!presetShopId) {
+                    return;
+                }
+
+                roleField.val(shopAdminRole);
+                toggleShopSelectionByRole();
+
+                if (shopField.find(`option[value="${presetShopId}"]`).length) {
+                    shopField.val(presetShopId);
+                }
+            }
+
+            if (shouldOpenCreateAdmin) {
+                createAdminModal.one('shown.bs.modal', function () {
+                    applyCreateAdminPreset();
+                });
+
+                createAdminModal.modal('show');
+
+                if (window.history && window.history.replaceState) {
+                    window.history.replaceState({}, document.title, window.location.pathname);
+                }
+            }
 
               
             $(".toggle-password").click(function () {

@@ -36,7 +36,9 @@
                                 <select class="form-control" id="shop_id" name="shop_id">
                                     <option value="">Select shop</option>
                                     @foreach(($shops ?? collect()) as $shop)
-                                        <option value="{{ $shop->id }}">{{ $shop->name }}</option>
+                                        <option value="{{ $shop->id }}">
+                                            {{ $shop->name }}{{ isset($shop->is_active) && ! $shop->is_active ? ' (Inactive)' : '' }}
+                                        </option>
                                     @endforeach
                                 </select>
                                 <span class="error"></span>
