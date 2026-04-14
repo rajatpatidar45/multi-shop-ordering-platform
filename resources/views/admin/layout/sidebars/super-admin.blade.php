@@ -58,30 +58,13 @@
     @php
         $isMainCategoryRoute = str_starts_with($currentRouteName, 'category.') || str_contains($currentRouteName, 'admin.shop.category.');
         $isSubCategoryRoute = str_starts_with($currentRouteName, 'subcategory.') || str_contains($currentRouteName, 'admin.shop.subcategory.');
-        $isCategoryMenuOpen = $isMainCategoryRoute || $isSubCategoryRoute;
+        $isCategoryRoute = $isMainCategoryRoute || $isSubCategoryRoute;
     @endphp
-    <li class="nav-item has-treeview {{ $isCategoryMenuOpen ? 'menu-open' : '' }}">
-        <a href="#" class="nav-link nav-tab {{ $isCategoryMenuOpen ? 'active' : '' }}">
+    <li class="nav-item">
+        <a href="{{ $categoryRoute }}" class="nav-link nav-tab {{ $isCategoryRoute ? 'active' : '' }}">
             <i class="nav-icon fa fa-list" style="font-size: 0.8rem;"></i>
-            <p class="brand-text font-weight-light">
-                Categories
-                <i class="right fa fa-angle-left"></i>
-            </p>
+            <p class="brand-text font-weight-light">Categories</p>
         </a>
-        <ul class="nav nav-treeview">
-            <li class="nav-item">
-                <a href="{{ $categoryRoute }}" class="nav-link nav-tab {{ $isMainCategoryRoute ? 'active' : '' }}">
-                    <i class="fa fa-circle nav-icon" style="font-size: 0.5rem;"></i>
-                    <p>Main Categories</p>
-                </a>
-            </li>
-            <li class="nav-item">
-                <a href="{{ $subCategoryRoute }}" class="nav-link nav-tab {{ $isSubCategoryRoute ? 'active' : '' }}">
-                    <i class="fa fa-circle nav-icon" style="font-size: 0.5rem;"></i>
-                    <p>Subcategories</p>
-                </a>
-            </li>
-        </ul>
     </li>
 
     <li class="nav-item">
