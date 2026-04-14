@@ -3,6 +3,14 @@
 @section('content')
     @php
         $shopRouteValue = \App\AdminShopRouteId::encode($shop, auth()->user());
+        $placeholderImageUrl = "data:image/svg+xml;base64," . base64_encode(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" viewBox="0 0 320 220">'
+            . '<rect width="320" height="220" fill="#f3f4f6"/>'
+            . '<path d="M105 145l32-38 24 28 22-18 32 28H105z" fill="#cbd5e1"/>'
+            . '<circle cx="132" cy="86" r="14" fill="#d1d5db"/>'
+            . '<text x="160" y="185" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" fill="#6b7280">No Image</text>'
+            . '</svg>'
+        );
     @endphp
     <section class="section">
         <div class="wrapper p-4">
@@ -44,8 +52,9 @@
                                                                     <b>Banner Image</b>&nbsp;<small>(Accepts JPG, PNG, JPEG, WEBP. Max file size 20 MB.)</small>
                                                                 </label>
                                                                 <div class="img_box mb-2">
-                                                                    <img id="imagePreview_thumb" src="{{ $shop->hero_banner_url ?: asset('/assets/images/image_placeholder.png') }}"
-                                                                        onerror="this.onerror=null;this.src='{{ asset('assets/images/image_placeholder.png') }}';"
+                                                                    <img id="imagePreview_thumb" src="{{ $shop->hero_banner_url ?: $placeholderImageUrl }}"
+                                                                        data-placeholder-image="{{ $placeholderImageUrl }}"
+                                                                        onerror="this.onerror=null;this.src=this.dataset.placeholderImage || '{{ $placeholderImageUrl }}';"
                                                                         alt="" style="height:100px">
                                                                 </div>
                                                                 <input type="file" class="file_bor_none mt-1" id="hero_banner" name="hero_banner" accept="image/*" onchange="previewImage('hero_banner','imagePreview_thumb')">
@@ -239,8 +248,9 @@
                                                                                 </label>
                                                                                 <div class="img_box mb-2">
                                                                                     <img id="stripe_icon_preview"
-                                                                                        src="{{ $stripeIconUrl ?: asset('/assets/images/image_placeholder.png') }}"
-                                                                                        onerror="this.onerror=null;this.src='{{ asset('assets/images/image_placeholder.png') }}';"
+                                                                                        src="{{ $stripeIconUrl ?: $placeholderImageUrl }}"
+                                                                                        data-placeholder-image="{{ $placeholderImageUrl }}"
+                                                                                        onerror="this.onerror=null;this.src=this.dataset.placeholderImage || '{{ $placeholderImageUrl }}';"
                                                                                         alt="Stripe icon preview"
                                                                                         style="height:100px">
                                                                                 </div>
@@ -261,8 +271,9 @@
                                                                                 </label>
                                                                                 <div class="img_box mb-2">
                                                                                     <img id="stripe_logo_preview"
-                                                                                        src="{{ $stripeLogoUrl ?: asset('/assets/images/image_placeholder.png') }}"
-                                                                                        onerror="this.onerror=null;this.src='{{ asset('assets/images/image_placeholder.png') }}';"
+                                                                                        src="{{ $stripeLogoUrl ?: $placeholderImageUrl }}"
+                                                                                        data-placeholder-image="{{ $placeholderImageUrl }}"
+                                                                                        onerror="this.onerror=null;this.src=this.dataset.placeholderImage || '{{ $placeholderImageUrl }}';"
                                                                                         alt="Stripe logo preview"
                                                                                         style="height:100px">
                                                                                 </div>
@@ -548,14 +559,34 @@
         function previewImage(inputId, imgId) {
             const input = document.getElementById(inputId);
             const preview = document.getElementById(imgId);
+            if (!input || !preview) {
+                return;
+            }
+
             const file = input.files[0];
             const reader = new FileReader();
+            const fallbackImage = preview.dataset.placeholderImage || '';
+
             reader.onload = function (e) {
                 preview.src = e.target.result;
                 preview.style.display = 'block';
             };
+
+            reader.onerror = function () {
+                if (fallbackImage) {
+                    preview.src = fallbackImage;
+                    preview.style.display = 'block';
+                }
+            };
+
             if (file) {
                 reader.readAsDataURL(file);
+                return;
+            }
+
+            if (fallbackImage) {
+                preview.src = fallbackImage;
+                preview.style.display = 'block';
             }
         }
 
