@@ -23,6 +23,7 @@
                             <th>Name</th>
                             <th>Email</th>
                             <th>User Type</th>
+                            <th>Shop</th>
                             @if($user->role == Constants::USER_TYPE_SUPER_ADMIN)
                               {{-- <th>Active/Inactive</th> --}}
                             @endif
@@ -45,6 +46,8 @@
                                             <span class="badge bg-info text-dark">Shop Admin</span>
                                         @endif
                                     </td>
+                                    <td>{{ $value->shop->name ?? 'All Shop' }}</td>
+
                                     {{-- <td>
                                         <span class="{{ $value->is_active == 0 ? 'badge bg-danger' : 'badge bg-success' }}">
                                             {{ $value->is_active == 0 ? 'Inactive' : 'Active' }}
@@ -76,10 +79,15 @@
 @section('scripts')
     <script>
         $(document).ready(function() {
+            const shopAdminRole = '{{ \App\Utils\Constants::USER_TYPE_SHOP_ADMIN }}';
+            const createAdminModal = $('#createAdmin');
+            const createAdminForm = $('#create-admin');
+            const roleField = createAdminForm.find('#admin_role');
+            const shopGroup = createAdminForm.find('#admin-shop-id-group');
+            const shopField = createAdminForm.find('#shop_id');
+
             function toggleShopSelectionByRole() {
-                const isShopAdmin = $('#role').val() === '{{ \App\Utils\Constants::USER_TYPE_SHOP_ADMIN }}';
-                const shopGroup = $('#shop-id-group');
-                const shopField = $('#shop_id');
+                const isShopAdmin = roleField.val() === shopAdminRole;
 
                 if (isShopAdmin) {
                     shopGroup.removeClass('d-none');
@@ -91,7 +99,8 @@
                 }
             }
 
-            $('#role').on('change', toggleShopSelectionByRole);
+            roleField.on('change', toggleShopSelectionByRole);
+            createAdminModal.on('shown.bs.modal', toggleShopSelectionByRole);
             toggleShopSelectionByRole();
 
               
@@ -129,7 +138,7 @@
                     },
                     shop_id: {
                         required: function () {
-                            return $('#role').val() === '{{ \App\Utils\Constants::USER_TYPE_SHOP_ADMIN }}';
+                            return roleField.val() === shopAdminRole;
                         },
                     },
                     password: {
@@ -231,7 +240,11 @@
 
                     // Display new errors
                     $.each(errors, function(field, messages) {
-                        var inputField = $('#' + field);
+                        let inputField = $('#' + field);
+                        if (!inputField.length && field === 'role') {
+                            inputField = $('#admin_role');
+                        }
+
                         if (inputField.length) {
                             inputField.next('.error').text(messages[0]);
                         } else {
