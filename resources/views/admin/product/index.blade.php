@@ -145,7 +145,16 @@
                                                         @if($showShopColumn)
                                                             <td>{{ $product->shop?->name ?: '' }}</td>
                                                         @endif
-                                                        <td>{{ $product->name }}</td>
+                                                        <td>
+                                                            @can('view', $product)
+                                                                <a href="{{ $currentShop ? route('admin.shop.product.show', [$shopRouteValue, $product]) : route('product.show', $product) }}"
+                                                                    class="product-name-link">
+                                                                    {{ $product->name }}
+                                                                </a>
+                                                            @else
+                                                                {{ $product->name }}
+                                                            @endcan
+                                                        </td>
                                                         <td>{{ $product->subCategory?->category?->name ?: '' }}</td>
                                                         <td>{{ $product->subCategory?->name ?: '' }}</td>
                                                         <td>{{ '€ ' . number_format((float) $product->price, 2, ',', '.') }}</td>
@@ -187,13 +196,6 @@
                                                         </td>
                                                         <td>
                                                             <div class="d-flex">
-                                                                @can('view', $product)
-                                                                    <a href="{{ $currentShop ? route('admin.shop.product.show', [$shopRouteValue, $product]) : route('product.show', $product) }}"
-                                                                        class="btn btn-outline-secondary mx-2">
-                                                                        <i class="fa fa-eye"></i>
-                                                                    </a>
-                                                                @endcan
-
                                                                 @can('update', $product)
                                                                     <a href="{{ $currentShop ? route('admin.shop.product.edit', [$shopRouteValue, $product]) : route('product.edit', $product) }}"
                                                                         class="btn btn-outline-primary mx-2">
@@ -386,6 +388,18 @@
         .sortable-product td,
         .sortable-product th {
             vertical-align: middle;
+        }
+
+        .product-name-link {
+            color: #212529;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .product-name-link:hover,
+        .product-name-link:focus {
+            color: #495057;
+            text-decoration: none;
         }
 
         .sortable-product th.pickup-window-cell,
