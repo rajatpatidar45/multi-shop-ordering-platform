@@ -452,14 +452,10 @@ class ShopController extends Controller
     {
         $user = Auth::user();
 
-        if ($user->role === Constants::USER_TYPE_SUPER_ADMIN) {
-            return;
-        }
-
         abort_unless(
-            $user->role === Constants::USER_TYPE_SHOP_ADMIN && (int) $user->shop_id === (int) $shop->id,
+            $user && $user->role === Constants::USER_TYPE_SUPER_ADMIN,
             403,
-            'You are not allowed to access this shop.'
+            'Only super admin can access app settings.'
         );
     }
 
