@@ -650,7 +650,7 @@
     </section>
 @endsection
 
-@section('scripts')
+@push('page-styles')
     <style>
         .shop-settings-section {
             border: 1px solid #e2e8f0;
@@ -736,6 +736,9 @@
             width: 100%;
         }
     </style>
+@endpush
+
+@section('scripts')
     <script>
         function previewImage(inputId, imgId) {
             const input = document.getElementById(inputId);

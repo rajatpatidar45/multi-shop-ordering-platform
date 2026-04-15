@@ -38,14 +38,10 @@
                 <div class="card-body">
                     <div class="col-lg-12 col-md-12">
                         <div class="box-bg">
-                            <ul class="nav nav-tabs category-page-tabs mb-3">
-                                <li class="nav-item">
-                                    <a class="nav-link active" href="{{ $indexRoute }}">Main</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" href="{{ $subIndexRoute }}">Sub</a>
-                                </li>
-                            </ul>
+                            <div class="settings-tabs mb-3" role="tablist" aria-label="Category tabs">
+                                <a class="settings-tab-btn active is-active" href="{{ $indexRoute }}" aria-current="page">Main</a>
+                                <a class="settings-tab-btn" href="{{ $subIndexRoute }}">Sub</a>
+                            </div>
                             @if($isSuperAdmin && ! $isContextShop)
                                 <form method="get" action="{{ $indexRoute }}" class="mb-3">
                                     <div class="row align-items-end">
@@ -161,6 +157,71 @@
     </div>
 @endsection
 
+@push('page-styles')
+    <style>
+        .settings-tabs {
+            display: inline-flex;
+            border-bottom: 0;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .settings-tab-btn {
+            border: 1px solid #d1d5db !important;
+            border-radius: 8px;
+            background: #e5e7eb;
+            color: #475569;
+            font-weight: 600;
+            font-size: 0.9rem;
+            padding: 8px 14px;
+            line-height: 1;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            margin-bottom: 0 !important;
+            text-decoration: none !important;
+        }
+
+        .settings-tab-btn:hover {
+            background: #dbe1e8;
+            color: #1f2937;
+            text-decoration: none !important;
+        }
+
+        .settings-tab-btn.is-active,
+        .settings-tab-btn.active {
+            background: #ffffff !important;
+            color: #0f172a !important;
+            border-color: #cbd5e1 !important;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16);
+        }
+
+        .drag-handle {
+            cursor: grab;
+            color: #6c757d;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+        }
+
+        .sortable-category tbody tr:not(.ui-sortable-helper) .drag-handle {
+            opacity: 1;
+        }
+
+        .sorting-row {
+            background: #f8f9fa;
+        }
+
+        .sortable-placeholder {
+            height: 56px;
+            background: rgba(0, 123, 255, 0.08);
+            border: 1px dashed #0d6efd;
+            visibility: visible !important;
+        }
+
+    </style>
+@endpush
+
 @section('scripts')
     <script src="{{ asset('assets/admin/js/action.js') }}"></script>
     <script>
@@ -274,57 +335,4 @@
             });
         });
     </script>
-    <style>
-        .category-page-tabs {
-            border-bottom: 0;
-            gap: 10px;
-        }
-
-        .category-page-tabs .nav-link {
-            border: 1px solid #cfd4da;
-            background: #f3f4f6;
-            color: #495057;
-            font-weight: 600;
-            border-radius: 6px;
-            padding: 8px 18px;
-            transition: all 0.2s ease;
-        }
-
-        .category-page-tabs .nav-link:hover {
-            background: #e9ecef;
-            border-color: #bfc5cc;
-            color: #343a40;
-        }
-
-        .category-page-tabs .nav-link.active {
-            background: #6c757d;
-            border-color: #6c757d;
-            color: #fff;
-        }
-
-        .drag-handle {
-            cursor: grab;
-            color: #6c757d;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 24px;
-        }
-
-        .sortable-category tbody tr:not(.ui-sortable-helper) .drag-handle {
-            opacity: 1;
-        }
-
-        .sorting-row {
-            background: #f8f9fa;
-        }
-
-        .sortable-placeholder {
-            height: 56px;
-            background: rgba(0, 123, 255, 0.08);
-            border: 1px dashed #0d6efd;
-            visibility: visible !important;
-        }
-
-    </style>
 @endsection
