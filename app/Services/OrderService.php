@@ -756,11 +756,11 @@ class OrderService
             ->lockForUpdate()
             ->sum('order_items.quantity');
 
-        if (($bookedQuantity + $requestedQuantity) > $stockQuantity) {
-            throw new RuntimeException(
-                "Not enough rental stock available for '{$product->name}' in the selected period."
-            );
-        }
+        // if (($bookedQuantity + $requestedQuantity) > $stockQuantity) {
+        //     throw new RuntimeException(
+        //         "Not enough rental stock available for {$product->name} in the selected period."
+        //     );
+        // }
     }
 
     private function mapSelectedOptions(Product $product, array $requestedOptions): array
