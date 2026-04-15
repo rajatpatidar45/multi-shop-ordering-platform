@@ -16,6 +16,8 @@ type OrderFormData = {
   phone: string;
   pickupDate: string;
   pickupTime: string;
+  rentStartDate: string;
+  rentEndDate: string;
   note: string;
 };
 
@@ -81,6 +83,8 @@ type OrderCheckoutFormProps = {
   todayDate: Date;
   isPickupDateSelectable: (date: Date) => boolean;
   pickupRangeHint: string;
+  hasSaleItems: boolean;
+  hasRentItems: boolean;
   pickupTimeOptions: string[];
   cartTotal: number;
   paymentModes: string[];
@@ -155,6 +159,8 @@ const API_FIELD_TO_FORM_FIELD: Record<string, OrderFormField> = {
   customer_phone: "phone",
   pickup_date: "pickupDate",
   pickup_time: "pickupTime",
+  rent_start_date: "rentStartDate",
+  rent_end_date: "rentEndDate",
   notes: "note",
 };
 
@@ -567,6 +573,8 @@ const OrderCheckoutForm = ({
   todayDate,
   isPickupDateSelectable,
   pickupRangeHint,
+  hasSaleItems,
+  hasRentItems,
   pickupTimeOptions,
   cartTotal,
   paymentModes,
@@ -883,8 +891,6 @@ const OrderCheckoutForm = ({
       customer_name: orderFormData.name,
       customer_email: orderFormData.email,
       customer_phone: orderFormData.phone,
-      pickup_date: orderFormData.pickupDate,
-      pickup_time: orderFormData.pickupTime,
       pickup_info: '', // Add if you have this field
       notes: orderFormData.note,
       payment_mode: selectedPaymentMode,
@@ -892,6 +898,16 @@ const OrderCheckoutForm = ({
       hp_started_at: formStartedAtRef.current,
       items: items
     };
+
+    if (hasSaleItems) {
+      payload.pickup_date = orderFormData.pickupDate;
+      payload.pickup_time = orderFormData.pickupTime;
+    }
+
+    if (hasRentItems) {
+      payload.rent_start_date = orderFormData.rentStartDate;
+      payload.rent_end_date = orderFormData.rentEndDate;
+    }
 
     if (isTurnstileEnabled) {
       payload.turnstile_token = turnstileToken;
@@ -1080,203 +1096,240 @@ const OrderCheckoutForm = ({
           {fieldErrors.phone ? <p className="mt-1 text-sm text-red-500">{fieldErrors.phone}</p> : null}
         </div>
 
-        <div>
-          <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-pickup-date">
-            Gewenste ophaaldatum
-          </label>
-          <div className="relative" ref={datePickerRef}>
-            <button
-              type="button"
-              className={`w-full px-3 py-2 rounded-xl border border-input bg-background text-left flex items-center gap-2 focus:outline-none focus:ring-2 focus:ring-ring transition ${
-                selectedPickupDate ? "text-foreground" : "text-muted-foreground"
-              }`}
-              aria-haspopup="dialog"
-              aria-expanded={isDatePickerOpen}
-              aria-controls="order-pickup-calendar"
-              data-state={isDatePickerOpen ? "open" : "closed"}
-              onClick={toggleDatePicker}
-            >
-              {dateButtonLabel}
-            </button>
-            <input
-              id="order-pickup-date"
-              value={orderFormData.pickupDate}
-              onChange={(event) => handleFormFieldChange("pickupDate", event.target.value)}
-              
-              tabIndex={-1}
-              className="sr-only"
-            />
+        {hasSaleItems ? (
+          <>
+            <div>
+              <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-pickup-date">
+                Gewenste ophaaldatum
+              </label>
+              <div className="relative" ref={datePickerRef}>
+                <button
+                  type="button"
+                  className={`w-full px-3 py-2 rounded-xl border border-input bg-background text-left flex items-center gap-2 focus:outline-none focus:ring-2 focus:ring-ring transition ${
+                    selectedPickupDate ? "text-foreground" : "text-muted-foreground"
+                  }`}
+                  aria-haspopup="dialog"
+                  aria-expanded={isDatePickerOpen}
+                  aria-controls="order-pickup-calendar"
+                  data-state={isDatePickerOpen ? "open" : "closed"}
+                  onClick={toggleDatePicker}
+                >
+                  {dateButtonLabel}
+                </button>
+                <input
+                  id="order-pickup-date"
+                  value={orderFormData.pickupDate}
+                  onChange={(event) => handleFormFieldChange("pickupDate", event.target.value)}
+                  tabIndex={-1}
+                  className="sr-only"
+                />
 
-            {isDatePickerOpen && (
-              <div
-                id="order-pickup-calendar"
-                role="dialog"
-                className={`absolute left-0 z-[1000] rounded-md border bg-popover text-popover-foreground shadow-md outline-none p-0 min-w-[280px] sm:min-w-[280px] max-w-[calc(100vw-3rem)] bg-white ${
-                  calendarPlacement === "top" ? "bottom-full mb-2" : "top-full mt-2"
-                }`}
-              >
-                <div className="rdp p-3 pointer-events-auto">
-                  <div className="flex flex-col space-y-4">
-                    <div className="space-y-4">
-                      <div className="flex justify-center pt-1 relative items-center">
-                        <div className="text-sm font-medium ">{monthLabel}</div>
-                        <div className="space-x-1 flex items-center">
-                          <button
-                            type="button"
-                            aria-label="Vorige maand"
-                            className="inline-flex items-center justify-center rounded-md text-sm border border-input hover:bg-accent hover:text-accent-foreground h-7 w-7 bg-transparent p-0 opacity-80 hover:opacity-100 absolute left-1"
-                            onClick={() => setCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))}
-                          >
-                            <ChevronLeftIcon className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Volgende maand"
-                            className="inline-flex items-center justify-center rounded-md text-sm border border-input hover:bg-accent hover:text-accent-foreground h-7 w-7 bg-transparent p-0 opacity-80 hover:opacity-100 absolute right-1"
-                            onClick={() => setCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))}
-                          >
-                            <ChevronRightIcon className="w-4 h-4" />
-                          </button>
+                {isDatePickerOpen && (
+                  <div
+                    id="order-pickup-calendar"
+                    role="dialog"
+                    className={`absolute left-0 z-[1000] rounded-md border bg-popover text-popover-foreground shadow-md outline-none p-0 min-w-[280px] sm:min-w-[280px] max-w-[calc(100vw-3rem)] bg-white ${
+                      calendarPlacement === "top" ? "bottom-full mb-2" : "top-full mt-2"
+                    }`}
+                  >
+                    <div className="rdp p-3 pointer-events-auto">
+                      <div className="flex flex-col space-y-4">
+                        <div className="space-y-4">
+                          <div className="flex justify-center pt-1 relative items-center">
+                            <div className="text-sm font-medium ">{monthLabel}</div>
+                            <div className="space-x-1 flex items-center">
+                              <button
+                                type="button"
+                                aria-label="Vorige maand"
+                                className="inline-flex items-center justify-center rounded-md text-sm border border-input hover:bg-accent hover:text-accent-foreground h-7 w-7 bg-transparent p-0 opacity-80 hover:opacity-100 absolute left-1"
+                                onClick={() => setCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))}
+                              >
+                                <ChevronLeftIcon className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Volgende maand"
+                                className="inline-flex items-center justify-center rounded-md text-sm border border-input hover:bg-accent hover:text-accent-foreground h-7 w-7 bg-transparent p-0 opacity-80 hover:opacity-100 absolute right-1"
+                                onClick={() => setCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))}
+                              >
+                                <ChevronRightIcon className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <table className="w-full border-collapse space-y-1" role="grid">
+                            <thead>
+                              <tr className="flex">
+                                {WEEKDAY_LABELS.map((weekday) => (
+                                  <th
+                                    key={weekday}
+                                    scope="col"
+                                    className="text-muted-foreground rounded-md w-9 font-normal text-[0.8rem]"
+                                  >
+                                    {weekday}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {calendarRows.map((week, rowIndex) => (
+                                <tr key={`week-${rowIndex}`} className="flex w-full mt-2">
+                                  {week.map((cell) => {
+                                    const day = startOfLocalDay(cell.date);
+                                    const isDisabled = !isPickupDateSelectable(day);
+                                    const isSelected = selectedPickupDate ? isSameDay(day, selectedPickupDate) : false;
+                                    const isToday = isSameDay(day, todayDate);
+
+                                    return (
+                                      <td
+                                        key={toYmd(cell.date)}
+                                        className="h-9 w-9 text-center text-sm p-0 relative"
+                                        role="presentation"
+                                      >
+                                        <button
+                                          type="button"
+                                          onClick={() => handleDateSelect(cell.date)}
+                                          disabled={isDisabled}
+                                          aria-disabled={isDisabled}
+                                          className={`inline-flex items-center justify-center rounded-md text-sm h-9 w-9 p-0 font-normal transition ${
+                                            cell.isCurrentMonth ? "text-foreground" : "text-muted-foreground opacity-50"
+                                          } ${
+                                            isSelected
+                                              ? "bg-primary text-black"
+                                              : isToday
+                                              ? "bg-accent text-black text-muted-foreground opacity-40 cursor-not-allowed "
+                                              : isDisabled
+                                              ? "text-muted-foreground opacity-40 cursor-not-allowed hover:bg-transparent"
+                                              : "hover:bg-accent"
+                                          }`}
+                                        >
+                                          {cell.date.getDate()}
+                                        </button>
+                                      </td>
+                                    );
+                                  })}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
                         </div>
                       </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground px-3 pb-3">{pickupRangeHint}</p>
+                  </div>
+                )}
+              </div>
+              {fieldErrors.pickupDate ? <p className="mt-1 text-sm text-red-500">{fieldErrors.pickupDate}</p> : null}
+            </div>
 
-                      <table className="w-full border-collapse space-y-1" role="grid">
-                        <thead>
-                          <tr className="flex">
-                            {WEEKDAY_LABELS.map((weekday) => (
-                              <th
-                                key={weekday}
-                                scope="col"
-                                className="text-muted-foreground rounded-md w-9 font-normal text-[0.8rem]"
-                              >
-                                {weekday}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {calendarRows.map((week, rowIndex) => (
-                            <tr key={`week-${rowIndex}`} className="flex w-full mt-2">
-                              {week.map((cell) => {
-                                const day = startOfLocalDay(cell.date);
-                                const isDisabled = !isPickupDateSelectable(day);
-                                const isSelected = selectedPickupDate ? isSameDay(day, selectedPickupDate) : false;
-                                const isToday = isSameDay(day, todayDate);
+            <div>
+              <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-pickup-time">
+                Gewenst afhaaltijdstip
+              </label>
+              <div className="relative" ref={timeSelectRef}>
+                <button
+                  type="button"
+                  role="combobox"
+                  aria-controls="order-pickup-time-options"
+                  aria-expanded={isTimeSelectOpen}
+                  aria-autocomplete="none"
+                  data-state={isTimeSelectOpen ? "open" : "closed"}
+                  onClick={() => {
+                    setIsTimeSelectOpen((prev) => !prev);
+                    setIsDatePickerOpen(false);
+                  }}
+                  className="flex h-10 items-center justify-between rounded-xl border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 w-full"
+                >
+                  <span className={orderFormData.pickupTime ? "text-black" : "text-muted-foreground"}>
+                    {orderFormData.pickupTime || "Kies een tijdstip"}
+                  </span>
+                  <ChevronDownIcon className="h-4 w-4 opacity-50" />
+                </button>
 
-                                return (
-                                  <td
-                                    key={toYmd(cell.date)}
-                                    className="h-9 w-9 text-center text-sm p-0 relative"
-                                    role="presentation"
-                                  >
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDateSelect(cell.date)}
-                                      disabled={isDisabled}
-                                      aria-disabled={isDisabled}
-                                      className={`inline-flex items-center justify-center rounded-md text-sm h-9 w-9 p-0 font-normal transition ${
-                                        cell.isCurrentMonth ? "text-foreground" : "text-muted-foreground opacity-50"
-                                      } ${
-                                        isSelected
-                                          ? "bg-primary text-black"
-                                          : isToday
-                                          ? "bg-accent text-black text-muted-foreground opacity-40 cursor-not-allowed "
-                                          : isDisabled
-                                          ? "text-muted-foreground opacity-40 cursor-not-allowed hover:bg-transparent"
-                                          : "hover:bg-accent"
-                                      }`}
-                                    >
-                                      {cell.date.getDate()}
-                                    </button>
-                                  </td>
-                                );
-                              })}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                <select
+                  id="order-pickup-time"
+                  value={orderFormData.pickupTime}
+                  onChange={(event) => handleFormFieldChange("pickupTime", event.target.value)}
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  className="sr-only"
+                >
+                  <option value="">Kies een tijdstip</option>
+                  {pickupTimeOptions.map((timeOption) => (
+                    <option key={timeOption} value={timeOption}>
+                      {timeOption}
+                    </option>
+                  ))}
+                </select>
+
+                {isTimeSelectOpen && (
+                  <div
+                    id="order-pickup-time-options"
+                    role="listbox"
+                    className="absolute z-[1000] mt-2 w-full overflow-hidden rounded-xl bg-white border bg-popover shadow-md"
+                  >
+                    <div className="max-h-70 overflow-y-auto p-1">
+                      {pickupTimeOptions.map((timeOption) => {
+                        const isSelected = orderFormData.pickupTime === timeOption;
+                        return (
+                          <button
+                            key={timeOption}
+                            type="button"
+                            role="option"
+                            aria-selected={isSelected}
+                            onClick={() => handleTimeSelect(timeOption)}
+                            className={`relative flex w-full cursor-default select-none items-center text-black rounded-lg px-2 py-1.5 text-sm text-left outline-none transition ${
+                              isSelected
+                                ? "bg-accent text-accent-foreground"
+                                : "text-popover-foreground hover:bg-accent "
+                            }`}
+                          >
+                            {timeOption}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
-                </div>
-                <p className="text-xs text-muted-foreground px-3 pb-3">{pickupRangeHint}</p>
+                )}
               </div>
-            )}
-          </div>
-          {fieldErrors.pickupDate ? <p className="mt-1 text-sm text-red-500">{fieldErrors.pickupDate}</p> : null}
-        </div>
+              {fieldErrors.pickupTime ? <p className="mt-1 text-sm text-red-500">{fieldErrors.pickupTime}</p> : null}
+            </div>
+          </>
+        ) : null}
 
-        <div>
-          <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-pickup-time">
-            Gewenst afhaaltijdstip
-          </label>
-          <div className="relative" ref={timeSelectRef}>
-            <button
-              type="button"
-              role="combobox"
-              aria-controls="order-pickup-time-options"
-              aria-expanded={isTimeSelectOpen}
-              aria-autocomplete="none"
-              data-state={isTimeSelectOpen ? "open" : "closed"}
-              onClick={() => {
-                setIsTimeSelectOpen((prev) => !prev);
-                setIsDatePickerOpen(false);
-              }}
-              className="flex h-10 items-center justify-between rounded-xl border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 w-full"
-            >
-              <span className={orderFormData.pickupTime ? "text-black" : "text-muted-foreground"}>
-                {orderFormData.pickupTime || "Kies een tijdstip"}
-              </span>
-              <ChevronDownIcon className="h-4 w-4 opacity-50" />
-            </button>
+        {hasRentItems ? (
+          <>
+            <div>
+              <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-rent-start-date">
+                Huurperiode van
+              </label>
+              <input
+                id="order-rent-start-date"
+                type="date"
+                value={orderFormData.rentStartDate}
+                min={toYmd(minimumPickupDate)}
+                onChange={(event) => handleFormFieldChange("rentStartDate", event.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+              {fieldErrors.rentStartDate ? <p className="mt-1 text-sm text-red-500">{fieldErrors.rentStartDate}</p> : null}
+            </div>
 
-            <select
-              id="order-pickup-time"
-              value={orderFormData.pickupTime}
-              onChange={(event) => handleFormFieldChange("pickupTime", event.target.value)}
-              tabIndex={-1}
-              aria-hidden="true"
-              className="sr-only"
-            >
-              <option value="">Kies een tijdstip</option>
-              {pickupTimeOptions.map((timeOption) => (
-                <option key={timeOption} value={timeOption}>
-                  {timeOption}
-                </option>
-              ))}
-            </select>
-
-            {isTimeSelectOpen && (
-              <div
-                id="order-pickup-time-options"
-                role="listbox"
-                className="absolute z-[1000] mt-2 w-full overflow-hidden rounded-xl bg-white border bg-popover shadow-md"
-              >
-                <div className="max-h-70 overflow-y-auto p-1">
-                  {pickupTimeOptions.map((timeOption) => {
-                    const isSelected = orderFormData.pickupTime === timeOption;
-                    return (
-                      <button
-                        key={timeOption}
-                        type="button"
-                        role="option"
-                        aria-selected={isSelected}
-                        onClick={() => handleTimeSelect(timeOption)}
-                        className={`relative flex w-full cursor-default select-none items-center text-black rounded-lg px-2 py-1.5 text-sm text-left outline-none transition ${
-                          isSelected
-                            ? "bg-accent text-accent-foreground"
-                            : "text-popover-foreground hover:bg-accent "
-                        }`}
-                      >
-                        {timeOption}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-          {fieldErrors.pickupTime ? <p className="mt-1 text-sm text-red-500">{fieldErrors.pickupTime}</p> : null}
-        </div>
+            <div>
+              <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-rent-end-date">
+                Huurperiode tot
+              </label>
+              <input
+                id="order-rent-end-date"
+                type="date"
+                value={orderFormData.rentEndDate}
+                min={orderFormData.rentStartDate || toYmd(minimumPickupDate)}
+                onChange={(event) => handleFormFieldChange("rentEndDate", event.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+              {fieldErrors.rentEndDate ? <p className="mt-1 text-sm text-red-500">{fieldErrors.rentEndDate}</p> : null}
+            </div>
+          </>
+        ) : null}
 
         <div>
           <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-note">

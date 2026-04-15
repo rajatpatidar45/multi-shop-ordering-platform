@@ -5,6 +5,11 @@ import { showToast } from "./Toaster";
 export default function BasketCard({ product, onAddToCart, isSelected, selectionNumber }) {
   const [showContents, setShowContents] = useState(false);
   const [isImagePreviewOpen, setIsImagePreviewOpen] = useState(false);
+  const isRentProduct = String(product?.productType ?? product?.product_type ?? "sale").toLowerCase() === "rent";
+  const stockQuantity = Number(product?.stockQuantity ?? product?.stock_quantity ?? 0);
+  const selectedCount = Number.isFinite(Number(selectionNumber)) ? Number(selectionNumber) : 0;
+  const isOutOfStock = isRentProduct && (!Number.isFinite(stockQuantity) || stockQuantity < 1);
+  const isAtStockLimit = isRentProduct && stockQuantity > 0 && selectedCount >= stockQuantity;
 
   useEffect(() => {
     if (!isImagePreviewOpen) {
@@ -28,6 +33,16 @@ export default function BasketCard({ product, onAddToCart, isSelected, selection
   }, [isImagePreviewOpen]);
   
   const handleAdd = () => {
+    if (isOutOfStock) {
+      showToast("Niet beschikbaar: geen verhuurvoorraad");
+      return;
+    }
+
+    if (isAtStockLimit) {
+      showToast(`Max voorraad bereikt (${stockQuantity})`, "error");
+      return;
+    }
+
     onAddToCart && onAddToCart(product);
   };
   
@@ -55,6 +70,11 @@ export default function BasketCard({ product, onAddToCart, isSelected, selection
       </div>
       <h3 className="text-lg font-bold text-card-foreground mb-0.5">{product.name}</h3>
       <p className="text-xl font-extrabold text-secondary mb-2">vanaf {product.priceLabel}</p>
+      {isRentProduct ? (
+        <span className="inline-block text-xs font-semibold text-orange-700 bg-orange-100 px-2 py-0.5 rounded-full mb-2">
+          Rent product{stockQuantity > 0 ? ` - Stock: ${stockQuantity}` : ""}
+        </span>
+      ) : null}
       {product.pickupWindow ? (
         <span className="inline-block text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full mb-2">
           {product.pickupWindow}
@@ -84,12 +104,19 @@ export default function BasketCard({ product, onAddToCart, isSelected, selection
         type="button"
         onClick={ () => {
           handleAdd();
-          showToast("Mand toegevoegd aan bestelling");
+          if (!isOutOfStock && !isAtStockLimit) {
+            showToast("Mand toegevoegd aan bestelling");
+          }
         }}
-        className="mt-3 w-full flex items-center justify-center gap-1.5 bg-primary  py-2 rounded-xl text-sm font-semibold hover:opacity-90 transition"
+        disabled={isOutOfStock || isAtStockLimit}
+        className={`mt-3 w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-sm font-semibold transition ${
+          isOutOfStock || isAtStockLimit
+            ? "bg-gray-300 text-gray-600 cursor-not-allowed"
+            : "bg-primary hover:opacity-90"
+        }`}
       >
         <PlusIcon className="w-4 h-4" />
-        Toevoegen
+        {isOutOfStock ? "Niet beschikbaar" : isAtStockLimit ? "Vol" : "Toevoegen"}
       </button>
       {isImagePreviewOpen && (
         <div

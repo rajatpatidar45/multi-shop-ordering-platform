@@ -60,14 +60,30 @@ class OrderService
             $pickupDate = isset($payload['pickup_date']) ? trim((string) $payload['pickup_date']) : null;
             $pickupTime = isset($payload['pickup_time']) ? trim((string) $payload['pickup_time']) : null;
             $pickupInfo = isset($payload['pickup_info']) ? trim((string) $payload['pickup_info']) : null;
+            $rentStartDate = isset($payload['rent_start_date']) ? trim((string) $payload['rent_start_date']) : null;
+            $rentEndDate = isset($payload['rent_end_date']) ? trim((string) $payload['rent_end_date']) : null;
 
             $pickupDate = $pickupDate === '' ? null : $pickupDate;
             $pickupTime = $pickupTime === '' ? null : $pickupTime;
             $pickupInfo = $pickupInfo === '' ? null : $pickupInfo;
+            $rentStartDate = $rentStartDate === '' ? null : $rentStartDate;
+            $rentEndDate = $rentEndDate === '' ? null : $rentEndDate;
+            $normalizedRentPeriod = $this->normalizeRentalPeriod($rentStartDate, $rentEndDate);
 
             if (! $pickupInfo) {
                 $pickupInfoParts = array_values(array_filter([$pickupDate, $pickupTime], fn ($value) => $value !== null && $value !== ''));
                 $pickupInfo = count($pickupInfoParts) ? implode(' ', $pickupInfoParts) : null;
+            }
+
+            $preparedOrderItems = $this->prepareOrderItems(
+                $shop,
+                (array) ($payload['items'] ?? []),
+                $normalizedRentPeriod['start'],
+                $normalizedRentPeriod['end']
+            );
+
+            if ($preparedOrderItems['has_sale_items'] && (! $pickupDate || ! $pickupTime)) {
+                throw new RuntimeException('Pickup date and pickup time are required for sale products.');
             }
 
             $order = $this->createOrderWithUniqueNumber(
@@ -81,25 +97,24 @@ class OrderService
 
             $grandTotalCents = 0;
 
-            foreach ($payload['items'] as $itemPayload) {
-                $product = $this->resolveProduct($shop->id, $itemPayload['product_id']);
-                $selectedOptions = $this->mapSelectedOptions($product, $itemPayload['options'] ?? []);
-                $quantity = max((int) $itemPayload['quantity'], 1);
-                $lineTotalCents = $this->calculateLineTotalInCents($product, $quantity, $selectedOptions);
-                $lineTotal = $this->fromCents($lineTotalCents);
+            foreach ($preparedOrderItems['items'] as $preparedItem) {
+                $lineTotal = $this->fromCents((int) $preparedItem['line_total_cents']);
 
-                $orderItem = $this->orderItemRepository->create($order, $product, [
-                    'product_name_snapshot' => $product->name,
-                    'base_price' => (float) $product->price,
-                    'quantity' => $quantity,
+                $orderItem = $this->orderItemRepository->create($order, $preparedItem['product'], [
+                    'product_name_snapshot' => $preparedItem['product_name_snapshot'],
+                    'product_type_snapshot' => $preparedItem['product_type_snapshot'],
+                    'base_price' => $preparedItem['base_price'],
+                    'quantity' => $preparedItem['quantity'],
+                    'rent_start_date' => $preparedItem['rent_start_date'],
+                    'rent_end_date' => $preparedItem['rent_end_date'],
                     'line_total' => $lineTotal,
                 ]);
 
-                foreach ($selectedOptions as $option) {
+                foreach ($preparedItem['selected_options'] as $option) {
                     $this->orderItemRepository->createOption($orderItem, $option);
                 }
 
-                $grandTotalCents += $lineTotalCents;
+                $grandTotalCents += (int) $preparedItem['line_total_cents'];
             }
 
             $order = $this->orderRepository->updateTotalPrice($order, $this->fromCents($grandTotalCents));
@@ -586,6 +601,166 @@ class OrderService
         }
 
         return $product;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $items
+     * @return array{
+     *     items: array<int, array{
+     *         product: Product,
+     *         product_name_snapshot: string,
+     *         product_type_snapshot: string,
+     *         base_price: float,
+     *         quantity: int,
+     *         rent_start_date: string|null,
+     *         rent_end_date: string|null,
+     *         selected_options: array<int, array<string, mixed>>,
+     *         line_total_cents: int
+     *     }>,
+     *     has_sale_items: bool,
+     *     has_rent_items: bool
+     * }
+     */
+    private function prepareOrderItems(
+        Shop $shop,
+        array $items,
+        ?Carbon $rentStartDate,
+        ?Carbon $rentEndDate
+    ): array {
+        $preparedItems = [];
+        $hasSaleItems = false;
+        $hasRentItems = false;
+        $requestedRentalQuantities = [];
+        $rentalProducts = [];
+
+        foreach ($items as $itemPayload) {
+            $product = $this->resolveProduct($shop->id, $itemPayload['product_id']);
+            $selectedOptions = $this->mapSelectedOptions($product, $itemPayload['options'] ?? []);
+            $quantity = max((int) ($itemPayload['quantity'] ?? 1), 1);
+            $lineTotalCents = $this->calculateLineTotalInCents($product, $quantity, $selectedOptions);
+            $productType = $product->normalizedProductType();
+
+            $itemRentStartDate = null;
+            $itemRentEndDate = null;
+            if ($productType === Product::TYPE_RENT) {
+                $hasRentItems = true;
+
+                if (! $rentStartDate || ! $rentEndDate) {
+                    throw new RuntimeException('Rental start date and end date are required for rent products.');
+                }
+
+                $itemRentStartDate = $rentStartDate->toDateString();
+                $itemRentEndDate = $rentEndDate->toDateString();
+                $requestedRentalQuantities[$product->id] = ($requestedRentalQuantities[$product->id] ?? 0) + $quantity;
+                $rentalProducts[$product->id] = $product;
+            } else {
+                $hasSaleItems = true;
+            }
+
+            $preparedItems[] = [
+                'product' => $product,
+                'product_name_snapshot' => (string) $product->name,
+                'product_type_snapshot' => $productType,
+                'base_price' => (float) $product->price,
+                'quantity' => $quantity,
+                'rent_start_date' => $itemRentStartDate,
+                'rent_end_date' => $itemRentEndDate,
+                'selected_options' => $selectedOptions,
+                'line_total_cents' => $lineTotalCents,
+            ];
+        }
+
+        if ($hasRentItems && (! $rentStartDate || ! $rentEndDate)) {
+            throw new RuntimeException('Rental start date and end date are required for rent products.');
+        }
+
+        if ($hasRentItems) {
+            foreach ($requestedRentalQuantities as $productId => $requestedQuantity) {
+                $this->assertRentalStockAvailable(
+                    $rentalProducts[$productId],
+                    (int) $requestedQuantity,
+                    $rentStartDate,
+                    $rentEndDate
+                );
+            }
+        }
+
+        return [
+            'items' => $preparedItems,
+            'has_sale_items' => $hasSaleItems,
+            'has_rent_items' => $hasRentItems,
+        ];
+    }
+
+    /**
+     * @return array{start: ?Carbon, end: ?Carbon}
+     */
+    private function normalizeRentalPeriod(?string $rentStartDate, ?string $rentEndDate): array
+    {
+        if ($rentStartDate === null && $rentEndDate === null) {
+            return [
+                'start' => null,
+                'end' => null,
+            ];
+        }
+
+        if ($rentStartDate === null || $rentEndDate === null) {
+            throw new RuntimeException('Rental start date and end date are required for rent products.');
+        }
+
+        try {
+            $start = Carbon::parse($rentStartDate)->startOfDay();
+            $end = Carbon::parse($rentEndDate)->startOfDay();
+        } catch (\Throwable) {
+            throw new RuntimeException('Invalid rental period. Please select valid rental dates.');
+        }
+
+        if ($end->lt($start)) {
+            throw new RuntimeException('Rental end date must be the same as or after the rental start date.');
+        }
+
+        return [
+            'start' => $start,
+            'end' => $end,
+        ];
+    }
+
+    private function assertRentalStockAvailable(
+        Product $product,
+        int $requestedQuantity,
+        ?Carbon $rentStartDate,
+        ?Carbon $rentEndDate
+    ): void {
+        if ($product->normalizedProductType() !== Product::TYPE_RENT) {
+            return;
+        }
+
+        if (! $rentStartDate || ! $rentEndDate) {
+            throw new RuntimeException('Rental start date and end date are required for rent products.');
+        }
+
+        $stockQuantity = (int) ($product->stock_quantity ?? 0);
+        if ($stockQuantity < 1) {
+            throw new RuntimeException("Rental stock is not configured for product '{$product->name}'.");
+        }
+
+        $bookedQuantity = (int) DB::table('order_items')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->where('order_items.product_id', $product->id)
+            ->where('order_items.product_type_snapshot', Product::TYPE_RENT)
+            ->whereNotNull('order_items.rent_start_date')
+            ->whereNotNull('order_items.rent_end_date')
+            ->where('orders.status', '!=', 'cancelled')
+            ->whereDate('order_items.rent_start_date', '<=', $rentEndDate->toDateString())
+            ->whereDate('order_items.rent_end_date', '>=', $rentStartDate->toDateString())
+            ->lockForUpdate()
+            ->sum('order_items.quantity');
+
+        if (($bookedQuantity + $requestedQuantity) > $stockQuantity) {
+            throw new RuntimeException(
+                "Not enough rental stock available for '{$product->name}' in the selected period."
+            );
+        }
     }
 
     private function mapSelectedOptions(Product $product, array $requestedOptions): array

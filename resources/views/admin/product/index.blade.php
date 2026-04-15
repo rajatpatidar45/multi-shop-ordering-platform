@@ -5,7 +5,7 @@
         $isSuperAdmin = auth()->user()->role === \App\Utils\Constants::USER_TYPE_SUPER_ADMIN;
         $isContextShop = $isContextShop ?? false;
         $showShopColumn = $isSuperAdmin && ! $isContextShop;
-        $emptyColumnCount = $showShopColumn ? 11 : 10;
+        $emptyColumnCount = $showShopColumn ? 14 : 13;
         $placeholderImageUrl = "data:image/svg+xml;base64," . base64_encode(
             '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" viewBox="0 0 320 220">'
             . '<rect width="320" height="220" fill="#f3f4f6"/>'
@@ -128,6 +128,8 @@
                                                     <th>Category</th>
                                                     <th>Subcategory</th>
                                                     <th>Price</th>
+                                                    <th>Type</th>
+                                                    <th>Stock</th>
                                                     <th class="pickup-window-cell">Pickup Window</th>
                                                     <th>Image</th>
                                                     <th>Active / Inactive</th>
@@ -166,6 +168,20 @@
                                                         <td>{{ $product->subCategory?->category?->name ?: '' }}</td>
                                                         <td>{{ $product->subCategory?->name ?: '' }}</td>
                                                         <td>{{ '€ ' . number_format((float) $product->price, 2, ',', '.') }}</td>
+                                                        <td>
+                                                            @if($product->normalizedProductType() === \App\Models\Product::TYPE_RENT)
+                                                                <span class="badge bg-warning text-dark">Rent</span>
+                                                            @else
+                                                                <span class="badge bg-secondary">Sale</span>
+                                                            @endif
+                                                        </td>
+                                                        <td>
+                                                            @if($product->normalizedProductType() === \App\Models\Product::TYPE_RENT)
+                                                                {{ (int) ($product->stock_quantity ?? 0) }}
+                                                            @else
+                                                                -
+                                                            @endif
+                                                        </td>
                                                         <td>{{ $pickupWindow }}</td>
                                                         <td>
                                                             @php

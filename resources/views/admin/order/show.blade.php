@@ -118,6 +118,15 @@
                                     <h4 class="item-title mb-2">{{ $item->product_name_snapshot }}</h4>
                                     <div class="item-text-line">Base price: {{ $formatCurrency($basePrice) }}</div>
                                     <div class="item-text-line">Quantity: {{ $quantity }}</div>
+                                    <div class="item-text-line">Type: {{ $item->is_rental ? 'Rent' : 'Sale' }}</div>
+                                    @if($item->is_rental)
+                                        <div class="item-text-line">
+                                            Rental period:
+                                            {{ $item->rent_start_date?->format('d M Y') ?: '-' }}
+                                            -
+                                            {{ $item->rent_end_date?->format('d M Y') ?: '-' }}
+                                        </div>
+                                    @endif
 
                                     <div class="item-subheading mt-2">Extras:</div>
                                     @forelse($item->options as $option)
@@ -228,6 +237,22 @@
                                         <h4 class="order-summary-item-name">{{ $item->product_name_snapshot }}</h4>
                                         <span class="order-summary-item-qty">Qty: {{ $quantity }}</span>
                                     </div>
+
+                                    <div class="order-summary-row">
+                                        <span>Type</span>
+                                        <strong>{{ $item->is_rental ? 'Rent' : 'Sale' }}</strong>
+                                    </div>
+
+                                    @if($item->is_rental)
+                                        <div class="order-summary-row">
+                                            <span>Rental period</span>
+                                            <strong>
+                                                {{ $item->rent_start_date?->format('d M Y') ?: '-' }}
+                                                -
+                                                {{ $item->rent_end_date?->format('d M Y') ?: '-' }}
+                                            </strong>
+                                        </div>
+                                    @endif
 
                                     <div class="order-summary-row">
                                         <span>Base price</span>

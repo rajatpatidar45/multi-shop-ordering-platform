@@ -1,4 +1,6 @@
 @php
+    $productType = old('product_type', $product->product_type ?? \App\Models\Product::TYPE_SALE);
+    $stockQuantity = old('stock_quantity', $product->stock_quantity ?? '');
     $editing = isset($product) && $product;
     $optionGroups = old('option_groups');
     $placeholderImageUrl = "data:image/svg+xml;base64," . base64_encode(
@@ -102,6 +104,33 @@
                                 <input type="number" step="0.01" min="0" class="form-control @error('price') is-invalid @enderror" id="price" name="price"
                                     value="{{ old('price', $product->price ?? '') }}" placeholder="Enter price">
                                 @error('price')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                            </div>
+                        </div>
+
+                        <div class="col-sm-12 col-lg-6 col-xl-4">
+                            <div class="form-group">
+                                <label for="product_type" class="form-label">Product Type</label>
+                                <select class="form-control @error('product_type') is-invalid @enderror" id="product_type" name="product_type">
+                                    <option value="{{ \App\Models\Product::TYPE_SALE }}" {{ $productType === \App\Models\Product::TYPE_SALE ? 'selected' : '' }}>Sale</option>
+                                    <option value="{{ \App\Models\Product::TYPE_RENT }}" {{ $productType === \App\Models\Product::TYPE_RENT ? 'selected' : '' }}>Rent</option>
+                                </select>
+                                @error('product_type')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                            </div>
+                        </div>
+
+                        <div class="col-sm-12 col-lg-6 col-xl-4" id="stockQuantityField">
+                            <div class="form-group">
+                                <label for="stock_quantity" class="form-label">Stock Quantity (Rent)</label>
+                                <input
+                                    type="number"
+                                    min="1"
+                                    step="1"
+                                    class="form-control @error('stock_quantity') is-invalid @enderror"
+                                    id="stock_quantity"
+                                    name="stock_quantity"
+                                    value="{{ $stockQuantity }}"
+                                    placeholder="Enter stock quantity">
+                                @error('stock_quantity')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
                         </div>
 
@@ -295,6 +324,9 @@
             const productForm = document.getElementById('productForm');
             const imageInput = document.getElementById('image');
             const imagePreviewGrid = document.getElementById('image-preview-grid');
+            const productTypeSelect = document.getElementById('product_type');
+            const stockQuantityField = document.getElementById('stockQuantityField');
+            const stockQuantityInput = document.getElementById('stock_quantity');
 
             function createImageCard(src, labelText, isPlaceholder = false) {
                 const previewCard = document.createElement('div');
@@ -356,6 +388,20 @@
                     URL.revokeObjectURL(imageTag.src);
                 };
                 imagePreviewGrid.appendChild(image);
+            }
+
+            function toggleStockQuantityField() {
+                if (!productTypeSelect || !stockQuantityField || !stockQuantityInput) {
+                    return;
+                }
+
+                const isRentProduct = productTypeSelect.value === '{{ \App\Models\Product::TYPE_RENT }}';
+                stockQuantityField.style.display = isRentProduct ? '' : 'none';
+                stockQuantityInput.disabled = !isRentProduct;
+
+                if (!isRentProduct) {
+                    stockQuantityInput.value = '';
+                }
             }
 
             function filterSubcategories() {
@@ -458,6 +504,11 @@
             }
 
             renderInitialImageState();
+            toggleStockQuantityField();
+
+            if (productTypeSelect) {
+                productTypeSelect.addEventListener('change', toggleStockQuantityField);
+            }
 
             if (addGroupButton) {
                 addGroupButton.addEventListener('click', function () {

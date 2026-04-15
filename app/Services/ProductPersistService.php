@@ -96,6 +96,22 @@ class ProductPersistService
             throw new RuntimeException('Selected subcategory does not belong to the selected shop.');
         }
 
+        $productType = strtolower(trim((string) ($data['product_type'] ?? $product?->product_type ?? Product::TYPE_SALE)));
+        if (! in_array($productType, [Product::TYPE_SALE, Product::TYPE_RENT], true)) {
+            $productType = Product::TYPE_SALE;
+        }
+        $data['product_type'] = $productType;
+
+        if ($productType === Product::TYPE_RENT) {
+            $stockQuantity = (int) ($data['stock_quantity'] ?? $product?->stock_quantity ?? 0);
+            if ($stockQuantity < 1) {
+                throw new RuntimeException('Stock quantity is required for rent products.');
+            }
+            $data['stock_quantity'] = $stockQuantity;
+        } else {
+            $data['stock_quantity'] = null;
+        }
+
         $data['name'] = $this->sanitizeText($data['name'] ?? '');
         $data['short_description'] = $this->sanitizeText($data['short_description'] ?? null);
         $data['content'] = $this->sanitizeRichText($data['content'] ?? null);

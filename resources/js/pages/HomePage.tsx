@@ -6,6 +6,7 @@ import { DONUT_PRICE,formatCurrency } from "../data";
 import { ShopHomeData } from "../helper/Constant";
 import { applyAccentTheme } from "../helper/theme";
 import APIClient from "../api/ApiClient";
+import { showToast } from "../components/Toaster";
 
 function getProductUnitPrice(product) {
   if (typeof product.basePrice === "number") {
@@ -46,6 +47,23 @@ function parsePriceToNumber(priceText) {
   const numericText = String(priceText ?? "").match(/\d+(?:[.,]\d+)?/)?.[0] ?? "0";
   const parsed = Number.parseFloat(numericText.replace(",", "."));
   return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function getProductType(product) {
+  const rawType = String(product?.product_type ?? product?.productType ?? "sale")
+    .toLowerCase()
+    .trim();
+
+  return rawType === "rent" ? "rent" : "sale";
+}
+
+function getNumericStockQuantity(product) {
+  const rawStock = Number(product?.stockQuantity ?? product?.stock_quantity ?? 0);
+  if (!Number.isFinite(rawStock)) {
+    return 0;
+  }
+
+  return Math.max(Math.trunc(rawStock), 0);
 }
 
 function toCents(value) {
@@ -154,6 +172,11 @@ function mapSubcategoriesToSections(subcategories) {
           name: product?.name,
           priceLabel: formatCurrency(basePrice),
           basePrice,
+          productType: getProductType(product),
+          stockQuantity:
+            product?.stock_quantity === null || product?.stock_quantity === undefined
+              ? null
+              : Number(product.stock_quantity),
           description: product?.short_description,
           extraOptions:
             totalOptions > 0
@@ -350,6 +373,8 @@ const HomePage = () => {
     phone: "",
     pickupDate: "",
     pickupTime: "",
+    rentStartDate: "",
+    rentEndDate: "",
     note: "",
   });
 
@@ -372,12 +397,24 @@ const HomePage = () => {
   }, [shopData?.pickup_lead_days]);
   const todayDate = useMemo(() => startOfLocalDay(new Date()), []);
   const minimumPickupDate = useMemo(() => addDays(todayDate, pickupLeadDays), [todayDate, pickupLeadDays]);
+  const hasRentItems = useMemo(
+    () => cartItems.some((item) => getProductType(item) === "rent"),
+    [cartItems],
+  );
+  const hasSaleItems = useMemo(
+    () => cartItems.some((item) => getProductType(item) !== "rent"),
+    [cartItems],
+  );
   const selectedPickupDate = useMemo(() => parseYmd(orderFormData.pickupDate), [orderFormData.pickupDate]);
   const pickupDateAvailability = useMemo(() => {
     const productWindows = [];
     let hasItemWithoutPickupWindow = false;
 
     cartItems.forEach((item) => {
+      if (getProductType(item) === "rent") {
+        return;
+      }
+
       const pickupWindow = normalizePickupWindow(item?.pickupStartDate, item?.pickupEndDate);
       if (!pickupWindow) {
         hasItemWithoutPickupWindow = true;
@@ -392,7 +429,7 @@ const HomePage = () => {
         allowedStartDate: minimumPickupDate,
         allowedEndDate: null,
         hasProductWindow: false,
-        hasItemWithoutPickupWindow: hasItemWithoutPickupWindow || cartItems.length > 0,
+        hasItemWithoutPickupWindow: hasItemWithoutPickupWindow || hasSaleItems,
         hasSelectableDates: true,
       };
     }
@@ -416,7 +453,7 @@ const HomePage = () => {
       hasItemWithoutPickupWindow,
       hasSelectableDates,
     };
-  }, [cartItems, minimumPickupDate]);
+  }, [cartItems, hasSaleItems, minimumPickupDate]);
   const isSelectedPickupDateAllowed = useMemo(() => {
     if (!selectedPickupDate || !pickupDateAvailability.hasSelectableDates) {
       return false;
@@ -585,7 +622,36 @@ const HomePage = () => {
   };
 
   const openOrderSection = (product) => {
-    setCartItems((prev) => [...prev, { ...product, quantity: 1, selectedExtraIndices: [] }]);
+    const isRentProduct = getProductType(product) === "rent";
+    const maxStockQuantity = getNumericStockQuantity(product);
+    const productKey = String(product?.id ?? product?.name ?? "");
+    const quantityForProduct = (items) =>
+      items.reduce((sum, item) => {
+        const itemKey = String(item?.id ?? item?.name ?? "");
+        if (itemKey !== productKey) {
+          return sum;
+        }
+
+        return sum + Math.max(Number.parseInt(String(item?.quantity ?? 1), 10) || 1, 1);
+      }, 0);
+
+    if (isRentProduct && maxStockQuantity > 0) {
+      const existingQuantity = quantityForProduct(cartItems);
+
+      if (existingQuantity >= maxStockQuantity) {
+        showToast(`Max voorraad bereikt (${maxStockQuantity})`, "error");
+        setShowOrderSection(true);
+        return;
+      }
+    }
+
+    setCartItems((prev) => {
+      if (isRentProduct && maxStockQuantity > 0 && quantityForProduct(prev) >= maxStockQuantity) {
+        return prev;
+      }
+
+      return [...prev, { ...product, quantity: 1, selectedExtraIndices: [] }];
+    });
 
     setShowOrderSection(true);
   };
@@ -772,18 +838,20 @@ const HomePage = () => {
               <div className="max-w-md mx-auto">
                 <OrderCheckoutForm
                   cartItems={cartItems}
-                  orderFormData={orderFormData}
-                  onFieldChange={updateOrderFormField}
-                  onSubmit={handleOrderSubmit}
+              orderFormData={orderFormData}
+              onFieldChange={updateOrderFormField}
+              onSubmit={handleOrderSubmit}
                   onRemoveCartItem={removeCartItem}
                   onToggleCartItemExtra={toggleCartItemExtra}
-                  selectedPickupDate={selectedPickupDate}
-                  minimumPickupDate={minimumPickupDate}
-                  todayDate={todayDate}
-                  isPickupDateSelectable={isPickupDateSelectable}
-                  pickupRangeHint={pickupRangeHint}
-                  pickupTimeOptions={PICKUP_TIME_OPTIONS}
-                  cartTotal={cartTotal}
+              selectedPickupDate={selectedPickupDate}
+              minimumPickupDate={minimumPickupDate}
+              todayDate={todayDate}
+              isPickupDateSelectable={isPickupDateSelectable}
+              pickupRangeHint={pickupRangeHint}
+              hasSaleItems={hasSaleItems}
+              hasRentItems={hasRentItems}
+              pickupTimeOptions={PICKUP_TIME_OPTIONS}
+              cartTotal={cartTotal}
                   paymentModes={paymentModes}
                   formatCurrency={formatCurrency}
                   getCartItemLineTotal={getCartItemLineTotal}

@@ -7,12 +7,14 @@ use App\Models\Shop;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Illuminate\Support\Facades\Log;
 
 class ResolveShop
 {
     public function handle(Request $request, Closure $next): Response
     {
         $requestHost = strtolower(trim((string) $request->getHost()));
+        Log::info('Resolving shop for request host: ' . $requestHost);
         $shop = null;
 
         if ($requestHost !== '') {
@@ -21,6 +23,7 @@ class ResolveShop
                 ->first();
 
             if (! $shop) {
+                Log::info('No shop found for request host: ' . $requestHost);
                 // Backward-compatible fallback for environments still using the legacy domains table.
                 $shop = Domain::query()
                     ->with('shop')

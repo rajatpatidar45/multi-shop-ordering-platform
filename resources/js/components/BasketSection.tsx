@@ -1,6 +1,12 @@
 import BasketCard from "./BasketCard";
 
 export default function BasketSection({ section, onAddToCart, selectedProducts = [] }) {
+  const getProductKey = (product) => String(product?.id ?? product?.name ?? "");
+  const getItemQuantity = (item) => {
+    const rawQuantity = Number.parseInt(String(item?.quantity ?? 1), 10);
+    return Number.isFinite(rawQuantity) && rawQuantity > 0 ? rawQuantity : 1;
+  };
+
   const productCount = section.products.length;
   const desktopColumnsClass =
     productCount === 1
@@ -19,9 +25,15 @@ export default function BasketSection({ section, onAddToCart, selectedProducts =
       </legend>
       <div className={gridClass}>
         {section.products.map((product, index) => {
-          const matchingItems = selectedProducts.filter((p) => p.name === product.name);
-          const isSelected = matchingItems.length > 0;
-          const selectionNumber = isSelected ? matchingItems.length : null;
+          const productKey = getProductKey(product);
+          const selectionNumber = selectedProducts.reduce((sum, selectedProduct) => {
+            if (getProductKey(selectedProduct) !== productKey) {
+              return sum;
+            }
+
+            return sum + getItemQuantity(selectedProduct);
+          }, 0);
+          const isSelected = selectionNumber > 0;
           
           return (
             <div key={product.name}>

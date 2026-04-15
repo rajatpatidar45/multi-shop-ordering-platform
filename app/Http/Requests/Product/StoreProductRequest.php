@@ -26,6 +26,8 @@ class StoreProductRequest extends FormRequest
             'subcategory_id' => 'required|integer|exists:subcategories,id',
             'name' => 'required|string|max:255',
             'price' => 'required|numeric|min:0',
+            'product_type' => 'required|string|in:sale,rent',
+            'stock_quantity' => 'nullable|integer|min:1',
             'short_description' => 'required|string',
             'content' => 'required|string',
             'image' => 'required|image|mimes:jpg,jpeg,png,webp|max:20480',
@@ -56,6 +58,13 @@ class StoreProductRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator) {
+            $productType = strtolower((string) $this->input('product_type', Product::TYPE_SALE));
+            $stockQuantity = $this->input('stock_quantity');
+
+            if ($productType === Product::TYPE_RENT && (int) $stockQuantity < 1) {
+                $validator->errors()->add('stock_quantity', 'Stock quantity is required for rent products.');
+            }
+
             foreach ((array) $this->input('option_groups', []) as $groupIndex => $group) {
                 $hasGroupName = filled($group['name'] ?? null);
                 $hasType = filled($group['type'] ?? null);
