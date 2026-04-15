@@ -62,6 +62,11 @@ class UpdateShopBannerSettingsRequest extends FormRequest
             'stripe_prefer_logo_over_icon' => 'nullable|boolean',
             'stripe_checkout_expires_minutes' => 'nullable|integer|min:30|max:1440',
             'stripe_webhook_secret' => 'nullable|string|max:255',
+            'seo_meta_title' => 'nullable|string|max:255',
+            'seo_meta_description' => 'nullable|string|max:1000',
+            'seo_meta_keywords' => 'nullable|string|max:1000',
+            'seo_favicon' => 'nullable|file|mimes:jpg,jpeg,png,webp,svg,ico|max:5120',
+            'seo_og_image' => 'nullable|file|mimes:jpg,jpeg,png,webp,svg|max:10240',
         ];
     }
 

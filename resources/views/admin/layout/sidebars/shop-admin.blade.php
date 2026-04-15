@@ -52,6 +52,14 @@
 </li> -->
 
 <li class="nav-item">
+    <a href="{{ $settingsRoute }}"
+        class="nav-link nav-tab {{ str_contains($currentRouteName, 'admin.shop.settings') ? 'active' : '' }}">
+        <i class="nav-icon fa fa-cog" style="font-size: 0.8rem;"></i>
+        <p class="brand-text font-weight-light">App Setting</p>
+    </a>
+</li>
+
+<li class="nav-item">
     <a href="{{ $activityLogRoute }}"
         class="nav-link nav-tab {{ str_contains($currentRouteName, 'activity-log') ? 'active' : '' }}">
         <i class="nav-icon fa fa-history" style="font-size: 0.8rem;"></i>

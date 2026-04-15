@@ -95,8 +95,13 @@ class ShopController extends Controller
         $hasStripeWebhookSecret = $stripeWebhookSecret !== null;
         $stripeWebhookSecretMasked = $this->maskSecretValue($stripeWebhookSecret);
         $defaultStripeBackgroundColor = AppSettingKeys::DEFAULT_STRIPE_BACKGROUND_COLOR;
+        $seoMetaTitle = $shop->seoMetaTitle();
+        $seoMetaDescription = $shop->seoMetaDescription();
+        $seoMetaKeywords = $shop->seoMetaKeywords();
+        $seoFaviconUrl = $shop->seoFaviconUrl();
+        $seoOgImageUrl = $shop->seoOgImageUrl();
 
-        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor', 'defaultAccentColor', 'shopAccessType', 'shopAccessPassValue', 'hasShopAccessPass', 'shopAccessPassNeedsReset', 'paymentModes', 'stripePublishableKey', 'hasStripeSecretKey', 'stripeSecretKeyMasked', 'stripeBackgroundColor', 'stripeButtonColor', 'stripeDisplayName', 'stripeIconUrl', 'stripeLogoUrl', 'stripePreferLogoOverIcon', 'stripeCheckoutExpiresMinutes', 'hasStripeWebhookSecret', 'stripeWebhookSecretMasked', 'defaultStripeBackgroundColor'));
+        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor', 'defaultAccentColor', 'shopAccessType', 'shopAccessPassValue', 'hasShopAccessPass', 'shopAccessPassNeedsReset', 'paymentModes', 'stripePublishableKey', 'hasStripeSecretKey', 'stripeSecretKeyMasked', 'stripeBackgroundColor', 'stripeButtonColor', 'stripeDisplayName', 'stripeIconUrl', 'stripeLogoUrl', 'stripePreferLogoOverIcon', 'stripeCheckoutExpiresMinutes', 'hasStripeWebhookSecret', 'stripeWebhookSecretMasked', 'defaultStripeBackgroundColor', 'seoMetaTitle', 'seoMetaDescription', 'seoMetaKeywords', 'seoFaviconUrl', 'seoOgImageUrl'));
     }
 
     public function update(UpdateShopRequest $request, Shop $shop): RedirectResponse
@@ -143,12 +148,21 @@ class ShopController extends Controller
         $stripePreferLogoOverIcon = filter_var($data['stripe_prefer_logo_over_icon'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $stripeCheckoutExpiresMinutes = (int) ($data['stripe_checkout_expires_minutes'] ?? $shop->stripeCheckoutExpiresMinutes());
         $stripeWebhookSecret = trim((string) ($data['stripe_webhook_secret'] ?? ''));
+        $seoMetaTitle = trim((string) ($data['seo_meta_title'] ?? ''));
+        $seoMetaDescription = trim((string) ($data['seo_meta_description'] ?? ''));
+        $seoMetaKeywords = trim((string) ($data['seo_meta_keywords'] ?? ''));
         $stripeIconPath = isset($data['stripe_icon']) && $data['stripe_icon'] instanceof UploadedFile
             ? $this->storeStripeBrandingImage($shop, $data['stripe_icon'], AppSettingKeys::SHOP_STRIPE_ICON_PATH)
             : $shop->stripeIconPath();
         $stripeLogoPath = isset($data['stripe_logo']) && $data['stripe_logo'] instanceof UploadedFile
             ? $this->storeStripeBrandingImage($shop, $data['stripe_logo'], AppSettingKeys::SHOP_STRIPE_LOGO_PATH)
             : $shop->stripeLogoPath();
+        $seoFaviconPath = isset($data['seo_favicon']) && $data['seo_favicon'] instanceof UploadedFile
+            ? $this->storeSeoImage($shop, $data['seo_favicon'], AppSettingKeys::SHOP_SEO_FAVICON_PATH)
+            : $shop->seoFaviconPath();
+        $seoOgImagePath = isset($data['seo_og_image']) && $data['seo_og_image'] instanceof UploadedFile
+            ? $this->storeSeoImage($shop, $data['seo_og_image'], AppSettingKeys::SHOP_SEO_OG_IMAGE_PATH)
+            : $shop->seoOgImagePath();
 
         if (! preg_match('/^#[0-9A-F]{6}$/', $stripeBackgroundColor)) {
             $stripeBackgroundColor = AppSettingKeys::DEFAULT_STRIPE_BACKGROUND_COLOR;
@@ -175,7 +189,12 @@ class ShopController extends Controller
             $data['stripe_webhook_secret'],
             $data['stripe_icon'],
             $data['stripe_logo'],
-            $data['stripe_prefer_logo_over_icon']
+            $data['stripe_prefer_logo_over_icon'],
+            $data['seo_meta_title'],
+            $data['seo_meta_description'],
+            $data['seo_meta_keywords'],
+            $data['seo_favicon'],
+            $data['seo_og_image']
         );
 
         if ($shopAccessType === AppSettingKeys::SHOP_ACCESS_RESTRICTED && $shopAccessPass === '' && ! $shop->accessPass()) {
@@ -368,6 +387,81 @@ class ShopController extends Controller
             );
         }
 
+        if ($seoMetaTitle !== '') {
+            AppSetting::query()->updateOrCreate(
+                [
+                    'shop_id' => $shop->id,
+                    'key' => AppSettingKeys::SHOP_SEO_META_TITLE,
+                ],
+                [
+                    'value' => $seoMetaTitle,
+                ]
+            );
+        } else {
+            AppSetting::query()
+                ->where('shop_id', $shop->id)
+                ->where('key', AppSettingKeys::SHOP_SEO_META_TITLE)
+                ->delete();
+        }
+
+        if ($seoMetaDescription !== '') {
+            AppSetting::query()->updateOrCreate(
+                [
+                    'shop_id' => $shop->id,
+                    'key' => AppSettingKeys::SHOP_SEO_META_DESCRIPTION,
+                ],
+                [
+                    'value' => $seoMetaDescription,
+                ]
+            );
+        } else {
+            AppSetting::query()
+                ->where('shop_id', $shop->id)
+                ->where('key', AppSettingKeys::SHOP_SEO_META_DESCRIPTION)
+                ->delete();
+        }
+
+        if ($seoMetaKeywords !== '') {
+            AppSetting::query()->updateOrCreate(
+                [
+                    'shop_id' => $shop->id,
+                    'key' => AppSettingKeys::SHOP_SEO_META_KEYWORDS,
+                ],
+                [
+                    'value' => $seoMetaKeywords,
+                ]
+            );
+        } else {
+            AppSetting::query()
+                ->where('shop_id', $shop->id)
+                ->where('key', AppSettingKeys::SHOP_SEO_META_KEYWORDS)
+                ->delete();
+        }
+
+        if ($seoFaviconPath) {
+            AppSetting::query()->updateOrCreate(
+                [
+                    'shop_id' => $shop->id,
+                    'key' => AppSettingKeys::SHOP_SEO_FAVICON_PATH,
+                ],
+                [
+                    'value' => $seoFaviconPath,
+                ]
+            );
+        }
+
+        if ($seoOgImagePath) {
+            AppSetting::query()->updateOrCreate(
+                [
+                    'shop_id' => $shop->id,
+                    'key' => AppSettingKeys::SHOP_SEO_OG_IMAGE_PATH,
+                ],
+                [
+                    'value' => $seoOgImagePath,
+                ]
+            );
+        }
+
         if ($shopAccessType === AppSettingKeys::SHOP_ACCESS_RESTRICTED) {
             if ($shopAccessPass !== '') {
                 AppSetting::query()->updateOrCreate(
@@ -448,14 +542,34 @@ class ShopController extends Controller
         return $file->store('shops/stripe-branding', 'public');
     }
 
+    private function storeSeoImage(Shop $shop, UploadedFile $file, string $settingKey): string
+    {
+        $currentPath = AppSetting::query()
+            ->where('shop_id', $shop->id)
+            ->where('key', $settingKey)
+            ->value('value');
+
+        if (is_string($currentPath) && $currentPath !== '' && Storage::disk('public')->exists($currentPath)) {
+            Storage::disk('public')->delete($currentPath);
+        }
+
+        return $file->store('shops/seo', 'public');
+    }
+
     private function ensureShopSettingsAccess(Shop $shop): void
     {
         $user = Auth::user();
 
+        abort_unless($user, 403, 'Unauthorized.');
+
+        if ($user->role === Constants::USER_TYPE_SUPER_ADMIN) {
+            return;
+        }
+
         abort_unless(
-            $user && $user->role === Constants::USER_TYPE_SUPER_ADMIN,
+            $user->role === Constants::USER_TYPE_SHOP_ADMIN && (int) $user->shop_id === (int) $shop->id,
             403,
-            'Only super admin can access app settings.'
+            'You are not authorized to access this shop settings page.'
         );
     }
 

@@ -282,6 +282,59 @@ class Shop extends Model
         return $value !== '' ? $value : null;
     }
 
+    public function seoMetaTitle(): string
+    {
+        $value = trim((string) $this->appSettingValue(
+            AppSettingKeys::SHOP_SEO_META_TITLE,
+            $this->name
+        ));
+
+        return $value !== '' ? $value : (string) $this->name;
+    }
+
+    public function seoMetaDescription(): string
+    {
+        $value = trim((string) $this->appSettingValue(
+            AppSettingKeys::SHOP_SEO_META_DESCRIPTION,
+            $this->hero_description
+        ));
+
+        return $value !== '' ? $value : trim((string) $this->hero_description);
+    }
+
+    public function seoMetaKeywords(): string
+    {
+        return trim((string) $this->appSettingValue(AppSettingKeys::SHOP_SEO_META_KEYWORDS, ''));
+    }
+
+    public function seoFaviconPath(): ?string
+    {
+        $value = trim((string) $this->appSettingValue(AppSettingKeys::SHOP_SEO_FAVICON_PATH, ''));
+
+        return $value !== '' ? ltrim($value, '/') : null;
+    }
+
+    public function seoFaviconUrl(): ?string
+    {
+        $path = $this->seoFaviconPath();
+
+        return $path ? asset('storage/' . $path) : null;
+    }
+
+    public function seoOgImagePath(): ?string
+    {
+        $value = trim((string) $this->appSettingValue(AppSettingKeys::SHOP_SEO_OG_IMAGE_PATH, ''));
+
+        return $value !== '' ? ltrim($value, '/') : null;
+    }
+
+    public function seoOgImageUrl(): ?string
+    {
+        $path = $this->seoOgImagePath();
+
+        return $path ? asset('storage/' . $path) : null;
+    }
+
     protected function heroBannerUrl(): Attribute
     {
         return Attribute::make(

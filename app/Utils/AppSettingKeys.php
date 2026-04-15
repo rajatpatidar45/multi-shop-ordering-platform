@@ -19,6 +19,11 @@ class AppSettingKeys
     public const SHOP_STRIPE_PREFER_LOGO_OVER_ICON = 'shop_stripe_prefer_logo_over_icon';
     public const SHOP_STRIPE_CHECKOUT_EXPIRES_MINUTES = 'shop_stripe_checkout_expires_minutes';
     public const SHOP_STRIPE_WEBHOOK_SECRET = 'shop_stripe_webhook_secret';
+    public const SHOP_SEO_META_TITLE = 'shop_seo_meta_title';
+    public const SHOP_SEO_META_DESCRIPTION = 'shop_seo_meta_description';
+    public const SHOP_SEO_META_KEYWORDS = 'shop_seo_meta_keywords';
+    public const SHOP_SEO_FAVICON_PATH = 'shop_seo_favicon_path';
+    public const SHOP_SEO_OG_IMAGE_PATH = 'shop_seo_og_image_path';
 
     public const DEFAULT_PICKUP_LEAD_DAYS = 3;
     public const DEFAULT_ACCENT_COLOR = '#FFC61A';

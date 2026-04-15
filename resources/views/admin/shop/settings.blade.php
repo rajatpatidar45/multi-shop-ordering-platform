@@ -3,6 +3,8 @@
 @section('content')
     @php
         $shopRouteValue = \App\AdminShopRouteId::encode($shop, auth()->user());
+        $hasSeoErrors = $errors->hasAny(['seo_meta_title', 'seo_meta_description', 'seo_meta_keywords', 'seo_favicon', 'seo_og_image']);
+        $activeSettingsTab = $hasSeoErrors ? 'seo' : 'general';
         $placeholderImageUrl = "data:image/svg+xml;base64," . base64_encode(
             '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" viewBox="0 0 320 220">'
             . '<rect width="320" height="220" fill="#f3f4f6"/>'
@@ -22,7 +24,30 @@
                     <div class="card-body">
                         <form action="{{ $formAction }}" method="post" enctype="multipart/form-data" class="row">
                             @csrf
-                            <div class="col-lg-12 col-md-12">
+                            <div class="col-12 mb-3">
+                                <div class="settings-tabs" role="tablist" aria-label="Shop settings tabs">
+                                    <button
+                                        type="button"
+                                        class="settings-tab-btn {{ $activeSettingsTab === 'general' ? 'active is-active' : '' }}"
+                                        id="settings-general-tab-trigger"
+                                        data-pane-target="settings-general-tab"
+                                        aria-controls="settings-general-tab"
+                                        aria-selected="{{ $activeSettingsTab === 'general' ? 'true' : 'false' }}">
+                                        General
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="settings-tab-btn {{ $activeSettingsTab === 'seo' ? 'active is-active' : '' }}"
+                                        id="settings-seo-tab-trigger"
+                                        data-pane-target="settings-seo-tab"
+                                        aria-controls="settings-seo-tab"
+                                        aria-selected="{{ $activeSettingsTab === 'seo' ? 'true' : 'false' }}">
+                                        SEO
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="settings-tab-content col-12 p-0">
+                                <div class="settings-pane {{ $activeSettingsTab === 'general' ? '' : 'd-none' }}" id="settings-general-tab" role="tabpanel" aria-labelledby="settings-general-tab-trigger">
                                 <div class="box-bg">
                                     <div class="col-lg-12 p-0">
                                         <div class="row col-sm-12 col-lg-12 col-md-12">
@@ -496,16 +521,126 @@
                                                     </div>
                                                 </div>
                                             </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="settings-pane {{ $activeSettingsTab === 'seo' ? '' : 'd-none' }}" id="settings-seo-tab" role="tabpanel" aria-labelledby="settings-seo-tab-trigger">
+                                                    <div class="box-bg">
+                                                        <div class="col-lg-12 p-0">
+                                                            <div class="row col-sm-12 col-lg-12 col-md-12">
+                                                                <div class="col-12">
+                                                                    <div class="shop-settings-section mb-3">
+                                                                        <h6 class="shop-settings-section__title">SEO Settings</h6>
+                                                                        <div class="row">
+                                                                            <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                                <div class="form-group">
+                                                                                    <label for="seo_meta_title" class="form-label">Meta Title</label>
+                                                                                    <input
+                                                                                        type="text"
+                                                                                        class="form-control"
+                                                                                        id="seo_meta_title"
+                                                                                        name="seo_meta_title"
+                                                                                        value="{{ old('seo_meta_title', $seoMetaTitle) }}"
+                                                                                        placeholder="Enter SEO meta title">
+                                                                                    @error('seo_meta_title')<span class="error">{{ $message }}</span>@enderror
+                                                                                </div>
+                                                                            </div>
+                                                                            <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                                <div class="form-group">
+                                                                                    <label for="seo_meta_keywords" class="form-label">Meta Keywords</label>
+                                                                                    <input
+                                                                                        type="text"
+                                                                                        class="form-control"
+                                                                                        id="seo_meta_keywords"
+                                                                                        name="seo_meta_keywords"
+                                                                                        value="{{ old('seo_meta_keywords', $seoMetaKeywords) }}"
+                                                                                        placeholder="keyword1, keyword2, keyword3">
+                                                                                    @error('seo_meta_keywords')<span class="error">{{ $message }}</span>@enderror
+                                                                                </div>
+                                                                            </div>
+                                                                            <div class="col-12">
+                                                                                <div class="form-group">
+                                                                                    <label for="seo_meta_description" class="form-label">Meta Description</label>
+                                                                                    <textarea
+                                                                                        class="form-control"
+                                                                                        id="seo_meta_description"
+                                                                                        name="seo_meta_description"
+                                                                                        rows="3"
+                                                                                        placeholder="Enter SEO meta description">{{ old('seo_meta_description', $seoMetaDescription) }}</textarea>
+                                                                                    @error('seo_meta_description')<span class="error">{{ $message }}</span>@enderror
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
 
-                                            <div class="col-lg-12 col-md-6 col-sm-6 mt-2">
+                                                                <div class="col-12">
+                                                                    <div class="shop-settings-section mb-3">
+                                                                        <h6 class="shop-settings-section__title">SEO Images</h6>
+                                                                        <div class="row">
+                                                                            <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                                <div class="form-group mb-0">
+                                                                                    <label for="seo_favicon" class="form-label">
+                                                                                        <b>Favicon</b>&nbsp;<small>(JPG, PNG, JPEG, WEBP, SVG, ICO. Max 5 MB)</small>
+                                                                                    </label>
+                                                                                    <div class="img_box mb-2">
+                                                                                        <img
+                                                                                            id="seo_favicon_preview"
+                                                                                            src="{{ old('seo_favicon') ? $placeholderImageUrl : ($seoFaviconUrl ?: $placeholderImageUrl) }}"
+                                                                                            data-placeholder-image="{{ $placeholderImageUrl }}"
+                                                                                            onerror="this.onerror=null;this.src=this.dataset.placeholderImage || '{{ $placeholderImageUrl }}';"
+                                                                                            alt="SEO favicon preview"
+                                                                                            style="height:100px">
+                                                                                    </div>
+                                                                                    <input
+                                                                                        type="file"
+                                                                                        class="file_bor_none mt-1"
+                                                                                        id="seo_favicon"
+                                                                                        name="seo_favicon"
+                                                                                        accept=".ico,.png,.jpg,.jpeg,.webp,.svg,image/*"
+                                                                                        onchange="previewImage('seo_favicon','seo_favicon_preview')">
+                                                                                    @error('seo_favicon')<div class="error">{{ $message }}</div>@enderror
+                                                                                </div>
+                                                                            </div>
+
+                                                                            <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                                <div class="form-group mb-0">
+                                                                                    <label for="seo_og_image" class="form-label">
+                                                                                        <b>Open Graph Image</b>&nbsp;<small>(JPG, PNG, JPEG, WEBP, SVG. Max 10 MB)</small>
+                                                                                    </label>
+                                                                                    <div class="img_box mb-2">
+                                                                                        <img
+                                                                                            id="seo_og_image_preview"
+                                                                                            src="{{ old('seo_og_image') ? $placeholderImageUrl : ($seoOgImageUrl ?: $placeholderImageUrl) }}"
+                                                                                            data-placeholder-image="{{ $placeholderImageUrl }}"
+                                                                                            onerror="this.onerror=null;this.src=this.dataset.placeholderImage || '{{ $placeholderImageUrl }}';"
+                                                                                            alt="SEO Open Graph preview"
+                                                                                            style="height:100px">
+                                                                                    </div>
+                                                                                    <input
+                                                                                        type="file"
+                                                                                        class="file_bor_none mt-1"
+                                                                                        id="seo_og_image"
+                                                                                        name="seo_og_image"
+                                                                                        accept=".png,.jpg,.jpeg,.webp,.svg,image/*"
+                                                                                        onchange="previewImage('seo_og_image','seo_og_image_preview')">
+                                                                                    @error('seo_og_image')<div class="error">{{ $message }}</div>@enderror
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                            </div>
+                                            </div>
+
+                            <div class="col-lg-12 col-md-6 col-sm-6 mt-2">
                                                 <div class="form-group text-center">
                                                     <a href="{{ route('admin.shop.dashboard', $shopRouteValue) }}" class="btn btn-secondary">Go Back</a>
                                                     <button type="submit" class="btn btn-primary mx-2">Save</button>
                                                 </div>
                                             </div>
-                                        </div>
-                                    </div>
-                                </div>
                             </div>
                         </form>
                     </div>
@@ -553,6 +688,52 @@
         .payment-mode-group .form-check-label {
             margin-bottom: 0;
             line-height: 1.35;
+        }
+
+        .settings-tabs {
+            display: inline-flex;
+            border-bottom: 0;
+            gap: 6px;
+        }
+
+        .settings-tab-btn {
+            border: 1px solid #d1d5db !important;
+            border-radius: 8px;
+            background: #e5e7eb;
+            color: #475569;
+            font-weight: 600;
+            font-size: 0.9rem;
+            padding: 8px 14px;
+            line-height: 1;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            margin-bottom: 0 !important;
+        }
+
+        .settings-tab-btn.is-active {
+            background: #ffffff;
+            color: #0f172a;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16);
+        }
+
+        .settings-tab-btn.active {
+            background: #ffffff !important;
+            color: #0f172a !important;
+            border-color: #cbd5e1 !important;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16);
+        }
+
+        .settings-pane {
+            display: block;
+        }
+
+        .settings-pane.d-none {
+            display: none !important;
+        }
+
+        .settings-tab-content {
+            display: block;
+            width: 100%;
         }
     </style>
     <script>
@@ -603,7 +784,45 @@
         const stripeButtonColorDefaultBtn = document.getElementById('stripe_button_color_default_btn');
         const defaultStripeButtonColor = @json($accentColor);
         const settingsForm = document.querySelector('form[action="{{ $formAction }}"]');
+        const settingsTabButtons = document.querySelectorAll('.settings-tabs .settings-tab-btn');
+        const settingsGeneralPane = document.getElementById('settings-general-tab');
+        const settingsSeoPane = document.getElementById('settings-seo-tab');
+        const defaultSettingsPaneId = @json($activeSettingsTab === 'seo' ? 'settings-seo-tab' : 'settings-general-tab');
         const accentColorPattern = /^#[0-9A-F]{6}$/;
+
+        function activateSettingsPane(targetPaneId) {
+            const panes = [settingsGeneralPane, settingsSeoPane].filter(Boolean);
+            if (panes.length === 0) {
+                return;
+            }
+
+            settingsTabButtons.forEach((button) => {
+                const paneTarget = button.getAttribute('data-pane-target') || '';
+                const isActive = paneTarget === targetPaneId;
+                button.classList.toggle('active', isActive);
+                button.classList.toggle('is-active', isActive);
+                button.setAttribute('aria-selected', isActive ? 'true' : 'false');
+            });
+
+            panes.forEach((pane) => {
+                const isActive = pane.id === targetPaneId;
+                pane.classList.toggle('d-none', !isActive);
+            });
+        }
+
+        settingsTabButtons.forEach((button) => {
+            button.addEventListener('click', function (event) {
+                event.preventDefault();
+                const targetPaneId = button.getAttribute('data-pane-target') || '';
+                if (!targetPaneId) {
+                    return;
+                }
+
+                activateSettingsPane(targetPaneId);
+            });
+        });
+
+        activateSettingsPane(defaultSettingsPaneId);
 
         function normalizeAccentColor(value) {
             const trimmed = (value || '').trim().toUpperCase();

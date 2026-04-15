@@ -57,6 +57,11 @@ class HomeController extends Controller
         return view('home', [
             'shop' => $shopData,
             'accentColor' => data_get($shopData, 'accent_color'),
+            'seoTitle' => $shop?->seoMetaTitle() ?? config('app.name', 'Laravel'),
+            'seoDescription' => $shop?->seoMetaDescription() ?? '',
+            'seoKeywords' => $shop?->seoMetaKeywords() ?? '',
+            'seoFaviconUrl' => $shop?->seoFaviconUrl(),
+            'seoOgImageUrl' => $shop?->seoOgImageUrl(),
             'turnstileSiteKey' => $turnstileSiteKey,
         ]);
     }
