@@ -71,7 +71,7 @@ export default function BasketCard({ product, onAddToCart, isSelected, selection
       <h3 className="text-lg font-bold text-card-foreground mb-0.5">{product.name}</h3>
       <p className="text-xl font-extrabold text-secondary mb-2">vanaf {product.priceLabel}</p>
       {isRentProduct ? (
-        <span className="inline-block text-xs font-semibold text-orange-700 bg-orange-100 px-2 py-0.5 rounded-full mb-2">
+        <span className="inline-block text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full mb-2">
           Rent product{stockQuantity > 0 ? ` - Stock: ${stockQuantity}` : ""}
         </span>
       ) : null}
