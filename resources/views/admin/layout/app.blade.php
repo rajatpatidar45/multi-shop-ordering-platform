@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="{{ asset('assets/admin/css/buttons.bootstrap4.min.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/admin/css/summernote-bs4.min.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/admin/css/daterangepicker.css') }}">
-    <link rel="stylesheet" href="{{ asset('assets/admin/css/style.css?v=1.0.1') }}">
+    <link rel="stylesheet" href="{{ asset('assets/admin/css/style.css?v=1.0.2') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
@@ -107,12 +107,41 @@
             }
         });
 
+        function applyDataTableScrollFix(tableElement) {
+            const $table = $(tableElement);
+            if (!$table.length) {
+                return;
+            }
+
+            const $wrapper = $table.closest('.dataTables_wrapper');
+            if (!$wrapper.length || !$wrapper.find('.dataTables_scrollBody').length) {
+                return;
+            }
+
+            const $tableResponsive = $wrapper.closest('.table-responsive');
+            if ($tableResponsive.length) {
+                $tableResponsive.addClass('table-responsive--datatable');
+                return;
+            }
+
+            $wrapper.addClass('table-responsive--datatable');
+        }
+
         $(document).ready(function() {
             $(".alert").delay(3000).slideUp(300);
 
+            $(document).on('init.dt', function(event, settings) {
+                if (!settings || !settings.nTable) {
+                    return;
+                }
+
+                applyDataTableScrollFix(settings.nTable);
+            });
+
             if ($("#winnersTable").length) {
                 $("#winnersTable").DataTable({
-                    responsive: true,
+                    responsive: false,
+                    scrollX: true,
                     lengthChange: false,
                     autoWidth: false,
                     pagelength: 20,
@@ -138,6 +167,10 @@
                     $('#reportrange').trigger('change');
                 });
             }
+
+            $('.dataTable').each(function() {
+                applyDataTableScrollFix(this);
+            });
         });
     </script>
 

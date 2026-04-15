@@ -22,8 +22,7 @@ class ShopMailTemplateController extends Controller
         $templates = ShopMailTemplate::query()
             ->where('shop_id', $shop->id)
             ->orderByDesc('id')
-            ->paginate(10)
-            ->withQueryString();
+            ->get();
 
         $shopRouteValue = AdminShopRouteId::encode($shop, Auth::user());
 

@@ -376,9 +376,5 @@
         .order-status-swal-over-modal {
             z-index: 20000 !important;
         }
-
-        #registerUsersTable_wrapper .dataTables_scroll {
-            margin-bottom: 0.5rem;
-        }
     </style>
 @endsection

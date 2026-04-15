@@ -27,7 +27,7 @@
                     <div class="card-body">
 
                         <div class="table-responsive">
-                            <table class="table table-striped">
+                            <table id="winnersTable" class="table table-striped table-bordered">
                                 <thead>
                                 <tr>
                                     <th>#</th>
@@ -41,7 +41,7 @@
                                 <tbody>
                                 @forelse($templates as $template)
                                     <tr>
-                                        <td>{{ ($templates->firstItem() ?? 1) + $loop->index }}</td>
+                                        <td>{{ $loop->iteration }}</td>
                                         <td>{{ $template->name }}</td>
                                         <td>{{ strtoupper($template->type) }}</td>
                                         <td>{{ $template->subject ?: '-' }}</td>
@@ -86,12 +86,6 @@
                                 </tbody>
                             </table>
                         </div>
-
-                        @if(method_exists($templates, 'hasPages') && $templates->hasPages())
-                            <div class="d-flex justify-content-end mt-3">
-                                {{ $templates->links('pagination::bootstrap-4') }}
-                            </div>
-                        @endif
                     </div>
                 </div>
             </div>

@@ -15,7 +15,7 @@ class ValidationMessageController extends Controller
         $validations = ValidationMessage::query()
             ->orderBy('field')
             ->orderBy('rule')
-            ->paginate(20);
+            ->get();
 
         return view('admin.validation-message.index', compact('validations'));
     }
@@ -97,4 +97,3 @@ class ValidationMessageController extends Controller
             ->with('success', 'Validation message deleted successfully.');
     }
 }
-

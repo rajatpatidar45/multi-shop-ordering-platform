@@ -811,6 +811,23 @@ height: auto;
 .overflow-x-scroll #registerUsersTable_wrapper .row:nth-of-type(2) {
     overflow-x: scroll;
 }
+
+.table-responsive.table-responsive--datatable,
+.dataTables_wrapper.table-responsive--datatable {
+  overflow-x: hidden !important;
+}
+
+.table-responsive.table-responsive--datatable .dataTables_scrollBody,
+.dataTables_wrapper.table-responsive--datatable .dataTables_scrollBody {
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+.table-responsive.table-responsive--datatable .dataTables_scroll,
+.dataTables_wrapper.table-responsive--datatable .dataTables_scroll {
+  margin-bottom: 0.5rem;
+}
+
 .campaignborder{
   border-radius: 0px 5px 5px 0px !important;
 }

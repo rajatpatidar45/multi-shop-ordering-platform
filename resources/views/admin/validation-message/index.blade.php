@@ -23,7 +23,7 @@
                 @endif
 
                 <div class="table-responsive">
-                    <table class="table table-striped table-bordered mb-0">
+                    <table id="winnersTable" class="table table-striped table-bordered mb-0">
                         <thead>
                             <tr>
                                 <th style="width: 70px;">#</th>
@@ -39,7 +39,7 @@
                         <tbody>
                             @forelse ($validations as $validation)
                                 <tr>
-                                    <td>{{ $validations->firstItem() + $loop->index }}</td>
+                                    <td>{{ $loop->iteration }}</td>
                                     <td>{{ $validation->field }}</td>
                                     <td>{{ $validation->rule }}</td>
                                     <td>{{ $validation->field_rule }}</td>
@@ -80,12 +80,6 @@
                         </tbody>
                     </table>
                 </div>
-
-                @if ($validations->hasPages())
-                    <div class="mt-3">
-                        {{ $validations->links('pagination::bootstrap-4') }}
-                    </div>
-                @endif
             </div>
         </div>
     </div>

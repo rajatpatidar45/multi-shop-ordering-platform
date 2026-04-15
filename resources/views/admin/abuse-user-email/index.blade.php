@@ -23,7 +23,7 @@
                         Showing emails with more than {{ $threshold }} non-Stripe orders.
                     </div>
 
-                    <div class="table-responsive">
+                    <div class="table-responsive table-responsive--datatable">
                         <table id="abuseUserEmailTable" class="table table-striped table-bordered">
                             <thead>
                             <tr>
@@ -119,7 +119,8 @@
             $('#abuseUserEmailTable').DataTable({
                 processing: true,
                 serverSide: true,
-                responsive: true,
+                responsive: false,
+                scrollX: true,
                 pageLength: 10,
                 autoWidth: false,
                 ajax: {

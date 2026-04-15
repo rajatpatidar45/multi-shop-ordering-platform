@@ -98,12 +98,13 @@
                                             <thead>
                                                 <tr>
                                                     <th style="width: 40px;"></th>
-                                                    <th>#</th>
                                                     @if($showShopColumn)
                                                         <th>Shop</th>
                                                     @endif
+                                                    <th>#</th>
                                                     <th>Name</th>
                                                     <th>Category</th>
+                                                    <th>Reorder</th>
                                                     <th>Active / Inactive</th>
                                                     <th>Status</th>
                                                     <th>Actions</th>
@@ -117,12 +118,13 @@
                                                                 <i class="fa fa-bars"></i>
                                                             </span>
                                                         </td>
-                                                        <td>{{ $subcategory->sort_order }}</td>
+                                                        <td>{{ $loop->iteration }}</td>
                                                         @if($showShopColumn)
                                                             <td>{{ $subcategory->shop?->name ?: '-' }}</td>
                                                         @endif
                                                         <td>{{ $subcategory->name }}</td>
                                                         <td>{{ $subcategory->category?->name ?: '-' }}</td>
+                                                        <td>{{ $subcategory->sort_order }}</td>
                                                         <td>
                                                             @can('update', $subcategory)
                                                                 <div class="d-inline-flex align-items-center status-switch-wrapper">
