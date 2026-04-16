@@ -204,21 +204,19 @@ Route::domain(config('domains.admin'))->group(function () {
         });
 });
 
-Route::domain('{shop}.' . config('domains.base'))->group(function () {
-    Route::get('/shop-access', [ShopAccessController::class, 'show'])
-        ->middleware('resolve.shop')
-        ->name('shop.access.show');
+Route::domain('{shop}.' . config('domains.base'))
+    ->middleware(['shop.subdomain', 'resolve.shop'])
+    ->group(function () {
+        Route::get('/shop-access', [ShopAccessController::class, 'show'])
+            ->name('shop.access.show');
 
-    Route::post('/shop-access', [ShopAccessController::class, 'verify'])
-        ->middleware('resolve.shop')
-        ->name('shop.access.verify');
+        Route::post('/shop-access', [ShopAccessController::class, 'verify'])
+            ->name('shop.access.verify');
 
-    Route::get('/', [HomeController::class, 'index'])
-        ->middleware('resolve.shop')
-        ->name('shop.root');
+        Route::get('/', [HomeController::class, 'index'])
+            ->name('shop.root');
 
-    Route::any('{any}', [HomeController::class, 'index'])
-        ->middleware('resolve.shop')
-        ->where('any', '.*')
-        ->name('shop.home');
+        Route::any('{any}', [HomeController::class, 'index'])
+            ->where('any', '.*')
+            ->name('shop.home');
 });

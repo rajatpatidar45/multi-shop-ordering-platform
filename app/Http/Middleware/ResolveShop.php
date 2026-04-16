@@ -7,30 +7,14 @@ use App\Models\Shop;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Illuminate\Support\Facades\Log;
 
 class ResolveShop
 {
     public function handle(Request $request, Closure $next): Response
     {
         $requestHost = strtolower(trim((string) $request->getHost()));
-        Log::info('Resolving shop for request host: ' . $requestHost);
-        $shop = null;
-
-        if ($requestHost !== '') {
-            $shop = Shop::query()
-                ->where('domain_host', $requestHost)
-                ->first();
-
-            if (! $shop) {
-                Log::info('No shop found for request host: ' . $requestHost);
-                // Backward-compatible fallback for environments still using the legacy domains table.
-                $shop = Domain::query()
-                    ->with('shop')
-                    ->whereRaw('LOWER(domain) = ?', [$requestHost])
-                    ->first()?->shop;
-            }
-        }
+        $routeShop = strtolower(trim((string) $request->route('shop')));
+        $shop = $this->resolveShopByHost($requestHost, $routeShop);
 
         if (! $shop && app()->environment('local')) {
             $localShopId = config('admin.local_shop_id');
@@ -39,16 +23,8 @@ class ResolveShop
                 $shop = Shop::query()->find($localShopId);
             }
         }
-        Log::info('ResolveShop debug', [
-            'host' => $request->getHost(),
-            'route_name' => optional($request->route())->getName(),
-            'shop_found' => $shop?->id,
-        ]);
+
         if (! $shop) {
-            Log::error('ResolveShop aborting', [
-                'host' => $request->getHost(),
-                'route_name' => optional($request->route())->getName(),
-            ]);
             abort(404, 'Shop not found.');
         }
 
@@ -64,13 +40,78 @@ class ResolveShop
                     $request->session()->put('shop_access_intended_url', $request->fullUrl());
                 }
 
-                return redirect()->route('shop.access.show',  ['shop' => $request->route('shop')]);
+                return redirect()->route('shop.access.show', [
+                    'shop' => $this->resolveRouteShopValue($request, $shop),
+                ]);
             }
         }
 
         $request->attributes->set('shop', $shop);
 
         return $next($request);
+    }
+
+    private function resolveShopByHost(string $requestHost, string $routeShop): ?Shop
+    {
+        if ($requestHost === '') {
+            return null;
+        }
+
+        $baseDomain = strtolower(trim((string) config('domains.base')));
+        $normalizedBaseDomain = ltrim($baseDomain, '.');
+        $shopFromHost = $this->extractShopFromHost($requestHost, $normalizedBaseDomain);
+
+        $candidateHosts = array_values(array_unique(array_filter([
+            $requestHost,
+            $routeShop !== '' ? $routeShop : null,
+            $shopFromHost,
+            $routeShop !== '' && $normalizedBaseDomain !== '' ? $routeShop . '.' . $normalizedBaseDomain : null,
+            $shopFromHost !== null && $normalizedBaseDomain !== '' ? $shopFromHost . '.' . $normalizedBaseDomain : null,
+        ])));
+
+        foreach ($candidateHosts as $candidateHost) {
+            $shop = Shop::query()
+                ->whereRaw('LOWER(domain_host) = ?', [$candidateHost])
+                ->first();
+
+            if ($shop) {
+                return $shop;
+            }
+
+            // Backward-compatible fallback for environments still using the legacy domains table.
+            $legacyShop = Domain::query()
+                ->with('shop')
+                ->whereRaw('LOWER(domain) = ?', [$candidateHost])
+                ->first()?->shop;
+
+            if ($legacyShop) {
+                return $legacyShop;
+            }
+        }
+
+        return null;
+    }
+
+    private function resolveRouteShopValue(Request $request, Shop $shop): string
+    {
+        $routeShop = trim((string) $request->route('shop'));
+        if ($routeShop !== '') {
+            return strtolower($routeShop);
+        }
+
+        $host = strtolower(trim((string) $request->getHost()));
+        $baseDomain = strtolower(trim((string) config('domains.base')));
+        $shopFromHost = $this->extractShopFromHost($host, ltrim($baseDomain, '.'));
+        if ($shopFromHost !== null) {
+            return $shopFromHost;
+        }
+
+        $shopFromDomainHost = $this->extractShopFromHost((string) ($shop->domain_host ?? ''), ltrim($baseDomain, '.'));
+        if ($shopFromDomainHost !== null) {
+            return $shopFromDomainHost;
+        }
+
+        return strtolower((string) ($shop->slug ?: $shop->id));
     }
 
     private function shouldRememberIntendedUrl(Request $request): bool
@@ -90,5 +131,20 @@ class ResolveShop
         }
 
         return true;
+    }
+
+    private function extractShopFromHost(string $host, string $baseDomain): ?string
+    {
+        $host = strtolower(trim($host));
+        if ($host === '') {
+            return null;
+        }
+
+        if ($baseDomain !== '' && str_ends_with($host, '.' . $baseDomain)) {
+            $subdomain = (string) substr($host, 0, -strlen('.' . $baseDomain));
+            return $subdomain !== '' && ! str_contains($subdomain, '.') ? $subdomain : null;
+        }
+
+        return ! str_contains($host, '.') ? $host : null;
     }
 }

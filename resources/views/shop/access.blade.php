@@ -54,7 +54,7 @@
                 </div>
             @endif
 
-            <form action="{{ route('shop.access.verify') }}" method="POST">
+            <form action="{{ route('shop.access.verify', ['shop' => $routeShop ?? request()->route('shop')]) }}" method="POST">
                 @csrf
                 <div class="form-group">
                     <label for="shop_pass">Shop Passcode</label>
@@ -73,4 +73,3 @@
     </div>
 </body>
 </html>
-
