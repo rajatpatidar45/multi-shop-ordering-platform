@@ -203,7 +203,7 @@ Route::domain(config('domains.admin'))->group(function () {
             });
         });
 });
-    Route::domain('{shop}.' . config('domains.base'))->group(function () {
+
         Route::get('/shop-access', [ShopAccessController::class, 'show'])
             ->middleware('resolve.shop')
             ->name('shop.access.show');
@@ -211,7 +211,7 @@ Route::domain(config('domains.admin'))->group(function () {
         Route::post('/shop-access', [ShopAccessController::class, 'verify'])
             ->middleware('resolve.shop')
             ->name('shop.access.verify');
-
+    Route::domain('{shop}.' . config('domains.base'))->group(function () {
         Route::any('{any?}', [HomeController::class, 'index'])
             ->middleware('resolve.shop')
             ->where('any', '.*')
