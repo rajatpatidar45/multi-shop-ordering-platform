@@ -44,6 +44,7 @@ use App\Repositories\OrderRepository;
 use App\Repositories\OrderItemRepository;
 use App\Repositories\SubCategoryRepository;
 use App\Repositories\ShopLegalPageRepository;
+use Illuminate\Auth\Middleware\RedirectIfAuthenticated as RedirectIfAuthenticatedMiddleware;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
@@ -110,6 +111,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(AbuseUserEmail::class, AbuseUserEmailPolicy::class);
         Gate::policy(ActivityLog::class, ActivityLogPolicy::class);
         Gate::policy(ShopLegalPage::class, ShopLegalPagePolicy::class);
+
+        RedirectIfAuthenticatedMiddleware::redirectUsing(function () {
+            return route('dashboard.index');
+        });
 
         Route::bind('shop', function ($value) {
             try {
