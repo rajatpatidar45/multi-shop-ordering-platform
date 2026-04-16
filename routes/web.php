@@ -25,13 +25,8 @@ use App\Models\Category;
 use App\Models\SubCategory;
 use App\Models\ShopLegalPage;
 
-
-
-Auth::routes(['register' => false]);
 Route::domain(config('domains.admin'))->group(function () {
-    Route::get('/login', function () {
-        return view('auth.login');
-    })->name('login');
+    Auth::routes(['register' => false]);
     Route::middleware(['auth','XssSanitizer'])->group(function () {
 
             Route::group(['prefix' => 'admin'], function() {

@@ -89,6 +89,13 @@ class ResolveShop
             }
         }
 
+        // Backward-compatible fallback for environments where domain_host is not yet populated,
+        // but domain_url still contains the storefront host.
+        $shopByDomainUrl = $this->resolveShopByDomainUrl($candidateHosts);
+        if ($shopByDomainUrl) {
+            return $shopByDomainUrl;
+        }
+
         return null;
     }
 
@@ -146,5 +153,60 @@ class ResolveShop
         }
 
         return ! str_contains($host, '.') ? $host : null;
+    }
+
+    private function resolveShopByDomainUrl(array $candidateHosts): ?Shop
+    {
+        $candidateHosts = array_values(array_unique(array_filter(array_map(
+            static fn ($host) => strtolower(trim((string) $host)),
+            $candidateHosts
+        ))));
+
+        if ($candidateHosts === []) {
+            return null;
+        }
+
+        $candidateSet = array_fill_keys($candidateHosts, true);
+
+        $query = Shop::query()
+            ->whereNotNull('domain_url')
+            ->where('domain_url', '!=', '');
+
+        $query->where(function ($builder) use ($candidateHosts) {
+            foreach ($candidateHosts as $host) {
+                $builder->orWhere('domain_url', 'like', '%' . $host . '%');
+            }
+        });
+
+        /** @var \Illuminate\Support\Collection<int, Shop> $shops */
+        $shops = $query->get();
+
+        foreach ($shops as $shop) {
+            $domainHost = $this->extractHostFromUrl((string) $shop->domain_url);
+            if ($domainHost !== null && isset($candidateSet[$domainHost])) {
+                return $shop;
+            }
+        }
+
+        return null;
+    }
+
+    private function extractHostFromUrl(string $url): ?string
+    {
+        $url = trim($url);
+        if ($url === '') {
+            return null;
+        }
+
+        $host = parse_url($url, PHP_URL_HOST);
+        if (! is_string($host) || trim($host) === '') {
+            $host = parse_url('//' . ltrim($url, '/'), PHP_URL_HOST);
+        }
+
+        if (! is_string($host) || trim($host) === '') {
+            return null;
+        }
+
+        return strtolower(trim($host));
     }
 }
