@@ -19,7 +19,9 @@ class ShopAccessController extends Controller
         abort_unless($shop instanceof Shop, 404, 'Shop not found.');
 
         if (! $shop->isRestrictedAccess()) {
-            return redirect()->route('home');
+           return redirect()->route('shop.root', [
+                'shop' => $request->route('shop')
+            ]);
         }
 
         if ($this->hasAccess($request, $shop)) {
@@ -36,7 +38,9 @@ class ShopAccessController extends Controller
         abort_unless($shop instanceof Shop, 404, 'Shop not found.');
 
         if (! $shop->isRestrictedAccess()) {
-            return redirect()->route('home');
+            return redirect()->route('shop.root', [
+                'shop' => $request->route('shop')
+            ]);
         }
 
         $validated = $request->validate([
@@ -97,7 +101,9 @@ class ShopAccessController extends Controller
             }
         }
 
-        return redirect()->route('home');
+        return redirect()->route('shop.root', [
+            'shop' => $request->route('shop')
+        ]);
     }
 
     private function sessionKey(int $shopId): string
