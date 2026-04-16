@@ -18,11 +18,9 @@ class ShopAccessController extends Controller
         $shop = $request->attributes->get('shop');
         abort_unless($shop instanceof Shop, 404, 'Shop not found.');
 
-        if (! $shop->isRestrictedAccess()) {
-           return redirect()->route('shop.root', [
-                'shop' => $request->route('shop')
-            ]);
-        }
+        return redirect()->route('shop.root', [
+            'shop' => explode('.', request()->getHost())[0]
+        ]);
 
         if ($this->hasAccess($request, $shop)) {
             return $this->redirectToIntended($request);
@@ -39,7 +37,7 @@ class ShopAccessController extends Controller
 
         if (! $shop->isRestrictedAccess()) {
             return redirect()->route('shop.root', [
-                'shop' => $request->route('shop')
+                'shop' => explode('.', request()->getHost())[0]
             ]);
         }
 
@@ -102,7 +100,7 @@ class ShopAccessController extends Controller
         }
 
         return redirect()->route('shop.root', [
-            'shop' => $request->route('shop')
+            'shop' => explode('.', request()->getHost())[0]
         ]);
     }
 
