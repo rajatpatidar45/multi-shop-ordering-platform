@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\ApiId;
+use App\Enums\OrderStatus;
 use App\Interfaces\OrderItemRepositoryInterface;
 use App\Interfaces\OrderRepositoryInterface;
 use App\Models\Order;
@@ -462,9 +463,10 @@ class OrderService
 
         $nextStatus = $previousStatus;
         if ($normalizedPaymentStatus === 'failed') {
-            $nextStatus = 'cancelled';
-        } elseif ($normalizedPaymentStatus === 'paid' && $previousStatus === 'cancelled') {
-            $nextStatus = 'pending';
+            $candidateStatus = OrderStatus::CANCELLED->value;
+            if (OrderStatus::canTransition($previousStatus, $candidateStatus)) {
+                $nextStatus = $candidateStatus;
+            }
         }
 
         $order->update([
@@ -1123,7 +1125,7 @@ class OrderService
                     'pickup_info' => $pickupInfo,
                     'notes' => $payload['notes'] ?? $payload['remark'] ?? null,
                     'total_price' => 0,
-                    'status' => 'pending',
+                    'status' => OrderStatus::default(),
                     'payment_provider' => $paymentMode === AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE ? 'stripe' : null,
                     'payment_status' => $paymentMode === AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE ? 'unpaid' : 'not_required',
                 ]);

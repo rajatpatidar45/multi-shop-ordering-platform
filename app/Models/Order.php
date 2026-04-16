@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\OrderStatus;
 use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Model;
 
@@ -46,5 +47,10 @@ class Order extends Model
     protected function activityLogIgnoredAttributes(): array
     {
         return ['updated_at', 'payment_response'];
+    }
+
+    public function canTransitionTo(string $nextStatus): bool
+    {
+        return OrderStatus::canTransition((string) $this->status, $nextStatus);
     }
 }

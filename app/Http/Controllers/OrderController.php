@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\AdminShopRouteId;
+use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\Shop;
 use App\Services\OrderMailService;
@@ -12,21 +13,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class OrderController extends Controller
 {
-    private const ALLOWED_STATUSES = [
-        'new',
-        'pending',
-        'confirmed',
-        'processing',
-        'preparing',
-        'ready',
-        'completed',
-        'cancelled',
-    ];
-
     public function __construct(
         private readonly OrderMailService $orderMailService
     ) {
@@ -148,7 +139,7 @@ class OrderController extends Controller
         $this->authorize('update', $order);
 
         $data = $request->validate([
-            'status' => 'required|string|in:' . implode(',', self::ALLOWED_STATUSES),
+            'status' => ['required', 'string', Rule::in(OrderStatus::values())],
         ]);
 
         return $this->handleStatusUpdate(
@@ -167,7 +158,7 @@ class OrderController extends Controller
         abort_if((int) $order->shop_id !== (int) $shop->id, 404);
 
         $data = $request->validate([
-            'status' => 'required|string|in:' . implode(',', self::ALLOWED_STATUSES),
+            'status' => ['required', 'string', Rule::in(OrderStatus::values())],
         ]);
 
         return $this->handleStatusUpdate(
@@ -211,7 +202,11 @@ class OrderController extends Controller
         }
 
         if ($dashboardFilter === 'pending_pickup') {
-            $query->whereIn('status', ['pending', 'confirmed', 'preparing', 'ready', 'new']);
+            $query->whereIn('status', [
+                OrderStatus::PENDING->value,
+                OrderStatus::CONFIRMED->value,
+                OrderStatus::PROCESSING->value,
+            ]);
             return;
         }
 
@@ -366,6 +361,12 @@ class OrderController extends Controller
         $normalizedStatus = strtolower(trim($nextStatus));
         $previousStatus = strtolower((string) $order->status);
 
+        if($order->payment_status =='paid' && $normalizedStatus === OrderStatus::CANCELLED->value){
+            return redirect()
+                ->back()
+                ->with('error', 'Cannot cancel an order that has been paid');
+        }
+
         if ($normalizedStatus === $previousStatus) {
             if ($fromIndex) {
                 return redirect()
@@ -376,6 +377,17 @@ class OrderController extends Controller
             return redirect()
                 ->back()
                 ->with('success', 'Order status is already set to ' . ucfirst($normalizedStatus) . '.');
+        }
+
+        if (! $order->canTransitionTo($normalizedStatus) && $order->payment_provider == 'stripe') {
+            $allowedTransitions = OrderStatus::allowedTransitionsFrom($previousStatus);
+            $allowedTransitionsText = count($allowedTransitions) > 0
+                ? implode(', ', array_map(static fn (string $status): string => ucfirst($status), $allowedTransitions))
+                : 'no further transitions';
+
+            return redirect()
+                ->back()
+                ->with('error', 'Invalid status transition from ' . ucfirst($previousStatus) . ' to ' . ucfirst($normalizedStatus) . '. Allowed: ' . $allowedTransitionsText . '.');
         }
 
         $order->update([

@@ -2,6 +2,7 @@
 
 @section('content')
     @php
+        use App\Enums\OrderStatus;
         $isSuperAdmin = auth()->user()->role === \App\Utils\Constants::USER_TYPE_SUPER_ADMIN;
         $isContextShop = $isContextShop ?? false;
         $showShopColumn = $isSuperAdmin && ! $isContextShop;
@@ -11,16 +12,7 @@
         $dashboardFilter = $dashboardFilter ?? '';
         $selectedStatus = $selectedStatus ?? '';
         $search = $search ?? '';
-        $statusOptions = [
-            'new' => 'New',
-            'pending' => 'Pending',
-            'confirmed' => 'Confirmed',
-            'processing' => 'Processing',
-            'preparing' => 'Preparing',
-            'ready' => 'Ready',
-            'completed' => 'Completed',
-            'cancelled' => 'Cancelled',
-        ];
+        $statusOptions = OrderStatus::labels();
     @endphp
 
     <div class="row justify-content-around">
@@ -182,11 +174,11 @@
                         const status = String(data || '').toLowerCase();
                         let statusClass = 'bg-secondary';
 
-                        if (status === 'completed' || status === 'ready') {
+                        if (status === 'completed') {
                             statusClass = 'bg-success';
                         } else if (status === 'cancelled') {
                             statusClass = 'bg-danger';
-                        } else if (status === 'confirmed' || status === 'preparing') {
+                        } else if (status === 'confirmed' || status === 'processing') {
                             statusClass = 'bg-warning';
                         }
 
