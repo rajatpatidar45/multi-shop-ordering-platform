@@ -39,8 +39,16 @@ class ResolveShop
                 $shop = Shop::query()->find($localShopId);
             }
         }
-
+        Log::info('ResolveShop debug', [
+            'host' => $request->getHost(),
+            'route_name' => optional($request->route())->getName(),
+            'shop_found' => $shop?->id,
+        ]);
         if (! $shop) {
+            Log::error('ResolveShop aborting', [
+                'host' => $request->getHost(),
+                'route_name' => optional($request->route())->getName(),
+            ]);
             abort(404, 'Shop not found.');
         }
 
