@@ -44,7 +44,7 @@
                                         <td>{{ $loop->iteration }}</td>
                                         <td>{{ $template->name }}</td>
                                         <td>{{ strtoupper($template->type) }}</td>
-                                        <td>{{ $template->subject ?: '-' }}</td>
+                                        <td>{{ $template->subject ?: '' }}</td>
                                         <td>
                                             @if($template->is_active)
                                                 <span class="badge badge-success">Active</span>

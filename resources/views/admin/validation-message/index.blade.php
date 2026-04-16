@@ -44,8 +44,8 @@
                                     <td>{{ $validation->rule }}</td>
                                     <td>{{ $validation->field_rule }}</td>
                                     <td>{{ $validation->message }}</td>
-                                    <td>{{ $validation->original_message ?: '-' }}</td>
-                                    <td>{{ $validation->pages ?: '-' }}</td>
+                                    <td>{{ $validation->original_message ?: '' }}</td>
+                                    <td>{{ $validation->pages ?: '' }}</td>
                                     <td class="text-nowrap">
                                         <button
                                             type="button"

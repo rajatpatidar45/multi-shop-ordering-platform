@@ -337,7 +337,7 @@
                                                                 <td class="font-weight-bold">{{ $order->order_number }}</td>
                                                                 <td>{{ $order->customer_name }}</td>
                                                                 <td>{{ (int) $order->items_count }}</td>
-                                                                <td>{{ $order->pickup_info ?: '-' }}</td>
+                                                                <td>{{ $order->pickup_info ?: '' }}</td>
                                                                 <td>{{ $formatCurrency($order->total_price) }}</td>
                                                                 <td><span class="badge {{ $badgeClass }}">{{ ucfirst($order->status) }}</span></td>
                                                             </tr>

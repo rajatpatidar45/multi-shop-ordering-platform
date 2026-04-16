@@ -95,7 +95,7 @@
                                                         </td>
                                                         <td>{{ $category->sort_order }}</td>
                                                         @if($showShopColumn)
-                                                            <td>{{ $category->shop?->name ?: '-' }}</td>
+                                                            <td>{{ $category->shop?->name ?: '' }}</td>
                                                         @endif
                                                         <td>{{ $category->name }}</td>
                                                         <td>

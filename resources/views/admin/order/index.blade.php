@@ -170,7 +170,7 @@
                             paymentStatusClass = 'bg-danger';
                         }
 
-                        return `<span class="badge ${paymentStatusClass}">${data || '-'}</span>`;
+                        return `<span class="badge ${paymentStatusClass}">${data || ' '}</span>`;
                     }
                 },
                 {
@@ -285,9 +285,9 @@
                 }
 
                 $('#orderStatusModalForm').attr('action', actionUrl);
-                $('#orderStatusModalOrderNumber').text(orderNumber || '-');
-                $('#orderStatusModalCustomerName').text(customerName || '-');
-                $('#orderStatusModalCustomerEmail').text(customerEmail || '-');
+                $('#orderStatusModalOrderNumber').text(orderNumber || ' ');
+                $('#orderStatusModalCustomerName').text(customerName || ' ');
+                $('#orderStatusModalCustomerEmail').text(customerEmail || ' ');
                 $('#order_status_modal_current_status').val(currentStatus);
                 if (!isShowCancelStatus) {
                     $cancelOption.prop('disabled', false).show();
