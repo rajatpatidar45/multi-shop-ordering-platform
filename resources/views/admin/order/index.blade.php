@@ -216,6 +216,8 @@
                                         data-order-number="${row.order_number}"
                                         data-customer-name="${row.customer_name || ''}"
                                         data-customer-email="${row.customer_email || ''}"
+                                        data-payment-status="${row.payment_status || ''}"
+                                        data-payment-mode="${row.payment_mode_label || ''}"
                                         data-current-status="${currentStatus}">
                                         Update Status
                                     </button>
@@ -270,7 +272,13 @@
                 const orderNumber = $(this).data('order-number');
                 const customerName = $(this).data('customer-name');
                 const customerEmail = $(this).data('customer-email');
+                const paymentType = String($(this).data('payment-mode') || '').toLowerCase();
+                const paymentStatus = String($(this).data('payment-status') || '').toLowerCase();
                 const currentStatus = String($(this).data('current-status') || '').toLowerCase();
+                const isShowCancelStatus = paymentType == 'online' && paymentStatus == 'paid';
+                console.log('isShowCancelStatus:', isShowCancelStatus, { paymentType, paymentStatus });
+                const $statusSelect = $('#order_status_modal_select');
+                const $cancelOption = $statusSelect.find('option[value="cancelled"]');
 
                 if (!actionUrl) {
                     return;
@@ -281,7 +289,13 @@
                 $('#orderStatusModalCustomerName').text(customerName || '-');
                 $('#orderStatusModalCustomerEmail').text(customerEmail || '-');
                 $('#order_status_modal_current_status').val(currentStatus);
-                $('#order_status_modal_select').val(currentStatus);
+                if (!isShowCancelStatus) {
+                    $cancelOption.prop('disabled', false).show();
+                } else {
+                    $cancelOption.prop('disabled', true).hide();
+                }
+                $statusSelect.val(currentStatus);
+                $('.show-cancel-status').val(currentStatus);
                 updateOrderStatusConfirmMessage();
                 $('#orderStatusModal').modal('show');
             });

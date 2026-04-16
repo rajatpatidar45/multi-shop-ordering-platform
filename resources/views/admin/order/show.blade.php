@@ -240,7 +240,7 @@
 
                                     <div class="order-summary-row">
                                         <span>Type</span>
-                                        <strong>{{ $item->is_rental ? 'Rent' : 'Sale' }}</strong>
+                                        <strong class="status-pill status-pill--success">{{ $item->is_rental ? 'Rent' : 'Sale' }}</strong>
                                     </div>
 
                                     @if($item->is_rental)
