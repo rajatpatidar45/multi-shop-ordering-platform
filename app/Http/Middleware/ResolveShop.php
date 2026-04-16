@@ -13,7 +13,7 @@ class ResolveShop
     public function handle(Request $request, Closure $next): Response
     {
         $requestHost = strtolower(trim((string) $request->getHost()));
-        $routeShop = strtolower(trim((string) $request->route('shop')));
+        $routeShop = strtolower(trim((string) $request->route('shopSubdomain')));
         $shop = $this->resolveShopByHost($requestHost, $routeShop);
 
         if (! $shop && app()->environment('local')) {
@@ -41,7 +41,7 @@ class ResolveShop
                 }
 
                 return redirect()->route('shop.access.show', [
-                    'shop' => $this->resolveRouteShopValue($request, $shop),
+                    'shopSubdomain' => $this->resolveRouteShopValue($request, $shop),
                 ]);
             }
         }
@@ -96,12 +96,17 @@ class ResolveShop
             return $shopByDomainUrl;
         }
 
+        $shopByConfiguredSubdomain = $this->resolveShopByConfiguredSubdomain($shopFromHost ?: $routeShop);
+        if ($shopByConfiguredSubdomain) {
+            return $shopByConfiguredSubdomain;
+        }
+
         return null;
     }
 
     private function resolveRouteShopValue(Request $request, Shop $shop): string
     {
-        $routeShop = trim((string) $request->route('shop'));
+        $routeShop = trim((string) $request->route('shopSubdomain'));
         if ($routeShop !== '') {
             return strtolower($routeShop);
         }
@@ -208,5 +213,25 @@ class ResolveShop
         }
 
         return strtolower(trim($host));
+    }
+
+    private function resolveShopByConfiguredSubdomain(string $subdomain): ?Shop
+    {
+        $subdomain = strtolower(trim($subdomain));
+        if ($subdomain === '' || str_contains($subdomain, '.')) {
+            return null;
+        }
+
+        $map = config('domains.shop_subdomain_ids', []);
+        if (! is_array($map)) {
+            return null;
+        }
+
+        $shopId = (int) ($map[$subdomain] ?? 0);
+        if ($shopId <= 0) {
+            return null;
+        }
+
+        return Shop::query()->find($shopId);
     }
 }

@@ -25,8 +25,8 @@ use App\Models\Category;
 use App\Models\SubCategory;
 use App\Models\ShopLegalPage;
 
-Route::domain('{shop}.' . config('domains.base'))
-    ->where(['shop' => '[a-z0-9][a-z0-9-]*'])
+Route::domain('{shopSubdomain}.' . config('domains.base'))
+    ->where(['shopSubdomain' => '[a-z0-9][a-z0-9-]*'])
     ->middleware(['shop.subdomain', 'resolve.shop'])
     ->group(function () {
         Route::get('/shop-access', [ShopAccessController::class, 'show'])
@@ -39,7 +39,7 @@ Route::domain('{shop}.' . config('domains.base'))
             ->name('shop.root');
 
         Route::any('{any}', [HomeController::class, 'index'])
-            ->where('any', '.*')
+            ->where('any', '^(?!admin(?:/|$)|login(?:/|$)|logout(?:/|$)|register(?:/|$)|password(?:/|$)).*')
             ->name('shop.home');
 });
 

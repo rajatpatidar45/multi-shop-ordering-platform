@@ -36,7 +36,7 @@ class ShopAccessController extends Controller
 
         if (! $shop->isRestrictedAccess()) {
             return redirect()->route('shop.root', [
-                'shop' => $this->resolveRouteShopValue($request, $shop),
+                'shopSubdomain' => $this->resolveRouteShopValue($request, $shop),
             ]);
         }
 
@@ -99,13 +99,13 @@ class ShopAccessController extends Controller
         }
 
         return redirect()->route('shop.root', [
-            'shop' => $this->resolveRouteShopValue($request, $shop),
+            'shopSubdomain' => $this->resolveRouteShopValue($request, $shop),
         ]);
     }
 
     private function resolveRouteShopValue(Request $request, Shop $shop): string
     {
-        $routeShop = strtolower(trim((string) $request->route('shop')));
+        $routeShop = strtolower(trim((string) $request->route('shopSubdomain')));
         if ($routeShop !== '') {
             return $routeShop;
         }
