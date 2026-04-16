@@ -187,6 +187,8 @@ function mapSubcategoriesToSections(subcategories) {
           optionGroups,
           pickupStartDate: product?.pickup_start_date,
           pickupEndDate: product?.pickup_end_date,
+          rentStartDate: product?.rent_start_date ?? product?.pickup_start_date,
+          rentEndDate: product?.rent_end_date ?? product?.pickup_end_date,
           pickupWindow: createPickupWindow(product?.pickup_start_date, product?.pickup_end_date),
         };
       });
@@ -454,6 +456,57 @@ const HomePage = () => {
       hasSelectableDates,
     };
   }, [cartItems, hasSaleItems, minimumPickupDate]);
+  const rentDateAvailability = useMemo(() => {
+    const productWindows = [];
+    let hasItemWithoutRentWindow = false;
+
+    cartItems.forEach((item) => {
+      if (getProductType(item) !== "rent") {
+        return;
+      }
+
+      const rentWindow = normalizePickupWindow(
+        item?.rentStartDate ?? item?.pickupStartDate,
+        item?.rentEndDate ?? item?.pickupEndDate,
+      );
+      if (!rentWindow) {
+        hasItemWithoutRentWindow = true;
+        return;
+      }
+
+      productWindows.push(rentWindow);
+    });
+
+    if (productWindows.length === 0) {
+      return {
+        allowedStartDate: minimumPickupDate,
+        allowedEndDate: null,
+        hasProductWindow: false,
+        hasItemWithoutPickupWindow: hasItemWithoutRentWindow || hasRentItems,
+        hasSelectableDates: true,
+      };
+    }
+
+    const intersectionStart = productWindows.reduce(
+      (latestDate, window) => (window.startDate > latestDate ? window.startDate : latestDate),
+      productWindows[0].startDate,
+    );
+    const intersectionEnd = productWindows.reduce(
+      (earliestDate, window) => (window.endDate < earliestDate ? window.endDate : earliestDate),
+      productWindows[0].endDate,
+    );
+    const allowedStartDate = intersectionStart;
+    const hasSelectableDates = allowedStartDate <= intersectionEnd;
+
+    return {
+      allowedStartDate,
+      allowedEndDate: intersectionEnd,
+      hasProductWindow: true,
+      hasItemWithoutPickupWindow: hasItemWithoutRentWindow,
+      hasSelectableDates,
+    };
+  }, [cartItems, hasRentItems, minimumPickupDate]);
+  const minimumRentDate = rentDateAvailability.allowedStartDate;
   const isSelectedPickupDateAllowed = useMemo(() => {
     if (!selectedPickupDate || !pickupDateAvailability.hasSelectableDates) {
       return false;
@@ -746,6 +799,22 @@ const HomePage = () => {
 
     return true;
   };
+  const isRentDateSelectable = (date) => {
+    if (!rentDateAvailability.hasSelectableDates) {
+      return false;
+    }
+
+    const day = startOfLocalDay(date);
+    if (day < rentDateAvailability.allowedStartDate) {
+      return false;
+    }
+
+    if (rentDateAvailability.allowedEndDate && day > rentDateAvailability.allowedEndDate) {
+      return false;
+    }
+
+    return true;
+  };
 
   const handleOrderSubmit = (event) => {
     event.preventDefault();
@@ -845,8 +914,10 @@ const HomePage = () => {
                   onToggleCartItemExtra={toggleCartItemExtra}
               selectedPickupDate={selectedPickupDate}
               minimumPickupDate={minimumPickupDate}
+              minimumRentDate={minimumRentDate}
               todayDate={todayDate}
               isPickupDateSelectable={isPickupDateSelectable}
+              isRentDateSelectable={isRentDateSelectable}
               pickupRangeHint={pickupRangeHint}
               hasSaleItems={hasSaleItems}
               hasRentItems={hasRentItems}

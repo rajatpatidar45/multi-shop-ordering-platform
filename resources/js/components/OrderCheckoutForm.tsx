@@ -80,8 +80,10 @@ type OrderCheckoutFormProps = {
   ) => void;
   selectedPickupDate: Date | null;
   minimumPickupDate: Date;
+  minimumRentDate: Date;
   todayDate: Date;
   isPickupDateSelectable: (date: Date) => boolean;
+  isRentDateSelectable: (date: Date) => boolean;
   pickupRangeHint: string;
   hasSaleItems: boolean;
   hasRentItems: boolean;
@@ -570,8 +572,10 @@ const OrderCheckoutForm = ({
   onToggleCartItemExtra,
   selectedPickupDate,
   minimumPickupDate,
+  minimumRentDate,
   todayDate,
   isPickupDateSelectable,
+  isRentDateSelectable,
   pickupRangeHint,
   hasSaleItems,
   hasRentItems,
@@ -587,6 +591,20 @@ const OrderCheckoutForm = ({
   const [calendarPlacement, setCalendarPlacement] = useState<"top" | "bottom">("bottom");
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const startDate = selectedPickupDate ?? minimumPickupDate;
+    return new Date(startDate.getFullYear(), startDate.getMonth(), 1);
+  });
+
+  // Rent date calendar states
+  const [isRentStartDatePickerOpen, setIsRentStartDatePickerOpen] = useState(false);
+  const [isRentEndDatePickerOpen, setIsRentEndDatePickerOpen] = useState(false);
+  const [rentStartCalendarPlacement, setRentStartCalendarPlacement] = useState<"top" | "bottom">("bottom");
+  const [rentEndCalendarPlacement, setRentEndCalendarPlacement] = useState<"top" | "bottom">("bottom");
+  const [rentStartCalendarMonth, setRentStartCalendarMonth] = useState(() => {
+    const startDate = orderFormData.rentStartDate ? new Date(orderFormData.rentStartDate) : minimumRentDate;
+    return new Date(startDate.getFullYear(), startDate.getMonth(), 1);
+  });
+  const [rentEndCalendarMonth, setRentEndCalendarMonth] = useState(() => {
+    const startDate = orderFormData.rentEndDate ? new Date(orderFormData.rentEndDate) : minimumRentDate;
     return new Date(startDate.getFullYear(), startDate.getMonth(), 1);
   });
   const [isTimeSelectOpen, setIsTimeSelectOpen] = useState(false);
@@ -611,6 +629,8 @@ const OrderCheckoutForm = ({
     availablePaymentModes.includes(PAYMENT_MODE_NORMAL) ? PAYMENT_MODE_NORMAL : availablePaymentModes[0],
   );
   const datePickerRef = useRef<HTMLDivElement | null>(null);
+  const rentStartDatePickerRef = useRef<HTMLDivElement | null>(null);
+  const rentEndDatePickerRef = useRef<HTMLDivElement | null>(null);
   const timeSelectRef = useRef<HTMLDivElement | null>(null);
   const turnstileContainerRef = useRef<HTMLDivElement | null>(null);
   const turnstileWidgetIdRef = useRef<string | number | null>(null);
@@ -653,6 +673,54 @@ const OrderCheckoutForm = ({
       document.removeEventListener("keydown", handleEscape);
     };
   }, [isDatePickerOpen]);
+
+  useEffect(() => {
+    if (!isRentStartDatePickerOpen) {
+      return;
+    }
+
+    const handleDocumentClick = (event: MouseEvent) => {
+      if (rentStartDatePickerRef.current && !rentStartDatePickerRef.current.contains(event.target as Node)) {
+        setIsRentStartDatePickerOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsRentStartDatePickerOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleDocumentClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleDocumentClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isRentStartDatePickerOpen]);
+
+  useEffect(() => {
+    if (!isRentEndDatePickerOpen) {
+      return;
+    }
+
+    const handleDocumentClick = (event: MouseEvent) => {
+      if (rentEndDatePickerRef.current && !rentEndDatePickerRef.current.contains(event.target as Node)) {
+        setIsRentEndDatePickerOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsRentEndDatePickerOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleDocumentClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleDocumentClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isRentEndDatePickerOpen]);
 
   useEffect(() => {
     if (!isTimeSelectOpen) {
@@ -773,6 +841,42 @@ const OrderCheckoutForm = ({
     [calendarMonth],
   );
 
+  // Rent start date calendar variables
+  const rentStartCalendarCells = useMemo(() => buildCalendarCells(rentStartCalendarMonth), [rentStartCalendarMonth]);
+  const rentStartCalendarRows = useMemo(() => {
+    const rows: CalendarCell[][] = [];
+    for (let index = 0; index < rentStartCalendarCells.length; index += 7) {
+      rows.push(rentStartCalendarCells.slice(index, index + 7));
+    }
+    return rows;
+  }, [rentStartCalendarCells]);
+  const rentStartMonthLabel = useMemo(
+    () =>
+      rentStartCalendarMonth.toLocaleDateString("nl-BE", {
+        month: "long",
+        year: "numeric",
+      }),
+    [rentStartCalendarMonth],
+  );
+
+  // Rent end date calendar variables
+  const rentEndCalendarCells = useMemo(() => buildCalendarCells(rentEndCalendarMonth), [rentEndCalendarMonth]);
+  const rentEndCalendarRows = useMemo(() => {
+    const rows: CalendarCell[][] = [];
+    for (let index = 0; index < rentEndCalendarCells.length; index += 7) {
+      rows.push(rentEndCalendarCells.slice(index, index + 7));
+    }
+    return rows;
+  }, [rentEndCalendarCells]);
+  const rentEndMonthLabel = useMemo(
+    () =>
+      rentEndCalendarMonth.toLocaleDateString("nl-BE", {
+        month: "long",
+        year: "numeric",
+      }),
+    [rentEndCalendarMonth],
+  );
+
   const dateButtonLabel = useMemo(() => {
     if (!selectedPickupDate) {
       return "Kies een datum";
@@ -785,6 +889,37 @@ const OrderCheckoutForm = ({
       year: "numeric",
     });
   }, [selectedPickupDate]);
+
+  const rentStartDateButtonLabel = useMemo(() => {
+    if (!orderFormData.rentStartDate) {
+      return "Kies een startdatum";
+    }
+
+    return new Date(orderFormData.rentStartDate).toLocaleDateString("nl-BE", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+  }, [orderFormData.rentStartDate]);
+
+  const rentEndDateButtonLabel = useMemo(() => {
+    if (!orderFormData.rentEndDate) {
+      return "Kies een einddatum";
+    }
+
+    return new Date(orderFormData.rentEndDate).toLocaleDateString("nl-BE", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+  }, [orderFormData.rentEndDate]);
+
+  const selectedRentStartDate = useMemo(
+    () => (orderFormData.rentStartDate ? startOfLocalDay(new Date(orderFormData.rentStartDate)) : null),
+    [orderFormData.rentStartDate],
+  );
 
   const toggleDatePicker = () => {
     if (isDatePickerOpen) {
@@ -810,6 +945,58 @@ const OrderCheckoutForm = ({
     setIsTimeSelectOpen(false);
   };
 
+  const toggleRentStartDatePicker = () => {
+    if (isRentStartDatePickerOpen) {
+      setIsRentStartDatePickerOpen(false);
+      return;
+    }
+
+    const containerRect = rentStartDatePickerRef.current?.getBoundingClientRect();
+    if (!containerRect) {
+      setRentStartCalendarPlacement("bottom");
+      setIsRentStartDatePickerOpen(true);
+      setIsRentEndDatePickerOpen(false);
+      setIsTimeSelectOpen(false);
+      return;
+    }
+
+    const estimatedPopupHeight = 380;
+    const spaceBelow = window.innerHeight - containerRect.bottom;
+    const spaceAbove = containerRect.top;
+    const shouldOpenTop = spaceBelow < estimatedPopupHeight && spaceAbove > spaceBelow;
+
+    setRentStartCalendarPlacement(shouldOpenTop ? "top" : "bottom");
+    setIsRentStartDatePickerOpen(true);
+    setIsRentEndDatePickerOpen(false);
+    setIsTimeSelectOpen(false);
+  };
+
+  const toggleRentEndDatePicker = () => {
+    if (isRentEndDatePickerOpen) {
+      setIsRentEndDatePickerOpen(false);
+      return;
+    }
+
+    const containerRect = rentEndDatePickerRef.current?.getBoundingClientRect();
+    if (!containerRect) {
+      setRentEndCalendarPlacement("bottom");
+      setIsRentEndDatePickerOpen(true);
+      setIsRentStartDatePickerOpen(false);
+      setIsTimeSelectOpen(false);
+      return;
+    }
+
+    const estimatedPopupHeight = 380;
+    const spaceBelow = window.innerHeight - containerRect.bottom;
+    const spaceAbove = containerRect.top;
+    const shouldOpenTop = spaceBelow < estimatedPopupHeight && spaceAbove > spaceBelow;
+
+    setRentEndCalendarPlacement(shouldOpenTop ? "top" : "bottom");
+    setIsRentEndDatePickerOpen(true);
+    setIsRentStartDatePickerOpen(false);
+    setIsTimeSelectOpen(false);
+  };
+
   const handleDateSelect = (date: Date) => {
     if (!isPickupDateSelectable(date)) {
       return;
@@ -818,6 +1005,33 @@ const OrderCheckoutForm = ({
     handleFormFieldChange("pickupDate", toYmd(date));
     setCalendarMonth(new Date(date.getFullYear(), date.getMonth(), 1));
     setIsDatePickerOpen(false);
+  };
+
+  const handleRentStartDateSelect = (date: Date) => {
+    if (!isRentDateSelectable(date)) {
+      return;
+    }
+
+    handleFormFieldChange("rentStartDate", toYmd(date));
+    setRentStartCalendarMonth(new Date(date.getFullYear(), date.getMonth(), 1));
+    setIsRentStartDatePickerOpen(false);
+    
+    // Update rent end date minimum
+    if (orderFormData.rentEndDate && new Date(orderFormData.rentEndDate) < date) {
+      handleFormFieldChange("rentEndDate", toYmd(date));
+    }
+  };
+
+  const handleRentEndDateSelect = (date: Date) => {
+    const day = startOfLocalDay(date);
+    const minDate = selectedRentStartDate ?? minimumRentDate;
+    if (day < minDate || !isRentDateSelectable(day)) {
+      return;
+    }
+
+    handleFormFieldChange("rentEndDate", toYmd(date));
+    setRentEndCalendarMonth(new Date(date.getFullYear(), date.getMonth(), 1));
+    setIsRentEndDatePickerOpen(false);
   };
 
   const handleTimeSelect = (nextValue: string) => {
@@ -1303,14 +1517,122 @@ const OrderCheckoutForm = ({
               <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-rent-start-date">
                 Huurperiode van
               </label>
-              <input
-                id="order-rent-start-date"
-                type="date"
-                value={orderFormData.rentStartDate}
-                min={toYmd(minimumPickupDate)}
-                onChange={(event) => handleFormFieldChange("rentStartDate", event.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-              />
+              <div className="relative" ref={rentStartDatePickerRef}>
+                <button
+                  type="button"
+                  className={`w-full px-3 py-2 rounded-xl border border-input bg-background text-left flex items-center gap-2 focus:outline-none focus:ring-2 focus:ring-ring transition ${
+                    orderFormData.rentStartDate ? "text-foreground" : "text-muted-foreground"
+                  }`}
+                  aria-haspopup="dialog"
+                  aria-expanded={isRentStartDatePickerOpen}
+                  aria-controls="order-rent-start-calendar"
+                  data-state={isRentStartDatePickerOpen ? "open" : "closed"}
+                  onClick={toggleRentStartDatePicker}
+                >
+                  {rentStartDateButtonLabel}
+                </button>
+                <input
+                  id="order-rent-start-date"
+                  value={orderFormData.rentStartDate}
+                  onChange={(event) => handleFormFieldChange("rentStartDate", event.target.value)}
+                  tabIndex={-1}
+                  className="sr-only"
+                />
+
+                {isRentStartDatePickerOpen && (
+                  <div
+                    id="order-rent-start-calendar"
+                    role="dialog"
+                    className={`absolute left-0 z-[1000] rounded-md border bg-popover text-popover-foreground shadow-md outline-none p-0 min-w-[280px] sm:min-w-[280px] max-w-[calc(100vw-3rem)] bg-white ${
+                      rentStartCalendarPlacement === "top" ? "bottom-full mb-2" : "top-full mt-2"
+                    }`}
+                  >
+                    <div className="rdp p-3 pointer-events-auto">
+                      <div className="flex flex-col space-y-4">
+                        <div className="space-y-4">
+                          <div className="flex justify-center pt-1 relative items-center">
+                            <div className="text-sm font-medium ">{rentStartMonthLabel}</div>
+                            <div className="space-x-1 flex items-center">
+                              <button
+                                type="button"
+                                aria-label="Vorige maand"
+                                className="inline-flex items-center justify-center rounded-md text-sm border border-input hover:bg-accent hover:text-accent-foreground h-7 w-7 bg-transparent p-0 opacity-80 hover:opacity-100 absolute left-1"
+                                onClick={() => setRentStartCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))}
+                              >
+                                <ChevronLeftIcon className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Volgende maand"
+                                className="inline-flex items-center justify-center rounded-md text-sm border border-input hover:bg-accent hover:text-accent-foreground h-7 w-7 bg-transparent p-0 opacity-80 hover:opacity-100 absolute right-1"
+                                onClick={() => setRentStartCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))}
+                              >
+                                <ChevronRightIcon className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <table className="w-full border-collapse space-y-1" role="grid">
+                            <thead>
+                              <tr className="flex">
+                                {WEEKDAY_LABELS.map((weekday) => (
+                                  <th
+                                    key={weekday}
+                                    scope="col"
+                                    className="text-muted-foreground rounded-md w-9 font-normal text-[0.8rem]"
+                                  >
+                                    {weekday}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {rentStartCalendarRows.map((week, rowIndex) => (
+                                <tr key={`rent-start-week-${rowIndex}`} className="flex w-full mt-2">
+                                  {week.map((cell) => {
+                                    const day = startOfLocalDay(cell.date);
+                                    const isDisabled = !isRentDateSelectable(day);
+                                    const isSelected = orderFormData.rentStartDate ? isSameDay(day, new Date(orderFormData.rentStartDate)) : false;
+                                    const isToday = isSameDay(day, todayDate);
+
+                                    return (
+                                      <td
+                                        key={toYmd(cell.date)}
+                                        className="h-9 w-9 text-center text-sm p-0 relative"
+                                        role="presentation"
+                                      >
+                                        <button
+                                          type="button"
+                                          onClick={() => handleRentStartDateSelect(cell.date)}
+                                          disabled={isDisabled}
+                                          aria-disabled={isDisabled}
+                                          className={`inline-flex items-center justify-center rounded-md text-sm h-9 w-9 p-0 font-normal transition ${
+                                            cell.isCurrentMonth ? "text-foreground" : "text-muted-foreground opacity-50"
+                                          } ${
+                                            isSelected
+                                              ? "bg-primary text-black"
+                                              : isToday
+                                              ? "bg-accent text-black text-muted-foreground opacity-40 cursor-not-allowed "
+                                              : isDisabled
+                                              ? "text-muted-foreground opacity-40 cursor-not-allowed hover:bg-transparent"
+                                              : "hover:bg-accent"
+                                          }`}
+                                        >
+                                          {cell.date.getDate()}
+                                        </button>
+                                      </td>
+                                    );
+                                  })}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
               {fieldErrors.rentStartDate ? <p className="mt-1 text-sm text-red-500">{fieldErrors.rentStartDate}</p> : null}
             </div>
 
@@ -1318,14 +1640,123 @@ const OrderCheckoutForm = ({
               <label className="block text-sm font-semibold text-foreground mb-1" htmlFor="order-rent-end-date">
                 Huurperiode tot
               </label>
-              <input
-                id="order-rent-end-date"
-                type="date"
-                value={orderFormData.rentEndDate}
-                min={orderFormData.rentStartDate || toYmd(minimumPickupDate)}
-                onChange={(event) => handleFormFieldChange("rentEndDate", event.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-              />
+              <div className="relative" ref={rentEndDatePickerRef}>
+                <button
+                  type="button"
+                  className={`w-full px-3 py-2 rounded-xl border border-input bg-background text-left flex items-center gap-2 focus:outline-none focus:ring-2 focus:ring-ring transition ${
+                    orderFormData.rentEndDate ? "text-foreground" : "text-muted-foreground"
+                  }`}
+                  aria-haspopup="dialog"
+                  aria-expanded={isRentEndDatePickerOpen}
+                  aria-controls="order-rent-end-calendar"
+                  data-state={isRentEndDatePickerOpen ? "open" : "closed"}
+                  onClick={toggleRentEndDatePicker}
+                >
+                  {rentEndDateButtonLabel}
+                </button>
+                <input
+                  id="order-rent-end-date"
+                  value={orderFormData.rentEndDate}
+                  onChange={(event) => handleFormFieldChange("rentEndDate", event.target.value)}
+                  tabIndex={-1}
+                  className="sr-only"
+                />
+
+                {isRentEndDatePickerOpen && (
+                  <div
+                    id="order-rent-end-calendar"
+                    role="dialog"
+                    className={`absolute left-0 z-[1000] rounded-md border bg-popover text-popover-foreground shadow-md outline-none p-0 min-w-[280px] sm:min-w-[280px] max-w-[calc(100vw-3rem)] bg-white ${
+                      rentEndCalendarPlacement === "top" ? "bottom-full mb-2" : "top-full mt-2"
+                    }`}
+                  >
+                    <div className="rdp p-3 pointer-events-auto">
+                      <div className="flex flex-col space-y-4">
+                        <div className="space-y-4">
+                          <div className="flex justify-center pt-1 relative items-center">
+                            <div className="text-sm font-medium ">{rentEndMonthLabel}</div>
+                            <div className="space-x-1 flex items-center">
+                              <button
+                                type="button"
+                                aria-label="Vorige maand"
+                                className="inline-flex items-center justify-center rounded-md text-sm border border-input hover:bg-accent hover:text-accent-foreground h-7 w-7 bg-transparent p-0 opacity-80 hover:opacity-100 absolute left-1"
+                                onClick={() => setRentEndCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))}
+                              >
+                                <ChevronLeftIcon className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Volgende maand"
+                                className="inline-flex items-center justify-center rounded-md text-sm border border-input hover:bg-accent hover:text-accent-foreground h-7 w-7 bg-transparent p-0 opacity-80 hover:opacity-100 absolute right-1"
+                                onClick={() => setRentEndCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))}
+                              >
+                                <ChevronRightIcon className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <table className="w-full border-collapse space-y-1" role="grid">
+                            <thead>
+                              <tr className="flex">
+                                {WEEKDAY_LABELS.map((weekday) => (
+                                  <th
+                                    key={weekday}
+                                    scope="col"
+                                    className="text-muted-foreground rounded-md w-9 font-normal text-[0.8rem]"
+                                  >
+                                    {weekday}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {rentEndCalendarRows.map((week, rowIndex) => (
+                                <tr key={`rent-end-week-${rowIndex}`} className="flex w-full mt-2">
+                                  {week.map((cell) => {
+                                    const day = startOfLocalDay(cell.date);
+                                    const minDate = selectedRentStartDate ?? minimumRentDate;
+                                    const isDisabled = day < minDate || !isRentDateSelectable(day);
+                                    const isSelected = orderFormData.rentEndDate ? isSameDay(day, new Date(orderFormData.rentEndDate)) : false;
+                                    const isToday = isSameDay(day, todayDate);
+
+                                    return (
+                                      <td
+                                        key={toYmd(cell.date)}
+                                        className="h-9 w-9 text-center text-sm p-0 relative"
+                                        role="presentation"
+                                      >
+                                        <button
+                                          type="button"
+                                          onClick={() => handleRentEndDateSelect(cell.date)}
+                                          disabled={isDisabled}
+                                          aria-disabled={isDisabled}
+                                          className={`inline-flex items-center justify-center rounded-md text-sm h-9 w-9 p-0 font-normal transition ${
+                                            cell.isCurrentMonth ? "text-foreground" : "text-muted-foreground opacity-50"
+                                          } ${
+                                            isSelected
+                                              ? "bg-primary text-black"
+                                              : isToday
+                                              ? "bg-accent text-black text-muted-foreground opacity-40 cursor-not-allowed "
+                                              : isDisabled
+                                              ? "text-muted-foreground opacity-40 cursor-not-allowed hover:bg-transparent"
+                                              : "hover:bg-accent"
+                                          }`}
+                                        >
+                                          {cell.date.getDate()}
+                                        </button>
+                                      </td>
+                                    );
+                                  })}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
               {fieldErrors.rentEndDate ? <p className="mt-1 text-sm text-red-500">{fieldErrors.rentEndDate}</p> : null}
             </div>
           </>
