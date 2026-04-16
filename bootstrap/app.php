@@ -4,6 +4,8 @@ use App\Http\Middleware\ResolveShop;
 use App\Http\Middleware\EnsureAdminShopContext;
 use App\Http\Middleware\EnsureSuperAdmin;
 use App\Http\Middleware\XssSanitization;
+use App\Http\Middleware\EnsureAdminDomain;
+use App\Http\Middleware\EnsureShopSubdomain;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -21,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin.shop.context' => EnsureAdminShopContext::class,
             'super.admin' => EnsureSuperAdmin::class,
             'XssSanitizer' => XssSanitization::class,
+            'admin.domain' => EnsureAdminDomain::class,
+            'shop.subdomain' => EnsureShopSubdomain::class
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
