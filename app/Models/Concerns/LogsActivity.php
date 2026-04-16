@@ -82,7 +82,12 @@ trait LogsActivity
     protected function resolveActivityLogShopId(string $event): ?int
     {
         if (method_exists($this, 'getTable') && $this->getTable() === 'shops') {
-            $id = $event === 'deleted' ? $this->getOriginal('id') : $this->getAttribute('id');
+            // Keep FK valid: once a shop is deleted, activity log must not point to a missing shop row.
+            if ($event === 'deleted') {
+                return null;
+            }
+
+            $id = $this->getAttribute('id') ?? $this->getOriginal('id');
 
             return is_numeric($id) ? (int) $id : null;
         }
