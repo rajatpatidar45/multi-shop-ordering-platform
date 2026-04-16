@@ -25,7 +25,27 @@ use App\Models\Category;
 use App\Models\SubCategory;
 use App\Models\ShopLegalPage;
 
-Route::domain(config('domains.admin'))->group(function () {
+Route::domain('{shop}.' . config('domains.base'))
+    ->where(['shop' => '[a-z0-9][a-z0-9-]*'])
+    ->middleware(['shop.subdomain', 'resolve.shop'])
+    ->group(function () {
+        Route::get('/shop-access', [ShopAccessController::class, 'show'])
+            ->name('shop.access.show');
+
+        Route::post('/shop-access', [ShopAccessController::class, 'verify'])
+            ->name('shop.access.verify');
+
+        Route::get('/', [HomeController::class, 'index'])
+            ->name('shop.root');
+
+        Route::any('{any}', [HomeController::class, 'index'])
+            ->where('any', '.*')
+            ->name('shop.home');
+});
+
+Route::domain(config('domains.admin'))
+    ->middleware(['admin.domain'])
+    ->group(function () {
     Auth::routes(['register' => false]);
     Route::middleware(['auth','XssSanitizer'])->group(function () {
 
@@ -197,21 +217,4 @@ Route::domain(config('domains.admin'))->group(function () {
             
             });
         });
-});
-
-Route::domain('{shop}.' . config('domains.base'))
-    ->middleware(['shop.subdomain', 'resolve.shop'])
-    ->group(function () {
-        Route::get('/shop-access', [ShopAccessController::class, 'show'])
-            ->name('shop.access.show');
-
-        Route::post('/shop-access', [ShopAccessController::class, 'verify'])
-            ->name('shop.access.verify');
-
-        Route::get('/', [HomeController::class, 'index'])
-            ->name('shop.root');
-
-        Route::any('{any}', [HomeController::class, 'index'])
-            ->where('any', '.*')
-            ->name('shop.home');
 });

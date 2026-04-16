@@ -123,7 +123,7 @@ class ShopAccessController extends Controller
             return $shopFromDomainHost;
         }
 
-        return strtolower((string) ($shop->slug ?: $shop->id));
+        return strtolower((string) $shop->id);
     }
 
     private function extractShopFromHost(string $host, string $baseDomain): ?string
