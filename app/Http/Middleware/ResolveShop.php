@@ -56,7 +56,7 @@ class ResolveShop
                     $request->session()->put('shop_access_intended_url', $request->fullUrl());
                 }
 
-                return redirect()->route('shop.access.show');
+                return redirect()->route('shop.access.show',  ['shop' => $request->route('shop')]);
             }
         }
 
