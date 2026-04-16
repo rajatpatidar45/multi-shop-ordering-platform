@@ -47,6 +47,9 @@ Route::domain(config('domains.admin'))
     ->middleware(['admin.domain'])
     ->group(function () {
     Auth::routes(['register' => false]);
+    Route::get('/', function () {
+        return redirect()->route('login');
+    })->name('admin.root');
     Route::middleware(['auth','XssSanitizer'])->group(function () {
 
             Route::group(['prefix' => 'admin'], function() {
