@@ -77,10 +77,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // if (app()->environment('local')) {
-        //         URL::forceScheme('https');
-        // }
-
         RateLimiter::for('order-submit', function (Request $request) {
             $shopId = (string) data_get($request->attributes->get('shop'), 'id', 'unknown');
             $ip = (string) $request->ip();
