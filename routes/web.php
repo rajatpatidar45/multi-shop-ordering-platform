@@ -43,13 +43,13 @@ use App\Models\ShopLegalPage;
 //             ->name('shop.home');
 // });
 
-$route = Route::middleware(['resolve.shop']);
+$route = '';
 
-if (! app()->environment('local')) {
+if (!app()->environment('local')) {
     $route = $route
         ->domain('{shopSubdomain}.' . config('domains.base'))
         ->where(['shopSubdomain' => '[a-z0-9][a-z0-9-]*'])
-        ->middleware('shop.subdomain');
+        ->middleware(['shop.subdomain','resolve.shop']);
 }
 
 $route->group(function () {
