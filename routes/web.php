@@ -25,34 +25,7 @@ use App\Models\Category;
 use App\Models\SubCategory;
 use App\Models\ShopLegalPage;
 
-// Route::domain('{shopSubdomain}.' . config('domains.base'))
-//     ->where(['shopSubdomain' => '[a-z0-9][a-z0-9-]*'])
-//     ->middleware(['shop.subdomain', 'resolve.shop'])
-//     ->group(function () {
-//         Route::get('/shop-access', [ShopAccessController::class, 'show'])
-//             ->name('shop.access.show');
-
-//         Route::post('/shop-access', [ShopAccessController::class, 'verify'])
-//             ->name('shop.access.verify');
-
-//         Route::get('/', [HomeController::class, 'index'])
-//             ->name('shop.root');
-
-//         Route::any('{any}', [HomeController::class, 'index'])
-//             ->where('any', '^(?!admin(?:/|$)|login(?:/|$)|logout(?:/|$)|register(?:/|$)|password(?:/|$)).*')
-//             ->name('shop.home');
-// });
-
-$route = Route::middleware(['resolve.shop']);
-
-if (! app()->environment('local')) {
-    $route = $route
-        ->domain('{shopSubdomain}.' . config('domains.base'))
-        ->where(['shopSubdomain' => '[a-z0-9][a-z0-9-]*'])
-        ->middleware(['shop.subdomain']);
-}
-
-$route->group(function () {
+$shopFrontendRoutes = function (): void {
     Route::get('/shop-access', [ShopAccessController::class, 'show'])
         ->name('shop.access.show');
 
@@ -65,7 +38,16 @@ $route->group(function () {
     Route::any('{any}', [HomeController::class, 'index'])
         ->where('any', '^(?!admin(?:/|$)|login(?:/|$)|logout(?:/|$)|register(?:/|$)|password(?:/|$)).*')
         ->name('shop.home');
-});
+};
+
+if (app()->environment('local')) {
+    Route::middleware(['resolve.shop'])->group($shopFrontendRoutes);
+} else {
+    Route::domain('{shopSubdomain}.' . config('domains.base'))
+        ->where(['shopSubdomain' => '[a-z0-9][a-z0-9-]*'])
+        ->middleware(['shop.subdomain', 'resolve.shop'])
+        ->group($shopFrontendRoutes);
+}
 
 Route::domain(config('domains.admin'))
     ->middleware(['admin.domain'])
