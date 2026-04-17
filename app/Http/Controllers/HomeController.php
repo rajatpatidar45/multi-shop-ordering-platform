@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 use App\Http\Resources\ShopResource;
 use App\Models\Shop;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class HomeController extends Controller
 {
@@ -26,6 +27,7 @@ class HomeController extends Controller
     {
         $resolvedShop = $request->attributes->get('shop');
         $shopId = $resolvedShop?->id ?: $request->integer('shop_id');
+       Log::info('Resolved shop ID: ' . $shopId);
 
         $shop = Shop::query()
             ->where([
