@@ -110,6 +110,7 @@
             const selectedSearch = @json($search);
             const dashboardFilter = @json($dashboardFilter);
             const isDashboardFiltered = dashboardFilter !== '';
+            const escapeHtml = (value) => $('<div>').text(String(value ?? '')).html();
 
             const columns = [
                 {
@@ -130,7 +131,25 @@
 
             columns.push(
                 { data: 'customer_name', name: 'customer_name', orderable: true, searchable: false },
-                { data: 'customer_email', name: 'customer_email', orderable: true, searchable: false },
+                {
+                    data: 'customer_email',
+                    name: 'customer_email',
+                    orderable: true,
+                    searchable: false,
+                    render: function (data, type, row) {
+                        if (type !== 'display') {
+                            return data || '';
+                        }
+
+                        const email = escapeHtml(data || '');
+                        const isVerificationFailed = Number(row.is_mail_verified_failed || 0) === 1;
+                        if (!isVerificationFailed) {
+                            return email;
+                        }
+
+                        return `<span class="email-verification-failed-dot" title="Email verification was skipped because provider check failed."></span>${email}`;
+                    }
+                },
                 { data: 'customer_phone', name: 'customer_phone', orderable: true, searchable: false },
                 { data: 'items_count', name: 'items_count', orderable: true, searchable: false },
                 { data: 'total_price', name: 'total_price', orderable: true, searchable: false },
@@ -381,6 +400,16 @@
     <style>
         .order-status-swal-over-modal {
             z-index: 20000 !important;
+        }
+
+        .email-verification-failed-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #dc3545;
+            margin-right: 6px;
+            vertical-align: middle;
         }
     </style>
 @endsection

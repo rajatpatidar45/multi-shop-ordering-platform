@@ -313,6 +313,7 @@ class OrderController extends Controller
                 'shop_name' => $order->shop?->name ?: '-',
                 'customer_name' => $order->customer_name,
                 'customer_email' => $order->customer_email,
+                'is_mail_verified_failed' => (int) $order->is_mail_verified_failed,
                 'customer_phone' => $order->customer_phone,
                 'items_count' => (int) $order->items_count,
                 'total_price' => '€ ' . number_format((float) $order->total_price, 2, ',', '.'),

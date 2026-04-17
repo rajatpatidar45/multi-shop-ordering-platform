@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\OrderStatus;
 use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Model;
+use Spatie\Activitylog\LogOptions;
 
 class Order extends Model
 {
@@ -16,6 +17,7 @@ class Order extends Model
         'order_number',
         'customer_name',
         'customer_email',
+        'is_mail_verified_failed',
         'customer_phone',
         'pickup_date',
         'pickup_time',
@@ -31,6 +33,7 @@ class Order extends Model
     ];
 
     protected $casts = [
+        'is_mail_verified_failed' => 'boolean',
         'payment_response' => 'array',
         'paid_at' => 'datetime',
     ];
@@ -53,4 +56,13 @@ class Order extends Model
     {
         return OrderStatus::canTransition((string) $this->status, $nextStatus);
     }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+        ->logOnly([ 'status','payment_provider','payment_status','payment_reference','payment_response',])
+        ->setDescriptionForEvent(fn(string $eventName) => "Order: :subject.order_number has been {$eventName}")
+        ->logOnlyDirty();
+    }
+
 }
