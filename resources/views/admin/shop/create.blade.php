@@ -3,7 +3,7 @@
 @section('content')
     <section class="section">
         <div class="wrapper p-4">
-            <div class="container">
+            <div class="container-fluid">
                 <div class="card">
                     <div class="card-header">
                         <h5 class="card-title">Add Shop</h5>
@@ -80,8 +80,8 @@
                                                     </div>
                                                 </div>
 
-                                                <div class="col-lg-6 mb-2 m-auto" id="image">
-                                                    <label for="hero_banner" class="form-label"><b>Banner Image</b>&nbsp;<small>(Accepts JPG, PNG, JPEG, WEBP. Max file size 20 MB.)</small></label>
+                                                <div class="col-lg-12 mb-2 m-auto" id="image">
+                                                    <label for="hero_banner" class="form-label"><b>Banner Image</b>&nbsp;<small>(Accepts JPG, PNG, JPEG, WEBP. Max file size 20 MB.  Required ratio: 16:9 – e.g. 1920×1080 or 1280×720)</small></label>
                                                     <div class="img_box">
                                                         <img id="imagePreview_thumb" src="{{ asset('/assets/images/image_placeholder.png') }}" alt="" style="height:100px">
                                                     </div>

@@ -33,7 +33,7 @@ class UpdateShopBannerSettingsRequest extends FormRequest
         $shop = $this->route('shop');
 
         return [
-            'hero_banner' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:20480',
+            'hero_banner' => 'nullable|image|mimes:jpg,jpeg,png,webp|dimensions:min_width=1200,min_height=675,ratio=16/9|max:20480',
             'hero_heading' => 'required|string|max:255',
             'hero_description' => 'required|string',
             'email' => 'nullable|email|max:255',

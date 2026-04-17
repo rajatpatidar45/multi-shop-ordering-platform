@@ -33,7 +33,7 @@ class UpdateShopRequest extends FormRequest
                 'max:255',
                 Rule::unique('shops', 'domain_url')->ignore($shop?->id),
             ],
-            'hero_banner' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:20480'],
+            'hero_banner' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:min_width=1200,min_height=675,ratio=16/9', 'max:20480'],
             'hero_heading' => 'nullable|string|max:255',
             'hero_description' => 'nullable|string',
             'hero_button_text' => 'nullable|string|max:255',

@@ -172,7 +172,7 @@
 
                         <div class="col-sm-12 col-lg-12 col-md-12">
                             <div class="form-group">
-                                <label for="image" class="form-label">Image</label>
+                                <label for="image" class="form-label"><b>Image</b>&nbsp;<small>(Accepts JPG, PNG, JPEG, WEBP. Max 20 MB. Required ratio: 1:1 – e.g. 200×200)</small></label>
                                 <div id="image-preview-grid" class="product-image-preview-grid mt-3"
                                     data-placeholder-image="{{ $placeholderImageUrl }}"
                                     data-current-image="{{ $currentImageUrl ?? '' }}"></div>

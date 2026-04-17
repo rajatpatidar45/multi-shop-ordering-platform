@@ -74,7 +74,7 @@
                                                         <div class="col-12">
                                                             <div class="form-group mb-0" id="image">
                                                                 <label for="hero_banner" class="form-label">
-                                                                    <b>Banner Image</b>&nbsp;<small>(Accepts JPG, PNG, JPEG, WEBP. Max file size 20 MB.)</small>
+                                                                    <b>Banner Image</b>&nbsp;<small>(Accepts JPG, PNG, JPEG, WEBP. Max file size 20 MB.  Required ratio: 16:9 – e.g. 1920×1080 or 1280×720)</small>
                                                                 </label>
                                                                 <div class="img_box mb-2">
                                                                     <img id="imagePreview_thumb" src="{{ $shop->hero_banner_url ?: $placeholderImageUrl }}"
