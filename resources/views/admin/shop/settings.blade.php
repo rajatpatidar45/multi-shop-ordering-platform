@@ -420,7 +420,7 @@
                                                                                     <div class="input-group-append">
                                                                                         <button
                                                                                             type="button"
-                                                                                            class="btn btn-outline-secondary"
+                                                                                            class="btn btn-outline-secondary ml-2 rounded"
                                                                                             id="stripe_secret_reveal_btn"
                                                                                             data-reveal-url="{{ route('admin.shop.settings.stripe-secret.reveal', $shopRouteValue) }}"
                                                                                             title="Reveal Stripe Secret Key">
@@ -468,7 +468,7 @@
                                                                                             <div class="input-group-append">
                                                                                                 <button
                                                                                                     type="button"
-                                                                                                    class="btn btn-outline-secondary"
+                                                                                                    class="btn btn-outline-secondary ml-2 rounded"
                                                                                                     id="stripe_webhook_secret_reveal_btn"
                                                                                                     data-reveal-url="{{ route('admin.shop.settings.stripe-webhook-secret.reveal', $shopRouteValue) }}"
                                                                                                     title="Reveal Stripe Webhook Secret">
