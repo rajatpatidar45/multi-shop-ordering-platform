@@ -479,7 +479,7 @@ const HomePage = () => {
 
     if (productWindows.length === 0) {
       return {
-        allowedStartDate: minimumPickupDate,
+        allowedStartDate: todayDate,
         allowedEndDate: null,
         hasProductWindow: false,
         hasItemWithoutPickupWindow: hasItemWithoutRentWindow || hasRentItems,
@@ -495,7 +495,7 @@ const HomePage = () => {
       (earliestDate, window) => (window.endDate < earliestDate ? window.endDate : earliestDate),
       productWindows[0].endDate,
     );
-    const allowedStartDate = intersectionStart;
+    const allowedStartDate = intersectionStart > todayDate ? intersectionStart : todayDate;
     const hasSelectableDates = allowedStartDate <= intersectionEnd;
 
     return {
@@ -505,7 +505,7 @@ const HomePage = () => {
       hasItemWithoutPickupWindow: hasItemWithoutRentWindow,
       hasSelectableDates,
     };
-  }, [cartItems, hasRentItems, minimumPickupDate]);
+  }, [cartItems, hasRentItems, todayDate]);
   const minimumRentDate = rentDateAvailability.allowedStartDate;
   const isSelectedPickupDateAllowed = useMemo(() => {
     if (!selectedPickupDate || !pickupDateAvailability.hasSelectableDates) {
