@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\SubCategory;
+use App\Models\ValidationMessage;
 use App\Models\WhitelistMail;
 use App\Services\OrderEmailVerificationService;
 use App\Services\OrderService;
@@ -83,6 +84,31 @@ class OrderEmailVerificationTest extends TestCase
         ]);
     }
 
+    public function test_custom_admin_disposable_message_is_used_for_fake_domain_rejection(): void
+    {
+        $shop = $this->createShop('fake-domain-custom-message-shop.test');
+        FakeEmailDomain::query()->create(['domain' => 'tempmail.com', 'is_active' => true]);
+        ValidationMessage::query()->updateOrCreate([
+            'field_rule' => 'abstract_email.disposable',
+        ], [
+            'field' => 'abstract_email',
+            'rule' => 'disposable',
+            'message' => 'Custom disposable email message from admin.',
+            'original_message' => 'Temporary or disposable email addresses are not allowed.',
+            'pages' => 'checkout',
+        ]);
+
+        /** @var OrderEmailVerificationService $service */
+        $service = $this->app->make(OrderEmailVerificationService::class);
+
+        try {
+            $service->verifyForOrder($shop, 'user@tempmail.com', 'normal');
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Custom disposable email message from admin.', $exception->getMessage());
+        }
+    }
+
     public function test_stripe_payment_skips_abstract_check(): void
     {
         $shop = $this->createShop('stripe-skip-abstract-shop.test');
@@ -143,6 +169,153 @@ class OrderEmailVerificationTest extends TestCase
         $this->assertTrue((bool) $order->is_mail_verified_failed);
     }
 
+    public function test_catchall_email_is_rejected_by_abstract_check(): void
+    {
+        $shop = $this->createShop('catchall-test-shop.test');
+        config([
+            'services.abstract_email.enabled' => true,
+            'services.abstract_email.api_key' => 'dummy',
+            'services.abstract_email.fail_open' => false,
+        ]);
+
+        Http::fake([
+            '*' => Http::response([
+                'is_disposable_email' => ['value' => false],
+                'is_valid_format' => ['value' => true],
+                'is_catchall_email' => ['value' => true],
+            ], 200),
+        ]);
+
+        /** @var OrderEmailVerificationService $service */
+        $service = $this->app->make(OrderEmailVerificationService::class);
+
+        try {
+            $service->verifyForOrder($shop, 'catchall@example.com', 'normal');
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Temporary or disposable email addresses are not allowed.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseHas('blocked_email_verifications', [
+            'shop_id' => $shop->id,
+            'email' => 'catchall@example.com',
+            'domain' => 'example.com',
+            'source' => 'abstract_api',
+            'reason' => 'catchall_email',
+        ]);
+    }
+
+    public function test_email_is_rejected_when_status_pushes_risky_score_to_threshold(): void
+    {
+        $shop = $this->createShop('status-risky-threshold-shop.test');
+        config([
+            'services.abstract_email.enabled' => true,
+            'services.abstract_email.api_key' => 'dummy',
+            'services.abstract_email.fail_open' => false,
+        ]);
+
+        Http::fake([
+            '*' => Http::response([
+                'is_disposable_email' => ['value' => false],
+                'is_valid_format' => ['value' => true],
+                'is_catchall_email' => ['value' => false],
+                'status' => 'RISKY',
+                'quality_score' => 0.2,
+                'is_smtp_valid' => ['value' => false],
+                'is_mx_found' => ['value' => false],
+            ], 200),
+        ]);
+
+        /** @var OrderEmailVerificationService $service */
+        $service = $this->app->make(OrderEmailVerificationService::class);
+
+        try {
+            $service->verifyForOrder($shop, 'risky.status@example.com', 'normal');
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Please enter a valid non-risky email address.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseHas('blocked_email_verifications', [
+            'shop_id' => $shop->id,
+            'email' => 'risky.status@example.com',
+            'domain' => 'example.com',
+            'source' => 'abstract_api',
+            'reason' => 'risky_email',
+        ]);
+    }
+
+    public function test_custom_admin_risky_message_is_used_for_risky_email_rejection(): void
+    {
+        $shop = $this->createShop('status-risky-custom-message-shop.test');
+        ValidationMessage::query()->updateOrCreate([
+            'field_rule' => 'abstract_email.risky',
+        ], [
+            'field' => 'abstract_email',
+            'rule' => 'risky',
+            'message' => 'Custom risky email message from admin.',
+            'original_message' => 'Please enter a valid non-risky email address.',
+            'pages' => 'checkout',
+        ]);
+        config([
+            'services.abstract_email.enabled' => true,
+            'services.abstract_email.api_key' => 'dummy',
+            'services.abstract_email.fail_open' => false,
+        ]);
+
+        Http::fake([
+            '*' => Http::response([
+                'is_disposable_email' => ['value' => false],
+                'is_valid_format' => ['value' => true],
+                'is_catchall_email' => ['value' => false],
+                'status' => 'RISKY',
+                'quality_score' => 0.2,
+                'is_smtp_valid' => ['value' => false],
+                'is_mx_found' => ['value' => false],
+            ], 200),
+        ]);
+
+        /** @var OrderEmailVerificationService $service */
+        $service = $this->app->make(OrderEmailVerificationService::class);
+
+        try {
+            $service->verifyForOrder($shop, 'risky.custom.message@example.com', 'normal');
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Custom risky email message from admin.', $exception->getMessage());
+        }
+    }
+
+    public function test_email_is_allowed_when_risky_score_is_below_threshold(): void
+    {
+        $shop = $this->createShop('status-risky-below-threshold-shop.test');
+        config([
+            'services.abstract_email.enabled' => true,
+            'services.abstract_email.api_key' => 'dummy',
+            'services.abstract_email.fail_open' => false,
+        ]);
+
+        Http::fake([
+            '*' => Http::response([
+                'is_disposable_email' => ['value' => false],
+                'is_valid_format' => ['value' => true],
+                'is_catchall_email' => ['value' => false],
+                'status' => 'RISKY',
+                'quality_score' => 0.4,
+                'is_smtp_valid' => ['value' => false],
+                'is_mx_found' => ['value' => true],
+            ], 200),
+        ]);
+
+        /** @var OrderEmailVerificationService $service */
+        $service = $this->app->make(OrderEmailVerificationService::class);
+        $result = $service->verifyForOrder($shop, 'allowed.after.score@example.com', 'normal');
+
+        $this->assertSame('allowed.after.score@example.com', $result['normalized_email']);
+        $this->assertFalse($result['is_mail_verified_failed']);
+        $this->assertSame(0, BlockedEmailVerification::query()->count());
+    }
+
     private function createShop(string $domainHost): Shop
     {
         return Shop::query()->create([
@@ -191,4 +364,3 @@ class OrderEmailVerificationTest extends TestCase
         return [$shop, $product];
     }
 }
-

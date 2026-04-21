@@ -62,6 +62,10 @@ class ValidationMessageSeeder extends Seeder
             ['field' => 'checkout_session_id', 'rule' => 'max', 'message' => 'Checkout session id mag niet langer zijn dan 255 tekens.', 'original_message' => 'Checkout session id may not be greater than 255 characters.', 'pages' => 'payment'],
             ['field' => 'order_number', 'rule' => 'required_without', 'message' => 'Bestelnummer is verplicht als er geen checkout session id is opgegeven.', 'original_message' => 'Order number is required when checkout session id is not provided.', 'pages' => 'payment'],
             ['field' => 'form', 'rule' => 'honeypot', 'message' => 'Spambeveiliging mislukt. Vernieuw de pagina en probeer opnieuw.', 'original_message' => 'Spam protection validation failed. Please reload the page and try again.', 'pages' => 'checkout'],
+            ['field' => 'abstract_email', 'rule' => 'disposable', 'message' => 'Tijdelijke of wegwerp-e-mailadressen zijn niet toegestaan.', 'original_message' => 'Temporary or disposable email addresses are not allowed.', 'pages' => 'checkout'],
+            ['field' => 'abstract_email', 'rule' => 'invalid_format', 'message' => 'Voer een geldig e-mailadres in.', 'original_message' => 'Please enter a valid email address.', 'pages' => 'checkout'],
+            ['field' => 'abstract_email', 'rule' => 'risky', 'message' => 'Voer een geldig niet-risicovol e-mailadres in.', 'original_message' => 'Please enter a valid non-risky email address.', 'pages' => 'checkout'],
+            ['field' => 'abstract_email', 'rule' => 'blocked_mail_abuse', 'message' => 'Dit e-mailadres is geblokkeerd wegens herhaald misbruik van ons bestelsysteem. Gebruik een geldig e-mailadres of neem contact op met de winkel.', 'original_message' => 'This email address is blocked due to repeated abuse of our ordering system. Use a valid email address or contact the shop.', 'pages' => 'checkout'],
         ];
 
         foreach ($messages as $message) {

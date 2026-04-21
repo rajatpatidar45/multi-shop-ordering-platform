@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\BlockedMail;
 use App\Models\BlockedEmailVerification;
 use App\Models\FakeEmailDomain;
 use App\Models\Shop;
@@ -13,9 +14,16 @@ use RuntimeException;
 
 class OrderEmailVerificationService
 {
-    private const TEMPORARY_EMAIL_MESSAGE = 'Temporary or disposable email addresses are not allowed.';
-    private const INVALID_EMAIL_MESSAGE = 'Please enter a valid email address.';
     private const API_FAILURE_MESSAGE = 'Unable to verify email address at the moment. Please try again.';
+    private const VALIDATION_MESSAGE_DISPOSABLE_KEY = 'abstract_email.disposable';
+    private const VALIDATION_MESSAGE_INVALID_FORMAT_KEY = 'abstract_email.invalid_format';
+    private const VALIDATION_MESSAGE_RISKY_KEY = 'abstract_email.risky';
+    private const VALIDATION_MESSAGE_BLOCKED_MAIL_ABUSE_KEY = 'abstract_email.blocked_mail_abuse';
+
+    public function __construct(
+        private readonly ValidationMessageService $validationMessageService
+    ) {
+    }
 
     /**
      * @return array{normalized_email: string, is_mail_verified_failed: bool}
@@ -38,7 +46,7 @@ class OrderEmailVerificationService
                 'raw_email' => $email,
             ]);
 
-            throw new RuntimeException(self::INVALID_EMAIL_MESSAGE);
+            throw new RuntimeException($this->invalidFormatEmailMessage($shop));
         }
 
         if ($this->isWhitelisted($normalizedEmail)) {
@@ -52,6 +60,25 @@ class OrderEmailVerificationService
                 'normalized_email' => $normalizedEmail,
                 'is_mail_verified_failed' => false,
             ];
+        }
+
+        if ($this->isBlockedMail($shop, $normalizedEmail)) {
+            $this->recordBlockedEmail(
+                $shop,
+                $normalizedEmail,
+                $domain,
+                'blocked_mail_table',
+                'email_in_blocked_mail_table',
+                null
+            );
+
+            Log::warning('Email verification blocked by blocked mail table.', [
+                'shop_id' => $shop->id,
+                'email' => $normalizedEmail,
+                'domain' => $domain,
+            ]);
+
+            throw new RuntimeException($this->blockedMailAbuseMessage($shop));
         }
 
         if ($domain !== null && $this->isFakeDomain($domain)) {
@@ -70,7 +97,7 @@ class OrderEmailVerificationService
                 'domain' => $domain,
             ]);
 
-            throw new RuntimeException(self::TEMPORARY_EMAIL_MESSAGE);
+            throw new RuntimeException($this->temporaryEmailMessage($shop));
         }
 
         if ($this->isStripePaymentMode($paymentMode)) {
@@ -131,6 +158,10 @@ class OrderEmailVerificationService
                     'api_key' => $apiKey,
                     'email' => $normalizedEmail,
                 ]);
+            Log::info('response from Abstract API received.', [
+                'response_status' => $response->status(),
+                'response_body' => $response->body(),
+            ]);
         } catch (\Throwable $exception) {
             return $this->handleApiFailure(
                 $shop,
@@ -180,7 +211,11 @@ class OrderEmailVerificationService
             return $this->handleApiFailure($shop, $normalizedEmail, $domain, 'api_error_payload', $payload);
         }
 
-        $isDisposable = $this->extractBoolean($payload, 'is_disposable_email', false);
+        $isDisposable = $this->extractBooleanFromPaths($payload, [
+            'is_disposable_email',
+            'is_disposable',
+            'email_quality.is_disposable',
+        ], false);
         if ($isDisposable) {
             $this->recordBlockedEmail(
                 $shop,
@@ -197,10 +232,14 @@ class OrderEmailVerificationService
                 'domain' => $domain,
             ]);
 
-            throw new RuntimeException(self::TEMPORARY_EMAIL_MESSAGE);
+            throw new RuntimeException($this->temporaryEmailMessage($shop));
         }
 
-        $isValidFormat = $this->extractBoolean($payload, 'is_valid_format', true);
+        $isValidFormat = $this->extractBooleanFromPaths($payload, [
+            'is_valid_format',
+            'is_format_valid',
+            'email_deliverability.is_format_valid',
+        ], true);
         if (! $isValidFormat) {
             $this->recordBlockedEmail(
                 $shop,
@@ -217,7 +256,109 @@ class OrderEmailVerificationService
                 'domain' => $domain,
             ]);
 
-            throw new RuntimeException(self::INVALID_EMAIL_MESSAGE);
+            throw new RuntimeException($this->invalidFormatEmailMessage($shop));
+        }
+
+        $isCatchall = $this->extractBooleanFromPaths($payload, [
+            'is_catchall_email',
+            'is_catchall',
+            'email_quality.is_catchall',
+        ], false);
+        if ($isCatchall) {
+            $this->recordBlockedEmail(
+                $shop,
+                $normalizedEmail,
+                $domain,
+                'abstract_api',
+                'catchall_email',
+                $payload
+            );
+
+            Log::warning('Email verification blocked by Abstract API: catch-all email.', [
+                'shop_id' => $shop->id,
+                'email' => $normalizedEmail,
+                'domain' => $domain,
+            ]);
+
+            throw new RuntimeException($this->temporaryEmailMessage($shop));
+        }
+
+        $deliverability = strtoupper($this->extractStringFromPaths($payload, [
+            'deliverability',
+            'status',
+            'email_deliverability.status',
+        ]) ?? '');
+        $status = strtoupper($this->extractStringFromPaths($payload, [
+            'status_detail',
+            'email_deliverability.status_detail',
+            'email_risk.address_risk_status',
+        ]) ?? '');
+        $qualityScore = $this->extractFloatFromPaths($payload, [
+            'quality_score',
+            'email_quality.score',
+        ]);
+        $isSmtpValid = $this->extractBooleanFromPaths($payload, [
+            'is_smtp_valid',
+            'email_deliverability.is_smtp_valid',
+        ], true);
+        $isMxFound = $this->extractBooleanFromPaths($payload, [
+            'is_mx_found',
+            'email_deliverability.is_mx_valid',
+        ], true);
+        $riskySignals = [];
+
+        if ($deliverability === 'UNDELIVERABLE') {
+            $riskySignals[] = 'deliverability_undeliverable';
+        }
+        if ($deliverability === 'RISKY') {
+            $riskySignals[] = 'deliverability_risky';
+        }
+        if ($status === 'UNDELIVERABLE') {
+            $riskySignals[] = 'status_undeliverable';
+        }
+        if ($status === 'RISKY') {
+            $riskySignals[] = 'status_risky';
+        }
+        if ($qualityScore !== null && $qualityScore < 0.5) {
+            $riskySignals[] = 'quality_score_below_0_5';
+        }
+        if (! $isSmtpValid) {
+            $riskySignals[] = 'smtp_invalid';
+        }
+        if (! $isMxFound) {
+            $riskySignals[] = 'mx_not_found';
+        }
+
+        if (count($riskySignals) >= 4) {
+            $blockedPayload = $payload;
+            $blockedPayload['_risk_assessment'] = [
+                'risky_count' => count($riskySignals),
+                'signals' => $riskySignals,
+                'deliverability' => $deliverability === '' ? null : $deliverability,
+                'status' => $status === '' ? null : $status,
+                'quality_score' => $qualityScore,
+                'is_smtp_valid' => $isSmtpValid,
+                'is_mx_found' => $isMxFound,
+            ];
+
+            $this->recordBlockedEmail(
+                $shop,
+                $normalizedEmail,
+                $domain,
+                'abstract_api',
+                'risky_email',
+                $blockedPayload
+            );
+
+            Log::warning('Email verification blocked by Abstract API: risky email.', [
+                'shop_id' => $shop->id,
+                'email' => $normalizedEmail,
+                'domain' => $domain,
+                'risky_count' => count($riskySignals),
+                'risky_signals' => $riskySignals,
+            ]);
+
+            throw new RuntimeException($this->riskyEmailMessage($shop));
         }
 
         Log::info('Email verification passed by Abstract API.', [
@@ -226,9 +367,13 @@ class OrderEmailVerificationService
             'domain' => $domain,
             'is_disposable_email' => $isDisposable,
             'is_valid_format' => $isValidFormat,
-            'is_catchall_email' => $this->extractBoolean($payload, 'is_catchall_email', false),
-            'is_smtp_valid' => $this->extractBoolean($payload, 'is_smtp_valid', false),
-            'deliverability' => data_get($payload, 'deliverability'),
+            'is_catchall_email' => $isCatchall,
+            'is_smtp_valid' => $isSmtpValid,
+            'is_mx_found' => $isMxFound,
+            'deliverability' => $deliverability === '' ? null : $deliverability,
+            'status' => $status === '' ? null : $status,
+            'quality_score' => $qualityScore,
+            'risky_count' => count($riskySignals),
         ]);
 
         return [
@@ -316,6 +461,15 @@ class OrderEmailVerificationService
             ->exists();
     }
 
+    private function isBlockedMail(Shop $shop, string $normalizedEmail): bool
+    {
+        return BlockedMail::query()
+            ->where('shop_id', $shop->id)
+            ->whereRaw('LOWER(email) = ?', [$normalizedEmail])
+            ->where('is_active', true)
+            ->exists();
+    }
+
     /**
      * @param array<string, mixed>|null $payload
      */
@@ -383,6 +537,201 @@ class OrderEmailVerificationService
         return $default;
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private function extractString(array $payload, string $key): ?string
+    {
+        $value = data_get($payload, $key . '.value', null);
+        if ($value === null) {
+            $value = data_get($payload, $key, null);
+        }
+
+        if ($value === null) {
+            return null;
+        }
+
+        if (is_string($value)) {
+            $normalized = trim($value);
+
+            return $normalized === '' ? null : $normalized;
+        }
+
+        if (is_scalar($value)) {
+            $normalized = trim((string) $value);
+
+            return $normalized === '' ? null : $normalized;
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private function extractFloat(array $payload, string $key): ?float
+    {
+        $value = data_get($payload, $key . '.value', null);
+        if ($value === null) {
+            $value = data_get($payload, $key, null);
+        }
+
+        if (is_int($value) || is_float($value)) {
+            return (float) $value;
+        }
+
+        if (is_string($value)) {
+            $normalized = trim($value);
+            if ($normalized !== '' && is_numeric($normalized)) {
+                return (float) $normalized;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @param array<int, string> $keys
+     */
+    private function extractBooleanFromPaths(array $payload, array $keys, bool $default): bool
+    {
+        foreach ($keys as $key) {
+            $value = $this->extractRawPayloadValue($payload, $key);
+            $parsed = $this->parseBooleanValue($value);
+
+            if ($parsed !== null) {
+                return $parsed;
+            }
+        }
+
+        return $default;
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @param array<int, string> $keys
+     */
+    private function extractStringFromPaths(array $payload, array $keys): ?string
+    {
+        foreach ($keys as $key) {
+            $value = $this->extractRawPayloadValue($payload, $key);
+            $parsed = $this->parseStringValue($value);
+
+            if ($parsed !== null) {
+                return $parsed;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @param array<int, string> $keys
+     */
+    private function extractFloatFromPaths(array $payload, array $keys): ?float
+    {
+        foreach ($keys as $key) {
+            $value = $this->extractRawPayloadValue($payload, $key);
+            $parsed = $this->parseFloatValue($value);
+
+            if ($parsed !== null) {
+                return $parsed;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private function extractRawPayloadValue(array $payload, string $key): mixed
+    {
+        $sentinel = new \stdClass();
+
+        $value = data_get($payload, $key . '.value', $sentinel);
+        if ($value !== $sentinel) {
+            return $value;
+        }
+
+        $value = data_get($payload, $key, $sentinel);
+
+        return $value === $sentinel ? null : $value;
+    }
+
+    private function parseBooleanValue(mixed $value): ?bool
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if (is_bool($value)) {
+            return $value;
+        }
+
+        if (is_int($value) || is_float($value)) {
+            return ((int) $value) === 1;
+        }
+
+        if (is_string($value)) {
+            $normalized = strtolower(trim($value));
+
+            if (in_array($normalized, ['1', 'true', 'yes', 'y'], true)) {
+                return true;
+            }
+
+            if (in_array($normalized, ['0', 'false', 'no', 'n'], true)) {
+                return false;
+            }
+        }
+
+        return null;
+    }
+
+    private function parseStringValue(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if (is_string($value)) {
+            $normalized = trim($value);
+
+            return $normalized === '' ? null : $normalized;
+        }
+
+        if (is_scalar($value)) {
+            $normalized = trim((string) $value);
+
+            return $normalized === '' ? null : $normalized;
+        }
+
+        return null;
+    }
+
+    private function parseFloatValue(mixed $value): ?float
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if (is_int($value) || is_float($value)) {
+            return (float) $value;
+        }
+
+        if (is_string($value)) {
+            $normalized = trim($value);
+
+            if ($normalized !== '' && is_numeric($normalized)) {
+                return (float) $normalized;
+            }
+        }
+
+        return null;
+    }
+
     private function isAbstractEnabled(): bool
     {
         return (bool) config('services.abstract_email.enabled', true);
@@ -409,4 +758,63 @@ class OrderEmailVerificationService
     {
         return strtolower(trim($paymentMode)) === AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE;
     }
+
+    private function temporaryEmailMessage(Shop $shop): string
+    {
+        return $this->resolveValidationMessage(
+            self::VALIDATION_MESSAGE_DISPOSABLE_KEY,
+            $this->resolveShopMessage(
+                $shop,
+                AppSettingKeys::EMAIL_VERIFICATION_DISPOSABLE_MESSAGE,
+                AppSettingKeys::DEFAULT_EMAIL_VERIFICATION_DISPOSABLE_MESSAGE
+            )
+        );
+    }
+
+    private function invalidFormatEmailMessage(Shop $shop): string
+    {
+        return $this->resolveValidationMessage(
+            self::VALIDATION_MESSAGE_INVALID_FORMAT_KEY,
+            $this->resolveShopMessage(
+                $shop,
+                AppSettingKeys::EMAIL_VERIFICATION_INVALID_FORMAT_MESSAGE,
+                AppSettingKeys::DEFAULT_EMAIL_VERIFICATION_INVALID_FORMAT_MESSAGE
+            )
+        );
+    }
+
+    private function riskyEmailMessage(Shop $shop): string
+    {
+        return $this->resolveValidationMessage(
+            self::VALIDATION_MESSAGE_RISKY_KEY,
+            $this->resolveShopMessage(
+                $shop,
+                AppSettingKeys::EMAIL_VERIFICATION_RISKY_MESSAGE,
+                AppSettingKeys::DEFAULT_EMAIL_VERIFICATION_RISKY_MESSAGE
+            )
+        );
+    }
+
+    private function blockedMailAbuseMessage(Shop $shop): string
+    {
+        return $this->resolveValidationMessage(
+            self::VALIDATION_MESSAGE_BLOCKED_MAIL_ABUSE_KEY,
+            'Dit e-mailadres is geblokkeerd wegens herhaald misbruik van ons bestelsysteem. Gebruik een geldig e-mailadres of neem contact op met de winkel.'
+        );
+    }
+
+    private function resolveValidationMessage(string $fieldRule, string $fallback): string
+    {
+        $message = trim((string) $this->validationMessageService->getFieldRuleMessage($fieldRule));
+
+        return $message !== '' ? $message : $fallback;
+    }
+
+    private function resolveShopMessage(Shop $shop, string $key, string $fallback): string
+    {
+        $message = trim((string) $shop->appSettingValue($key, $fallback));
+
+        return $message !== '' ? $message : $fallback;
+    }
+
 }

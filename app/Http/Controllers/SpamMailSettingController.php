@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\AdminShopRouteId;
+use App\Models\BlockedMail;
 use App\Models\BlockedEmailVerification;
 use App\Models\FakeEmailDomain;
 use App\Models\Shop;
@@ -36,6 +37,11 @@ class SpamMailSettingController extends Controller
             ->limit(200)
             ->get();
 
+        $blockedMails = BlockedMail::query()
+            ->where('shop_id', $shop->id)
+            ->orderByDesc('id')
+            ->get();
+
         $shopRouteValue = AdminShopRouteId::encode($shop, Auth::user());
 
         return view('admin.spam-mail-setting.index', compact(
@@ -44,6 +50,7 @@ class SpamMailSettingController extends Controller
             'activeTab',
             'whitelistMails',
             'fakeEmailDomains',
+            'blockedMails',
             'blockedEmailVerifications'
         ));
     }
@@ -129,5 +136,60 @@ class SpamMailSettingController extends Controller
             ])
             ->with('success', 'Blocked domain deleted successfully.');
     }
-}
 
+    public function storeBlockedMail(Request $request, Shop $shop): RedirectResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email:rfc', 'max:255'],
+        ]);
+
+        $normalizedEmail = strtolower(trim((string) $data['email']));
+
+        BlockedMail::query()->updateOrCreate(
+            [
+                'shop_id' => $shop->id,
+                'email' => $normalizedEmail,
+            ],
+            [
+                'is_active' => true,
+            ]
+        );
+
+        return redirect()
+            ->route('admin.shop.spam-mail-setting.index', [
+                AdminShopRouteId::encode($shop, Auth::user()),
+                'tab' => 'blocked-mails',
+            ])
+            ->with('success', 'Blocked mail saved successfully.');
+    }
+
+    public function toggleBlockedMail(Shop $shop, BlockedMail $blockedMail): RedirectResponse
+    {
+        abort_if((int) $blockedMail->shop_id !== (int) $shop->id, 404);
+
+        $blockedMail->update([
+            'is_active' => ! (bool) $blockedMail->is_active,
+        ]);
+
+        return redirect()
+            ->route('admin.shop.spam-mail-setting.index', [
+                AdminShopRouteId::encode($shop, Auth::user()),
+                'tab' => 'blocked-mails',
+            ])
+            ->with('success', 'Blocked mail updated successfully.');
+    }
+
+    public function destroyBlockedMail(Shop $shop, BlockedMail $blockedMail): RedirectResponse
+    {
+        abort_if((int) $blockedMail->shop_id !== (int) $shop->id, 404);
+
+        $blockedMail->delete();
+
+        return redirect()
+            ->route('admin.shop.spam-mail-setting.index', [
+                AdminShopRouteId::encode($shop, Auth::user()),
+                'tab' => 'blocked-mails',
+            ])
+            ->with('success', 'Blocked mail deleted successfully.');
+    }
+}

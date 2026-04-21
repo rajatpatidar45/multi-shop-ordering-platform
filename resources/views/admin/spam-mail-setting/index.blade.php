@@ -118,9 +118,9 @@
                                                     <td>{{ $domain->domain }}</td>
                                                     <td>
                                                         @if($domain->is_active)
-                                                            <span class="badge badge-danger">Active Block</span>
+                                                            <span class="badge badge-success">Active Block</span>
                                                         @else
-                                                            <span class="badge badge-secondary">Inactive</span>
+                                                            <span class="badge badge-danger">Inactive</span>
                                                         @endif
                                                     </td>
                                                     <td>{{ $domain->created_at?->format('d M Y h:i A') ?? '-' }}</td>
@@ -152,8 +152,13 @@
 
                     <div class="tab-pane fade {{ $activeTab === 'blocked-mails' ? 'show active' : '' }}" id="spam-blocked-mails" role="tabpanel">
                         <div class="card">
-                            <div class="card-header">
+                            <div class="card-header d-flex justify-content-between align-items-center">
                                 <h5 class="card-title mb-0">Blocked Mails</h5>
+                                <form method="POST" action="{{ route('admin.shop.spam-mail-setting.blocked-mail.store', [$shopRouteValue, 'tab' => 'blocked-mails']) }}" class="mail-settings-inline-form">
+                                    @csrf
+                                    <input type="email" name="email" class="form-control" placeholder="name@example.com" required>
+                                    <button type="submit" class="btn btn-primary btn-sm">Add</button>
+                                </form>
                             </div>
                             <div class="card-body">
                                 <div class="table-responsive">
@@ -162,25 +167,41 @@
                                             <tr>
                                                 <th>#</th>
                                                 <th>Email</th>
-                                                <th>Domain</th>
-                                                <th>Source</th>
-                                                <th>Reason</th>
-                                                <th>Blocked At</th>
+                                                <th>Status</th>
+                                                <th>Created At</th>
+                                                <th>Actions</th>
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            @forelse($blockedEmailVerifications as $blocked)
+                                            @forelse($blockedMails as $blockedMail)
                                                 <tr>
                                                     <td>{{ $loop->iteration }}</td>
-                                                    <td>{{ $blocked->email }}</td>
-                                                    <td>{{ $blocked->domain ?: '-' }}</td>
-                                                    <td>{{ $blocked->source }}</td>
-                                                    <td>{{ $blocked->reason }}</td>
-                                                    <td>{{ $blocked->created_at?->format('d M Y h:i A') ?? '-' }}</td>
+                                                    <td>{{ $blockedMail->email }}</td>
+                                                    <td>
+                                                        @if($blockedMail->is_active)
+                                                            <span class="badge badge-success">Active Block</span>
+                                                        @else
+                                                            <span class="badge badge-danger">Inactive</span>
+                                                        @endif
+                                                    </td>
+                                                    <td>{{ $blockedMail->created_at?->format('d M Y h:i A') ?? '-' }}</td>
+                                                    <td class="d-flex" style="gap: 8px;">
+                                                        <form method="POST" action="{{ route('admin.shop.spam-mail-setting.blocked-mail.toggle', [$shopRouteValue, $blockedMail, 'tab' => 'blocked-mails']) }}">
+                                                            @csrf
+                                                            <button type="submit" class="btn btn-sm btn-warning">
+                                                                {{ $blockedMail->is_active ? 'Deactivate' : 'Activate' }}
+                                                            </button>
+                                                        </form>
+                                                        <form method="POST" action="{{ route('admin.shop.spam-mail-setting.blocked-mail.delete', [$shopRouteValue, $blockedMail, 'tab' => 'blocked-mails']) }}">
+                                                            @csrf
+                                                            @method('DELETE')
+                                                            <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                                                        </form>
+                                                    </td>
                                                 </tr>
                                             @empty
                                                 <tr>
-                                                    <td colspan="6" class="text-center">No blocked mails found for this shop.</td>
+                                                    <td colspan="4" class="text-center">No blocked mails found for this shop.</td>
                                                 </tr>
                                             @endforelse
                                         </tbody>
@@ -232,4 +253,3 @@
         });
     </script>
 @endsection
-
