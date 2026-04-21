@@ -2,7 +2,13 @@ import { useEffect, useState } from "react";
 import { ChevronDownIcon, CloseIcon, PlusIcon } from "./icons";
 import { showToast } from "./Toaster";
 
-export default function BasketCard({ product, onAddToCart, isSelected, selectionNumber }) {
+export default function BasketCard({
+  product,
+  onAddToCart,
+  isSelected,
+  selectionNumber,
+  isDateExpired = false,
+}) {
   const [showContents, setShowContents] = useState(false);
   const [isImagePreviewOpen, setIsImagePreviewOpen] = useState(false);
   const isRentProduct = String(product?.productType ?? product?.product_type ?? "sale").toLowerCase() === "rent";
@@ -10,6 +16,7 @@ export default function BasketCard({ product, onAddToCart, isSelected, selection
   const selectedCount = Number.isFinite(Number(selectionNumber)) ? Number(selectionNumber) : 0;
   const isOutOfStock = isRentProduct && (!Number.isFinite(stockQuantity) || stockQuantity < 1);
   const isAtStockLimit = isRentProduct && stockQuantity > 0 && selectedCount >= stockQuantity;
+  const isUnavailable = isOutOfStock || isAtStockLimit || isDateExpired;
 
   useEffect(() => {
     if (!isImagePreviewOpen) {
@@ -31,8 +38,13 @@ export default function BasketCard({ product, onAddToCart, isSelected, selection
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [isImagePreviewOpen]);
-  
+
   const handleAdd = () => {
+    if (isDateExpired) {
+      showToast("Niet beschikbaar: datum verlopen", "error");
+      return;
+    }
+
     if (isOutOfStock) {
       showToast("Niet beschikbaar: geen verhuurvoorraad");
       return;
@@ -47,7 +59,11 @@ export default function BasketCard({ product, onAddToCart, isSelected, selection
   };
   
   return (
-    <div className={`relative text-left h-full rounded-xl border-2 p-5 transition-all duration-200 border-primary-40 flex flex-col ${isSelected ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card hover:border-primary/40"}`}>
+    <div
+      className={`relative text-left h-full rounded-xl border-2 p-5 transition-all duration-200 border-primary-40 flex flex-col ${
+        isSelected ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card hover:border-primary/40"
+      }`}
+    >
       {isSelected && selectionNumber && (
         <div className="absolute top-3 right-3 bg-primary rounded-full w-6 h-6 flex items-center justify-center z-10">
           <span className="text-xs font-bold">{selectionNumber}</span>
@@ -81,13 +97,14 @@ export default function BasketCard({ product, onAddToCart, isSelected, selection
         </span>
       ) : null}
       <p className="text-muted-foreground text-sm mb-3">{product.description}</p>
-      <div 
+      <button
+        type="button"
         onClick={() => setShowContents(!showContents)}
         className="flex items-center gap-1 text-sm font-semibold text-primary cursor-pointer hover:underline"
       >
         Inhoud
         <ChevronDownIcon className={`w-4 h-4 transition-transform duration-300 ${showContents ? "rotate-180" : ""}`} />
-      </div>
+      </button>
       {showContents && product.contents && (
         <ul className="space-y-1 mt-2">
           {product.contents.map((item, index) => (
@@ -104,19 +121,19 @@ export default function BasketCard({ product, onAddToCart, isSelected, selection
         type="button"
         onClick={ () => {
           handleAdd();
-          if (!isOutOfStock && !isAtStockLimit) {
+          if (!isUnavailable) {
             showToast("Mand toegevoegd aan bestelling");
           }
         }}
-        disabled={isOutOfStock || isAtStockLimit}
+        disabled={isUnavailable}
         className={`mt-3 w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-sm font-semibold transition ${
-          isOutOfStock || isAtStockLimit
+          isUnavailable
             ? "bg-gray-300 text-gray-600 cursor-not-allowed"
             : "bg-primary hover:opacity-90"
         }`}
       >
-        <PlusIcon className="w-4 h-4" />
-        {isOutOfStock ? "Niet beschikbaar" : isAtStockLimit ? "Vol" : "Toevoegen"}
+        {!isDateExpired ? <PlusIcon className="w-4 h-4" /> : null}
+        {isDateExpired ? "Verlopen" : isOutOfStock ? "Niet beschikbaar" : isAtStockLimit ? "Vol" : "Toevoegen"}
       </button>
       {isImagePreviewOpen && (
         <div
