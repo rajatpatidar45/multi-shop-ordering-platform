@@ -464,7 +464,6 @@ class OrderEmailVerificationService
     private function isBlockedMail(Shop $shop, string $normalizedEmail): bool
     {
         return BlockedMail::query()
-            ->where('shop_id', $shop->id)
             ->whereRaw('LOWER(email) = ?', [$normalizedEmail])
             ->where('is_active', true)
             ->exists();
