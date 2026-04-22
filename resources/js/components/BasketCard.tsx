@@ -88,7 +88,8 @@ export default function BasketCard({
       <p className="text-xl font-extrabold text-secondary mb-2">vanaf {product.priceLabel}</p>
       {isRentProduct ? (
         <span className="inline-block text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full mb-2">
-          Rent product{stockQuantity > 0 ? ` - Stock: ${stockQuantity}` : ""}
+          {/* Rent product{stockQuantity > 0 ? ` - Stock: ${stockQuantity}` : ""} */}
+          Rent product
         </span>
       ) : null}
       {product.pickupWindow ? (
