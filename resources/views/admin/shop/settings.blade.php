@@ -228,7 +228,7 @@
 
                                                         <div class="col-sm-12 col-lg-6 col-md-6">
                                                             <div class="form-group">
-                                                                <label for="button_font_color" class="form-label">Font Color</label>
+                                                                <label for="button_font_color" class="form-label">Button Font Color</label>
                                                                 <div class="d-flex align-items-center">
                                                                     <input type="color"
                                                                         class="form-control p-1 mr-2"
