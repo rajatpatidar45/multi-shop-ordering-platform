@@ -336,12 +336,13 @@ const HomePage = () => {
   const heroDescription = shopData?.hero_description;
   const heroButtonText = shopData?.hero_button_text;
   const accentColor = shopData?.accent_color;
+  const buttonFontColor = shopData?.button_font_color;
   const paymentModes = useMemo(() => normalizePaymentModes(shopData?.payment_modes), [shopData?.payment_modes]);
   const currentYear = new Date().getFullYear();
 
   useEffect(() => {
-    applyAccentTheme(accentColor);
-  }, [accentColor]);
+    applyAccentTheme(accentColor, buttonFontColor);
+  }, [accentColor, buttonFontColor]);
 
   const orderTabs = useMemo(() => {
     const categories = Array.isArray(shopData?.categories) ? shopData.categories : [];
