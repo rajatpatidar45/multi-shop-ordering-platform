@@ -937,7 +937,7 @@ const HomePage = () => {
       <footer className="py-6 border-t border-border bg-background">
         <div className="container mx-auto px-6">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p className="text-sm text-muted-foreground">© {currentYear} {shopName} - Cadeaumanden</p>
+            <p className="text-sm text-muted-foreground">© {currentYear} {shopName}</p>
             <div className="flex gap-4 text-sm">
               <Link to="/privacy" className="text-muted-foreground hover:text-foreground transition">
                 Privacy
