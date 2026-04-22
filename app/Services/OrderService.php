@@ -67,6 +67,7 @@ class OrderService
             $pickupDate = $pickupDate === '' ? null : $pickupDate;
             $pickupTime = $pickupTime === '' ? null : $pickupTime;
             $pickupInfo = $pickupInfo === '' ? null : $pickupInfo;
+            $normalizedPickupDate = $this->normalizePickupDate($pickupDate);
             $rentStartDate = $rentStartDate === '' ? null : $rentStartDate;
             $rentEndDate = $rentEndDate === '' ? null : $rentEndDate;
             $normalizedRentPeriod = $this->normalizeRentalPeriod($rentStartDate, $rentEndDate);
@@ -79,6 +80,7 @@ class OrderService
             $preparedOrderItems = $this->prepareOrderItems(
                 $shop,
                 (array) ($payload['items'] ?? []),
+                $normalizedPickupDate,
                 $normalizedRentPeriod['start'],
                 $normalizedRentPeriod['end']
             );
@@ -626,6 +628,7 @@ class OrderService
     private function prepareOrderItems(
         Shop $shop,
         array $items,
+        ?Carbon $pickupDate,
         ?Carbon $rentStartDate,
         ?Carbon $rentEndDate
     ): array {
@@ -651,12 +654,15 @@ class OrderService
                     throw new RuntimeException('Rental start date and end date are required for rent products.');
                 }
 
+                $this->assertRentPeriodAvailableForProduct($product, $rentStartDate, $rentEndDate);
+
                 $itemRentStartDate = $rentStartDate->toDateString();
                 $itemRentEndDate = $rentEndDate->toDateString();
                 $requestedRentalQuantities[$product->id] = ($requestedRentalQuantities[$product->id] ?? 0) + $quantity;
                 $rentalProducts[$product->id] = $product;
             } else {
                 $hasSaleItems = true;
+                $this->assertPickupDateAvailableForProduct($product, $pickupDate);
             }
 
             $preparedItems[] = [
@@ -691,6 +697,134 @@ class OrderService
             'items' => $preparedItems,
             'has_sale_items' => $hasSaleItems,
             'has_rent_items' => $hasRentItems,
+        ];
+    }
+
+    private function normalizePickupDate(?string $pickupDate): ?Carbon
+    {
+        if ($pickupDate === null) {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($pickupDate)->startOfDay();
+        } catch (\Throwable) {
+            throw new RuntimeException('Invalid pickup date. Please select a valid date.');
+        }
+    }
+
+    private function assertPickupDateAvailableForProduct(Product $product, ?Carbon $pickupDate): void
+    {
+        if (! $pickupDate) {
+            return;
+        }
+
+        $pickupWindow = $this->normalizeProductPickupWindow($product);
+        if (! $pickupWindow) {
+            return;
+        }
+
+        $windowStart = $pickupWindow['start'];
+        $windowEnd = $pickupWindow['end'];
+        $minimumPickupDate = $windowStart->copy()->addDays(2);
+        $startLabel = $windowStart->toDateString();
+        $endLabel = $windowEnd->toDateString();
+        $minimumLabel = $minimumPickupDate->toDateString();
+
+        if ($minimumPickupDate->gt($windowEnd)) {
+            throw new RuntimeException(
+                "No valid pickup date is available for '{$product->name}' in its configured window ({$startLabel} to {$endLabel})."
+            );
+        }
+
+        if ($pickupDate->lt($minimumPickupDate)) {
+            if ($minimumLabel === $endLabel) {
+                throw new RuntimeException(
+                    "Selected pickup date is not available for {$product->name}."
+                );
+            }
+
+            throw new RuntimeException(
+                "Selected pickup date is not available for {$product->name}."
+            );
+        }
+
+        if ($pickupDate->lt($windowStart) || $pickupDate->gt($windowEnd)) {
+            if ($startLabel === $endLabel) {
+                throw new RuntimeException(
+                    "Selected pickup date is not available for {$product->name}."
+                );
+            }
+
+            throw new RuntimeException(
+                "Selected pickup date is not available for {$product->name}."
+            );
+        }
+    }
+
+    private function assertRentPeriodAvailableForProduct(Product $product, Carbon $rentStartDate, Carbon $rentEndDate): void
+    {
+        $pickupWindow = $this->normalizeProductPickupWindow($product);
+        if (! $pickupWindow) {
+            return;
+        }
+
+        $windowStart = $pickupWindow['start'];
+        $windowEnd = $pickupWindow['end'];
+        if ($rentStartDate->lt($windowStart) || $rentEndDate->gt($windowEnd)) {
+            $startLabel = $windowStart->toDateString();
+            $endLabel = $windowEnd->toDateString();
+
+            if ($startLabel === $endLabel) {
+                throw new RuntimeException(
+                    "Selected rental period is not available for '{$product->name}'. Please choose {$startLabel}."
+                );
+            }
+
+            throw new RuntimeException(
+                "Selected rental period is not available for '{$product->name}'"
+            );
+        }
+    }
+
+    /**
+     * @return array{start: Carbon, end: Carbon}|null
+     */
+    private function normalizeProductPickupWindow(Product $product): ?array
+    {
+        $startRaw = trim((string) ($product->pickup_start_date ?? ''));
+        $endRaw = trim((string) ($product->pickup_end_date ?? ''));
+
+        if ($startRaw === '' && $endRaw === '') {
+            return null;
+        }
+
+        try {
+            $start = $startRaw !== '' ? Carbon::parse($startRaw)->startOfDay() : null;
+            $end = $endRaw !== '' ? Carbon::parse($endRaw)->startOfDay() : null;
+        } catch (\Throwable) {
+            throw new RuntimeException("Product '{$product->name}' has invalid pickup date configuration.");
+        }
+
+        if (! $start && ! $end) {
+            return null;
+        }
+
+        if (! $start) {
+            $start = $end->copy();
+        }
+
+        if (! $end) {
+            $end = $start->copy();
+        }
+
+        if ($start->gt($end)) {
+            [$start, $end] = [$end, $start];
+        }
+
+        return [
+            'start' => $start,
+            'end' => $end,
         ];
     }
 
