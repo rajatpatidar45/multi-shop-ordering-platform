@@ -110,6 +110,20 @@ class Shop extends Model
         return $value;
     }
 
+        public function buttonFontColor(): string
+    {
+        $value = strtoupper((string) $this->appSettingValue(
+            AppSettingKeys::BUTTON_FONT_COLOR,
+            AppSettingKeys::DEFAULT_BUTTON_FONT_COLOR
+        ));
+
+        if (!preg_match('/^#[0-9A-F]{6}$/', $value)) {
+            return AppSettingKeys::DEFAULT_BUTTON_FONT_COLOR;
+        }
+
+        return $value;
+    }
+
     public function shopAccessType(): string
     {
         $value = strtolower((string) $this->appSettingValue(

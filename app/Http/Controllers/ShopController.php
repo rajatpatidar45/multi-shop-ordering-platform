@@ -71,7 +71,9 @@ class ShopController extends Controller
         $formAction = route('admin.shop.settings.update', AdminShopRouteId::encode($shop, Auth::user()));
         $pickupLeadDays = $shop->pickupLeadDays();
         $accentColor = $shop->accentColor();
+        $buttonFontColor = $shop->buttonFontColor();
         $defaultAccentColor = AppSettingKeys::DEFAULT_ACCENT_COLOR;
+        $defaultButtonFontColor = AppSettingKeys::DEFAULT_BUTTON_FONT_COLOR;
         $shopAccessType = $shop->shopAccessType();
         $storedShopAccessPass = $shop->accessPass();
         $hasShopAccessPass = $storedShopAccessPass !== null;
@@ -101,7 +103,7 @@ class ShopController extends Controller
         $seoFaviconUrl = $shop->seoFaviconUrl();
         $seoOgImageUrl = $shop->seoOgImageUrl();
 
-        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor', 'defaultAccentColor', 'shopAccessType', 'shopAccessPassValue', 'hasShopAccessPass', 'shopAccessPassNeedsReset', 'paymentModes', 'stripePublishableKey', 'hasStripeSecretKey', 'stripeSecretKeyMasked', 'stripeBackgroundColor', 'stripeButtonColor', 'stripeDisplayName', 'stripeIconUrl', 'stripeLogoUrl', 'stripePreferLogoOverIcon', 'stripeCheckoutExpiresMinutes', 'hasStripeWebhookSecret', 'stripeWebhookSecretMasked', 'defaultStripeBackgroundColor', 'seoMetaTitle', 'seoMetaDescription', 'seoMetaKeywords', 'seoFaviconUrl', 'seoOgImageUrl'));
+        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor', 'buttonFontColor', 'defaultAccentColor', 'defaultButtonFontColor', 'shopAccessType', 'shopAccessPassValue', 'hasShopAccessPass', 'shopAccessPassNeedsReset', 'paymentModes', 'stripePublishableKey', 'hasStripeSecretKey', 'stripeSecretKeyMasked', 'stripeBackgroundColor', 'stripeButtonColor', 'stripeDisplayName', 'stripeIconUrl', 'stripeLogoUrl', 'stripePreferLogoOverIcon', 'stripeCheckoutExpiresMinutes', 'hasStripeWebhookSecret', 'stripeWebhookSecretMasked', 'defaultStripeBackgroundColor', 'seoMetaTitle', 'seoMetaDescription', 'seoMetaKeywords', 'seoFaviconUrl', 'seoOgImageUrl'));
     }
 
     public function update(UpdateShopRequest $request, Shop $shop): RedirectResponse
@@ -120,6 +122,7 @@ class ShopController extends Controller
         $data = $request->validated();
         $pickupLeadDays = (int) ($data['pickup_lead_days'] ?? AppSettingKeys::DEFAULT_PICKUP_LEAD_DAYS);
         $accentColor = strtoupper((string) ($data['accent_color'] ?? AppSettingKeys::DEFAULT_ACCENT_COLOR));
+        $buttonFontColor = strtoupper((string) ($data['button_font_color'] ?? AppSettingKeys::DEFAULT_BUTTON_FONT_COLOR));
         $shopAccessType = strtolower((string) ($data['shop_access_type'] ?? AppSettingKeys::DEFAULT_SHOP_ACCESS_TYPE));
         $shopAccessPass = trim((string) ($data['shop_access_pass'] ?? ''));
         $rawPaymentModes = $data['payment_modes'] ?? [];
@@ -171,11 +174,17 @@ class ShopController extends Controller
         if (! preg_match('/^#[0-9A-F]{6}$/', $stripeButtonColor)) {
             $stripeButtonColor = $accentColor;
         }
+
+        if (! preg_match('/^#[0-9A-F]{6}$/', $buttonFontColor)) {
+            $buttonFontColor = AppSettingKeys::DEFAULT_BUTTON_FONT_COLOR;
+        }
+
         $stripeCheckoutExpiresMinutes = max(30, min(1440, $stripeCheckoutExpiresMinutes));
 
         unset(
             $data['pickup_lead_days'],
             $data['accent_color'],
+            $data['button_font_color'],
             $data['shop_access_type'],
             $data['shop_access_pass'],
             $data['payment_mode'],
@@ -247,6 +256,16 @@ class ShopController extends Controller
             ],
             [
                 'value' => $accentColor,
+            ]
+        );
+
+        AppSetting::query()->updateOrCreate(
+            [
+                'shop_id' => $shop->id,
+                'key' => AppSettingKeys::BUTTON_FONT_COLOR,
+            ],
+            [
+                'value' => $buttonFontColor,
             ]
         );
 

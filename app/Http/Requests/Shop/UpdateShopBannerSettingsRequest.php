@@ -47,6 +47,7 @@ class UpdateShopBannerSettingsRequest extends FormRequest
             ],
             'pickup_lead_days' => 'required|integer|min:0|max:60',
             'accent_color' => ['required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'button_font_color' => ['required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'shop_access_type' => 'required|in:public,restricted',
             'shop_access_pass' => 'nullable|digits:4',
             'payment_modes' => 'required|array|min:1',

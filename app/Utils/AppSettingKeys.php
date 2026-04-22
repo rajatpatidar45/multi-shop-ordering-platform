@@ -6,6 +6,7 @@ class AppSettingKeys
 {
     public const PICKUP_LEAD_DAYS = 'pickup_lead_days';
     public const ACCENT_COLOR = 'accent_color';
+    public const BUTTON_FONT_COLOR = 'button_font_color';
     public const SHOP_ACCESS_TYPE = 'shop_access_type';
     public const SHOP_ACCESS_PASS_HASH = 'shop_access_pass_hash';
     public const SHOP_PAYMENT_MODE = 'shop_payment_mode';
@@ -27,6 +28,7 @@ class AppSettingKeys
 
     public const DEFAULT_PICKUP_LEAD_DAYS = 3;
     public const DEFAULT_ACCENT_COLOR = '#FFC61A';
+    public const DEFAULT_BUTTON_FONT_COLOR = '#000000';
     public const SHOP_ACCESS_PUBLIC = 'public';
     public const SHOP_ACCESS_RESTRICTED = 'restricted';
     public const DEFAULT_SHOP_ACCESS_TYPE = self::SHOP_ACCESS_PUBLIC;
