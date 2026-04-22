@@ -175,7 +175,7 @@
                                                                             @error('shop_access_type')<span class="error">{{ $message }}</span>@enderror
                                                                         </div>
                                                                 </div>
-                                                                <div class="col-lg-4">
+                                                                <div class="col-lg-4" id="shop_access_pass_wrap">
                                                                         <div class="form-group">
                                                                             <label for="shop_access_pass" class="form-label">Shop Passcode</label>
                                                                             <input type="text"
@@ -198,7 +198,6 @@
                                                                             @error('shop_access_pass')<span class="error">{{ $message }}</span>@enderror
                                                                         </div>
                                                                 </div>
-
                                                             </div>
                                                         </div>
 
@@ -226,9 +225,7 @@
                                                                 @error('accent_color')<span class="error">{{ $message }}</span>@enderror
                                                             </div>
                                                         </div>
-                                                        
 
-                                                        
                                                         <div class="col-sm-12 col-lg-6 col-md-6">
                                                             <div class="form-group">
                                                                 <label for="button_font_color" class="form-label">Font Color</label>
@@ -253,12 +250,7 @@
                                                                 @error('button_font_color')<span class="error">{{ $message }}</span>@enderror
                                                             </div>
                                                         </div>
-
-
-
-
-
-                                                            @php
+                                                         @php
                                                                 $selectedPaymentModes = old('payment_modes', $paymentModes ?? ['normal']);
                                                                 $selectedPaymentModes = is_array($selectedPaymentModes) ? $selectedPaymentModes : ['normal'];
                                                             @endphp
