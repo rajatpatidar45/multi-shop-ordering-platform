@@ -390,14 +390,7 @@ const HomePage = () => {
     pickupDate: "",
     note: "",
   });
-  const pickupLeadDays = useMemo(() => {
-    const parsed = Number.parseInt(String(shopData?.pickup_lead_days ?? ""), 10);
-    if (Number.isNaN(parsed) || parsed < 0) {
-      return 3;
-    }
-
-    return parsed;
-  }, [shopData?.pickup_lead_days]);
+  const pickupLeadDays = 2;
   const todayDate = useMemo(() => startOfLocalDay(new Date()), []);
   const minimumPickupDate = useMemo(() => addDays(todayDate, pickupLeadDays), [todayDate, pickupLeadDays]);
   const hasRentItems = useMemo(
@@ -801,11 +794,19 @@ const HomePage = () => {
     return true;
   };
   const isRentDateSelectable = (date) => {
+    const day = startOfLocalDay(date);
+    if (day.getTime() === todayDate.getTime()) {
+      if (rentDateAvailability.allowedEndDate && day > rentDateAvailability.allowedEndDate) {
+        return false;
+      }
+
+      return true;
+    }
+
     if (!rentDateAvailability.hasSelectableDates) {
       return false;
     }
 
-    const day = startOfLocalDay(date);
     if (day < rentDateAvailability.allowedStartDate) {
       return false;
     }

@@ -354,7 +354,9 @@ function OrderCartItemCard({
 	              role={isRadio ? "radio" : "checkbox"}
 	              aria-checked={isChecked}
 	              onClick={handleChoiceClick}
-	              className={`peer h-4 w-4 shrink-0 border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=checked]:text-primary-foreground ${
+	              className={`peer h-4 w-4 shrink-0 border ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+	                isChecked ? "border-input" : "border-primary"
+	              } ${
 	                isRadio ? "rounded-full" : "rounded"
 	              }`}
 	            >
@@ -374,7 +376,7 @@ function OrderCartItemCard({
                     strokeWidth="2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    className="h-3 w-3 text-black"
+                    className="h-3 w-3"
                   >
                     <path d="M20 6 9 17l-5-5" />
                   </svg>
@@ -1414,7 +1416,7 @@ const OrderCheckoutForm = ({
                                               ? "bg-accent text-black text-muted-foreground opacity-40 cursor-not-allowed "
                                               : isDisabled
                                               ? "text-muted-foreground opacity-40 cursor-not-allowed hover:bg-transparent"
-                                              : "hover:bg-accent"
+                                              : "hover:bg-primary hover:opacity-90"
                                           }`}
                                         >
                                           {cell.date.getDate()}
@@ -1610,12 +1612,12 @@ const OrderCheckoutForm = ({
                                             cell.isCurrentMonth ? "text-foreground" : "text-muted-foreground opacity-50"
                                           } ${
                                             isSelected
-                                              ? "bg-primary text-black"
-                                              : isToday
-                                              ? "bg-accent text-black text-muted-foreground opacity-40 cursor-not-allowed "
+                                              ? "bg-primary"
                                               : isDisabled
                                               ? "text-muted-foreground opacity-40 cursor-not-allowed hover:bg-transparent"
-                                              : "hover:bg-accent"
+                                              : isToday
+                                              ? "bg-primary"
+                                              : "hover:bg-primary hover:opacity-90"
                                           }`}
                                         >
                                           {cell.date.getDate()}
@@ -1734,12 +1736,12 @@ const OrderCheckoutForm = ({
                                             cell.isCurrentMonth ? "text-foreground" : "text-muted-foreground opacity-50"
                                           } ${
                                             isSelected
-                                              ? "bg-primary text-black"
-                                              : isToday
-                                              ? "bg-accent text-black text-muted-foreground opacity-40 cursor-not-allowed "
+                                              ? "bg-primary "
                                               : isDisabled
                                               ? "text-muted-foreground opacity-40 cursor-not-allowed hover:bg-transparent"
-                                              : "hover:bg-accent"
+                                              : isToday
+                                              ? "bg-primary"
+                                              : "hover:bg-primary hover:opacity-90"
                                           }`}
                                         >
                                           {cell.date.getDate()}
@@ -1803,13 +1805,15 @@ const OrderCheckoutForm = ({
                         isChecked ? "border-primary bg-primary/5 shadow-sm" : "border-border hover:border-primary/30"
                       }`}
                     >
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={isChecked}
-                        onClick={() => setSelectedPaymentMode(option.value)}
-                        className="peer h-4 w-4 shrink-0 border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-full"
-                      >
+	                      <button
+	                        type="button"
+	                        role="radio"
+	                        aria-checked={isChecked}
+	                        onClick={() => setSelectedPaymentMode(option.value)}
+	                        className={`peer h-4 w-4 shrink-0 border ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-full ${
+	                          isChecked ? "border-primary" : "border-input"
+	                        }`}
+	                      >
                         {isChecked && (
                           <span className="flex h-4 w-4 items-center bg-primary justify-center text-current pointer-events-none rounded-full">
                             <svg
@@ -1822,7 +1826,7 @@ const OrderCheckoutForm = ({
                               strokeWidth="2"
                               strokeLinecap="round"
                               strokeLinejoin="round"
-                              className="h-3 w-3 text-black"
+                              className="h-3 w-3 "
                             >
                               <path d="M20 6 9 17l-5-5" />
                             </svg>
