@@ -12,6 +12,7 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ShopAccessController;
 use App\Http\Controllers\ShopMailTemplateController;
+use App\Http\Controllers\SpamMailSettingController;
 use App\Http\Controllers\ShopLegalPageController;
 use App\Http\Controllers\ValidationMessageController;
 use Illuminate\Support\Facades\Auth;
@@ -221,6 +222,18 @@ Route::domain(config('domains.admin'))
                     Route::post('/{template}/update-builder', [ShopMailTemplateController::class, 'updateBuilder'])->name('admin.mail-template.update-builder');
                     Route::get('/{template}/preview', [ShopMailTemplateController::class, 'preview'])->name('admin.mail-template.preview');
                     Route::delete('/{template}/delete', [ShopMailTemplateController::class, 'destroy'])->name('admin.mail-template.delete');
+                });
+
+                Route::prefix('spam-mail-settings')->middleware('super.admin')->group(function () {
+                    Route::get('/', [SpamMailSettingController::class, 'index'])->name('admin.shop.spam-mail-setting.index');
+                    Route::post('/whitelist/store', [SpamMailSettingController::class, 'storeWhitelist'])->name('admin.shop.spam-mail-setting.whitelist.store');
+                    Route::delete('/whitelist/{whitelistMail}/delete', [SpamMailSettingController::class, 'destroyWhitelist'])->name('admin.shop.spam-mail-setting.whitelist.delete');
+                    Route::post('/blocked-domains/store', [SpamMailSettingController::class, 'storeBlockedDomain'])->name('admin.shop.spam-mail-setting.blocked-domain.store');
+                    Route::post('/blocked-domains/{fakeEmailDomain}/toggle', [SpamMailSettingController::class, 'toggleBlockedDomain'])->name('admin.shop.spam-mail-setting.blocked-domain.toggle');
+                    Route::delete('/blocked-domains/{fakeEmailDomain}/delete', [SpamMailSettingController::class, 'destroyBlockedDomain'])->name('admin.shop.spam-mail-setting.blocked-domain.delete');
+                    Route::post('/blocked-mails/store', [SpamMailSettingController::class, 'storeBlockedMail'])->name('admin.shop.spam-mail-setting.blocked-mail.store');
+                    Route::post('/blocked-mails/{blockedMail}/toggle', [SpamMailSettingController::class, 'toggleBlockedMail'])->name('admin.shop.spam-mail-setting.blocked-mail.toggle');
+                    Route::delete('/blocked-mails/{blockedMail}/delete', [SpamMailSettingController::class, 'destroyBlockedMail'])->name('admin.shop.spam-mail-setting.blocked-mail.delete');
                 });
             });
             

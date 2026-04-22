@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(ValidationMessageSeeder::class);
+        $this->call(EmailVerificationMessageSettingSeeder::class);
 
         $users = [
             [

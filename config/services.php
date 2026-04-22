@@ -52,4 +52,12 @@ return [
         'enabled' => env('ORDER_ABUSE_ENABLED', env('ORDER_ABUSE_ALERT_ENABLED', true)),
     ],
 
+    'abstract_email' => [
+        'enabled' => env('ABSTRACT_EMAIL_ENABLED', true),
+        'api_key' => env('ABSTRACT_EMAIL_API_KEY'),
+        'endpoint' => env('ABSTRACT_EMAIL_ENDPOINT', 'https://emailvalidation.abstractapi.com/v1/'),
+        'timeout' => env('ABSTRACT_EMAIL_TIMEOUT', 8),
+        'fail_open' => env('ABSTRACT_EMAIL_FAIL_OPEN', true),
+    ],
+
 ];

@@ -25,6 +25,9 @@ class AppSettingKeys
     public const SHOP_SEO_META_KEYWORDS = 'shop_seo_meta_keywords';
     public const SHOP_SEO_FAVICON_PATH = 'shop_seo_favicon_path';
     public const SHOP_SEO_OG_IMAGE_PATH = 'shop_seo_og_image_path';
+    public const EMAIL_VERIFICATION_DISPOSABLE_MESSAGE = 'email_verification_disposable_message';
+    public const EMAIL_VERIFICATION_INVALID_FORMAT_MESSAGE = 'email_verification_invalid_format_message';
+    public const EMAIL_VERIFICATION_RISKY_MESSAGE = 'email_verification_risky_message';
 
     public const DEFAULT_PICKUP_LEAD_DAYS = 3;
     public const DEFAULT_ACCENT_COLOR = '#FFC61A';
@@ -39,4 +42,7 @@ class AppSettingKeys
     public const DEFAULT_STRIPE_BACKGROUND_COLOR = '#FFFFFF';
     public const DEFAULT_SHOP_STRIPE_PREFER_LOGO_OVER_ICON = true;
     public const DEFAULT_STRIPE_CHECKOUT_EXPIRES_MINUTES = 30;
+    public const DEFAULT_EMAIL_VERIFICATION_DISPOSABLE_MESSAGE = 'Temporary or disposable email addresses are not allowed.';
+    public const DEFAULT_EMAIL_VERIFICATION_INVALID_FORMAT_MESSAGE = 'Please enter a valid email address.';
+    public const DEFAULT_EMAIL_VERIFICATION_RISKY_MESSAGE = 'Please enter a valid non-risky email address.';
 }

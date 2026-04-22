@@ -5,7 +5,8 @@
 
         $currentRouteName = request()->route()?->getName() ?? '';
         $currentUser = auth()->user();
-        $routeShop = request()->route('shop');
+        $isShopContextRoute = str_starts_with($currentRouteName, 'admin.shop.');
+        $routeShop = $isShopContextRoute ? request()->route('shop') : null;
         $currentShop = $routeShop instanceof \App\Models\Shop
             ? $routeShop
             : ($currentUser?->role === Constants::USER_TYPE_SHOP_ADMIN ? $currentUser?->shop : null);
@@ -41,6 +42,34 @@
         $mailTemplateRoute = $currentShop
             ? route('admin.mail-template.index', $shopRouteValue)
             : '#';
+        $spamMailSettingRoute = '#';
+        if ($currentUser?->role === Constants::USER_TYPE_SUPER_ADMIN) {
+            $spamSettingsShop = $currentShop;
+
+            if (! $spamSettingsShop) {
+                $requestedShopId = (int) request()->integer('shop_id');
+                if ($requestedShopId > 0) {
+                    $spamSettingsShop = \App\Models\Shop::query()
+                        ->where('id', $requestedShopId)
+                        ->where('is_active', true)
+                        ->first();
+                }
+            }
+
+            if (! $spamSettingsShop) {
+                $spamSettingsShop = \App\Models\Shop::query()
+                    ->where('is_active', true)
+                    ->orderBy('id')
+                    ->first();
+            }
+
+            if ($spamSettingsShop) {
+                $spamMailSettingRoute = route(
+                    'admin.shop.spam-mail-setting.index',
+                    AdminShopRouteId::encode($spamSettingsShop, $currentUser)
+                );
+            }
+        }
     @endphp
 
     <a href="{{ $dashboardRoute }}" class="brand-link" style="text-decoration: none;">
@@ -64,6 +93,7 @@
                         'legalPageRoute' => $legalPageRoute,
                         'settingsRoute' => $settingsRoute,
                         'mailTemplateRoute' => $mailTemplateRoute,
+                        'spamMailSettingRoute' => $spamMailSettingRoute,
                         'selectedShopId' => $selectedShopId,
                     ])
                 @elseif($currentUser?->role === Constants::USER_TYPE_SHOP_ADMIN)

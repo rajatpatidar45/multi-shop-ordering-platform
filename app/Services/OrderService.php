@@ -29,7 +29,8 @@ class OrderService
         private readonly OrderRepositoryInterface $orderRepository,
         private readonly OrderItemRepositoryInterface $orderItemRepository,
         private readonly OrderMailService $orderMailService,
-        private readonly AbuseUserEmailService $abuseUserEmailService
+        private readonly AbuseUserEmailService $abuseUserEmailService,
+        private readonly OrderEmailVerificationService $orderEmailVerificationService
     ) {
     }
 
@@ -52,9 +53,17 @@ class OrderService
                 throw new RuntimeException('De gekozen betaalmethode is niet ingeschakeld voor deze winkel.');
             }
 
-            $this->abuseUserEmailService->assertEmailAllowedForOrder(
+            $emailVerification = $this->orderEmailVerificationService->verifyForOrder(
                 $shop,
                 (string) ($payload['customer_email'] ?? ''),
+                $paymentMode
+            );
+            $payload['customer_email'] = $emailVerification['normalized_email'];
+            $isMailVerifiedFailed = (bool) $emailVerification['is_mail_verified_failed'];
+
+            $this->abuseUserEmailService->assertEmailAllowedForOrder(
+                $shop,
+                (string) $payload['customer_email'],
                 $paymentMode
             );
 
@@ -95,7 +104,8 @@ class OrderService
                 $paymentMode,
                 $pickupDate,
                 $pickupTime,
-                $pickupInfo
+                $pickupInfo,
+                $isMailVerifiedFailed
             );
 
             $grandTotalCents = 0;
@@ -1242,7 +1252,8 @@ class OrderService
         string $paymentMode,
         ?string $pickupDate,
         ?string $pickupTime,
-        ?string $pickupInfo
+        ?string $pickupInfo,
+        bool $isMailVerifiedFailed = false
     ): Order {
         $maxAttempts = 5;
 
@@ -1253,6 +1264,7 @@ class OrderService
                     'order_number' => $this->generateOrderNumber(),
                     'customer_name' => $payload['customer_name'],
                     'customer_email' => $payload['customer_email'],
+                    'is_mail_verified_failed' => $isMailVerifiedFailed,
                     'customer_phone' => $payload['customer_phone'],
                     'pickup_date' => $pickupDate,
                     'pickup_time' => $pickupTime,
