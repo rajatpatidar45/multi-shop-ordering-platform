@@ -55,7 +55,7 @@ class AbuseUserEmailMonitoringTest extends TestCase
                 'customer_name' => 'Repeated User',
                 'customer_email' => 'valid.user@example.com',
                 'customer_phone' => '+3200000000',
-                'pickup_date' => '2026-04-20',
+                'pickup_date' => now()->addDays(10)->toDateString(),
                 'pickup_time' => '10:00',
                 'payment_mode' => 'normal',
                 'items' => [
@@ -108,7 +108,7 @@ class AbuseUserEmailMonitoringTest extends TestCase
             'customer_name' => 'Blocked User',
             'customer_email' => 'blocked.user@example.com',
             'customer_phone' => '+3211111111',
-            'pickup_date' => '2026-04-20',
+            'pickup_date' => now()->addDays(10)->toDateString(),
             'pickup_time' => '10:00',
             'payment_mode' => 'normal',
             'items' => [
@@ -166,7 +166,7 @@ class AbuseUserEmailMonitoringTest extends TestCase
                 'customer_name' => 'Repeated User',
                 'customer_email' => 'single.alert@example.com',
                 'customer_phone' => '+3200000000',
-                'pickup_date' => '2026-04-20',
+                'pickup_date' => now()->addDays(10)->toDateString(),
                 'pickup_time' => '10:00',
                 'payment_mode' => 'normal',
                 'items' => [
@@ -203,7 +203,7 @@ class AbuseUserEmailMonitoringTest extends TestCase
                 'customer_name' => 'Repeated User',
                 'customer_email' => 'disabled.alert@example.com',
                 'customer_phone' => '+3200000000',
-                'pickup_date' => '2026-04-20',
+                'pickup_date' => now()->addDays(10)->toDateString(),
                 'pickup_time' => '10:00',
                 'payment_mode' => 'normal',
                 'items' => [
@@ -246,7 +246,7 @@ class AbuseUserEmailMonitoringTest extends TestCase
             'customer_name' => 'Feature Off User',
             'customer_email' => 'blocked.feature.off@example.com',
             'customer_phone' => '+3211111111',
-            'pickup_date' => '2026-04-20',
+            'pickup_date' => now()->addDays(10)->toDateString(),
             'pickup_time' => '10:00',
             'payment_mode' => 'normal',
             'items' => [

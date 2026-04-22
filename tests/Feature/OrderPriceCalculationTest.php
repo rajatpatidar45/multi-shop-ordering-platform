@@ -28,6 +28,8 @@ class OrderPriceCalculationTest extends TestCase
 
     public function test_order_service_calculates_total_in_cents_with_options_and_quantity(): void
     {
+        $pickupDate = now()->addDays(10)->toDateString();
+
         [$shop, $product, $optionGroups] = $this->createCatalog(
             domainHost: 'shop-price-service.test',
             productPrice: '12.34',
@@ -44,7 +46,7 @@ class OrderPriceCalculationTest extends TestCase
             'customer_name' => 'Price Test',
             'customer_email' => 'price.test@gmail.com',
             'customer_phone' => '+3212345678',
-            'pickup_date' => '2026-04-20',
+            'pickup_date' => $pickupDate,
             'pickup_time' => '10:00',
             'notes' => 'price test',
             'payment_mode' => 'normal',
@@ -81,6 +83,8 @@ class OrderPriceCalculationTest extends TestCase
 
     public function test_duplicate_same_option_value_in_payload_is_not_double_charged(): void
     {
+        $pickupDate = now()->addDays(10)->toDateString();
+
         [$shop, $product, $optionGroups] = $this->createCatalog(
             domainHost: 'shop-duplicate-option.test',
             productPrice: '10.00',
@@ -98,7 +102,7 @@ class OrderPriceCalculationTest extends TestCase
             'customer_name' => 'Duplicate Option Test',
             'customer_email' => 'duplicate.option@gmail.com',
             'customer_phone' => '+3211111111',
-            'pickup_date' => '2026-04-20',
+            'pickup_date' => $pickupDate,
             'pickup_time' => '10:00',
             'payment_mode' => 'normal',
             'items' => [
@@ -133,6 +137,8 @@ class OrderPriceCalculationTest extends TestCase
 
     public function test_api_order_endpoint_persists_exact_two_decimal_totals(): void
     {
+        $pickupDate = now()->addDays(10)->toDateString();
+
         [$shop, $product, $optionGroups] = $this->createCatalog(
             domainHost: 'shop-api-order.test',
             productPrice: '10.10',
@@ -146,7 +152,7 @@ class OrderPriceCalculationTest extends TestCase
             'customer_name' => 'API Price Test',
             'customer_email' => 'api.price.test@gmail.com',
             'customer_phone' => '+3222222222',
-            'pickup_date' => '2026-04-20',
+            'pickup_date' => $pickupDate,
             'pickup_time' => '09:30',
             'notes' => 'api flow',
             'payment_mode' => 'normal',
@@ -187,6 +193,243 @@ class OrderPriceCalculationTest extends TestCase
         // (10.10 + 0.10 + 0.20) * 3 = 31.20
         $this->assertSame(31.20, (float) $order->total_price);
         $this->assertSame(31.20, (float) $order->items->first()->line_total);
+    }
+
+    public function test_api_order_endpoint_rejects_pickup_date_outside_product_pickup_window(): void
+    {
+        $windowStart = now()->addDays(10)->toDateString();
+        $windowEnd = now()->addDays(12)->toDateString();
+        $outsideDate = now()->addDays(20)->toDateString();
+
+        [$shop, $product] = $this->createCatalog(
+            domainHost: 'shop-pickup-window.test',
+            productPrice: '10.10',
+            optionValuesByGroup: []
+        );
+
+        $product->update([
+            'pickup_start_date' => $windowStart,
+            'pickup_end_date' => $windowEnd,
+        ]);
+
+        $payload = [
+            'customer_name' => 'Pickup Window Test',
+            'customer_email' => 'pickup.window.test@gmail.com',
+            'customer_phone' => '+3233333333',
+            'pickup_date' => $outsideDate,
+            'pickup_time' => '11:00',
+            'notes' => 'outside pickup window',
+            'payment_mode' => 'normal',
+            'hp_field' => '',
+            'hp_started_at' => (int) (microtime(true) * 1000) - 2000,
+            'items' => [
+                [
+                    'product_id' => $product->id,
+                    'quantity' => 1,
+                    'options' => [],
+                ],
+            ],
+        ];
+
+        $response = $this
+            ->withHeader('Host', $shop->domain_host)
+            ->postJson('http://' . $shop->domain_host . '/api/order', $payload);
+
+        $response->assertStatus(422);
+        $this->assertFalse((bool) $response->json('success'));
+        $this->assertStringContainsString(
+            'Selected pickup date is not available',
+            (string) $response->json('message')
+        );
+
+        $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_api_order_endpoint_allows_sale_pickup_after_two_days_from_window_start(): void
+    {
+        [$shop, $product] = $this->createCatalog(
+            domainHost: 'shop-sale-lead-day.test',
+            productPrice: '9.99',
+            optionValuesByGroup: []
+        );
+
+        $windowStart = now()->toDateString();
+        $windowEnd = now()->addDays(5)->toDateString();
+        $pickupDate = now()->addDays(2)->toDateString();
+        $product->update([
+            'pickup_start_date' => $windowStart,
+            'pickup_end_date' => $windowEnd,
+        ]);
+
+        $payload = [
+            'customer_name' => 'Sale Lead Day Test',
+            'customer_email' => 'sale.lead.day.test@gmail.com',
+            'customer_phone' => '+3244444444',
+            'pickup_date' => $pickupDate,
+            'pickup_time' => '10:30',
+            'payment_mode' => 'normal',
+            'hp_field' => '',
+            'hp_started_at' => (int) (microtime(true) * 1000) - 2000,
+            'items' => [
+                [
+                    'product_id' => $product->id,
+                    'quantity' => 1,
+                    'options' => [],
+                ],
+            ],
+        ];
+
+        $response = $this
+            ->withHeader('Host', $shop->domain_host)
+            ->postJson('http://' . $shop->domain_host . '/api/order', $payload);
+
+        $response->assertCreated();
+        $this->assertTrue((bool) $response->json('success'));
+    }
+
+    public function test_api_order_endpoint_rejects_sale_pickup_before_two_days_from_window_start(): void
+    {
+        [$shop, $product] = $this->createCatalog(
+            domainHost: 'shop-sale-two-day-rule.test',
+            productPrice: '9.99',
+            optionValuesByGroup: []
+        );
+
+        $windowStart = now()->toDateString();
+        $windowEnd = now()->addDays(5)->toDateString();
+        $pickupDate = now()->addDay()->toDateString();
+        $product->update([
+            'pickup_start_date' => $windowStart,
+            'pickup_end_date' => $windowEnd,
+        ]);
+
+        $payload = [
+            'customer_name' => 'Sale Two Day Rule Test',
+            'customer_email' => 'sale.two.day.rule@gmail.com',
+            'customer_phone' => '+3277777777',
+            'pickup_date' => $pickupDate,
+            'pickup_time' => '10:30',
+            'payment_mode' => 'normal',
+            'hp_field' => '',
+            'hp_started_at' => (int) (microtime(true) * 1000) - 2000,
+            'items' => [
+                [
+                    'product_id' => $product->id,
+                    'quantity' => 1,
+                    'options' => [],
+                ],
+            ],
+        ];
+
+        $response = $this
+            ->withHeader('Host', $shop->domain_host)
+            ->postJson('http://' . $shop->domain_host . '/api/order', $payload);
+
+        $response->assertStatus(422);
+        $this->assertFalse((bool) $response->json('success'));
+        $this->assertStringContainsString(
+            'Selected pickup date is not available',
+            (string) $response->json('message')
+        );
+    }
+
+    public function test_api_order_endpoint_allows_same_day_rent_start_and_end_dates(): void
+    {
+        [$shop, $product] = $this->createCatalog(
+            domainHost: 'shop-rent-same-day.test',
+            productPrice: '25.00',
+            optionValuesByGroup: []
+        );
+
+        $product->update([
+            'product_type' => Product::TYPE_RENT,
+            'stock_quantity' => 5,
+        ]);
+
+        $today = now()->toDateString();
+
+        $payload = [
+            'customer_name' => 'Rent Same Day Test',
+            'customer_email' => 'rent.same.day.test@gmail.com',
+            'customer_phone' => '+3255555555',
+            'rent_start_date' => $today,
+            'rent_end_date' => $today,
+            'payment_mode' => 'normal',
+            'hp_field' => '',
+            'hp_started_at' => (int) (microtime(true) * 1000) - 2000,
+            'items' => [
+                [
+                    'product_id' => $product->id,
+                    'quantity' => 1,
+                    'options' => [],
+                ],
+            ],
+        ];
+
+        $response = $this
+            ->withHeader('Host', $shop->domain_host)
+            ->postJson('http://' . $shop->domain_host . '/api/order', $payload);
+
+        $response->assertCreated();
+        $this->assertTrue((bool) $response->json('success'));
+
+        $orderNumber = (string) $response->json('data.order_number');
+        $order = Order::query()
+            ->where('shop_id', $shop->id)
+            ->where('order_number', $orderNumber)
+            ->with('items')
+            ->firstOrFail();
+
+        $this->assertCount(1, $order->items);
+        $this->assertSame($today, (string) $order->items->first()->rent_start_date?->toDateString());
+        $this->assertSame($today, (string) $order->items->first()->rent_end_date?->toDateString());
+    }
+
+    public function test_api_order_endpoint_rejects_rent_period_outside_product_window(): void
+    {
+        [$shop, $product] = $this->createCatalog(
+            domainHost: 'shop-rent-window.test',
+            productPrice: '25.00',
+            optionValuesByGroup: []
+        );
+
+        $product->update([
+            'product_type' => Product::TYPE_RENT,
+            'stock_quantity' => 5,
+            'pickup_start_date' => now()->addDays(5)->toDateString(),
+            'pickup_end_date' => now()->addDays(8)->toDateString(),
+        ]);
+
+        $outsideDate = now()->addDays(12)->toDateString();
+
+        $payload = [
+            'customer_name' => 'Rent Window Test',
+            'customer_email' => 'rent.window.test@gmail.com',
+            'customer_phone' => '+3266666666',
+            'rent_start_date' => $outsideDate,
+            'rent_end_date' => $outsideDate,
+            'payment_mode' => 'normal',
+            'hp_field' => '',
+            'hp_started_at' => (int) (microtime(true) * 1000) - 2000,
+            'items' => [
+                [
+                    'product_id' => $product->id,
+                    'quantity' => 1,
+                    'options' => [],
+                ],
+            ],
+        ];
+
+        $response = $this
+            ->withHeader('Host', $shop->domain_host)
+            ->postJson('http://' . $shop->domain_host . '/api/order', $payload);
+
+        $response->assertStatus(422);
+        $this->assertFalse((bool) $response->json('success'));
+        $this->assertStringContainsString(
+            'Selected rental period is not available',
+            (string) $response->json('message')
+        );
     }
 
     /**

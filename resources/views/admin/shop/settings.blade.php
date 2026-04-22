@@ -148,19 +148,56 @@
                                                             </div>
                                                         </div>
 
-                                                        <div class="col-sm-12 col-lg-6 col-md-6">
-                                                            <div class="form-group">
-                                                                <label for="pickup_lead_days" class="form-label">Minimum Days Before Pickup</label>
-                                                                <input type="number"
-                                                                    min="0"
-                                                                    max="60"
-                                                                    class="form-control"
-                                                                    id="pickup_lead_days"
-                                                                    name="pickup_lead_days"
-                                                                    value="{{ old('pickup_lead_days', $pickupLeadDays) }}"
-                                                                    placeholder="Enter number of days">
-                                                                <small class="form-text text-muted">Dates before today + this value will be disabled.</small>
-                                                                @error('pickup_lead_days')<span class="error">{{ $message }}</span>@enderror
+                                                        <div class="col-sm-12 col-lg-12 col-md-12">
+                                                            <div class="row">
+                                                                <div class="col-lg-4">
+                                                                    <div class="form-group">
+                                                                        <label for="pickup_lead_days" class="form-label">Minimum Days Before Pickup</label>
+                                                                        <input type="number"
+                                                                            min="0"
+                                                                            max="60"
+                                                                            class="form-control"
+                                                                            id="pickup_lead_days"
+                                                                            name="pickup_lead_days"
+                                                                            value="{{ old('pickup_lead_days', $pickupLeadDays) }}"
+                                                                            placeholder="Enter number of days">
+                                                                        <small class="form-text text-muted">Dates before today + this value will be disabled.</small>
+                                                                        @error('pickup_lead_days')<span class="error">{{ $message }}</span>@enderror
+                                                                    </div>
+                                                                </div>
+                                                                <div class="col-lg-4">           
+                                                                        <div class="form-group">
+                                                                            <label for="shop_access_type" class="form-label">Shop Access</label>
+                                                                            <select class="form-control" id="shop_access_type" name="shop_access_type">
+                                                                                <option value="public" {{ old('shop_access_type', $shopAccessType) === 'public' ? 'selected' : '' }}>Public</option>
+                                                                                <option value="restricted" {{ old('shop_access_type', $shopAccessType) === 'restricted' ? 'selected' : '' }}>Restricted (Pass Protected)</option>
+                                                                            </select>
+                                                                            @error('shop_access_type')<span class="error">{{ $message }}</span>@enderror
+                                                                        </div>
+                                                                </div>
+                                                                <div class="col-lg-4" id="shop_access_pass_wrap">
+                                                                        <div class="form-group">
+                                                                            <label for="shop_access_pass" class="form-label">Shop Passcode</label>
+                                                                            <input type="text"
+                                                                                class="form-control"
+                                                                                id="shop_access_pass"
+                                                                                name="shop_access_pass"
+                                                                                value="{{ old('shop_access_pass', $shopAccessPassValue ?? '') }}"
+                                                                                inputmode="numeric"
+                                                                                pattern="[0-9]{4}"
+                                                                                maxlength="4"
+                                                                                autocomplete="off"
+                                                                                placeholder="Enter 4-digit passcode">
+                                                                            @if($hasShopAccessPass)
+                                                                                <small class="form-text text-muted" id="shop_access_pass_status">Current pass is saved.</small>
+                                                                            @endif
+                                                                            @if(!empty($shopAccessPassNeedsReset))
+                                                                                <small class="form-text text-warning">Please set a new 4-digit passcode for this shop.</small>
+                                                                            @endif
+                                                                            <small class="form-text text-muted">Use only a 4-digit number. Leave empty to keep current pass. Required if restricted is enabled for the first time.</small>
+                                                                            @error('shop_access_pass')<span class="error">{{ $message }}</span>@enderror
+                                                                        </div>
+                                                                </div>
                                                             </div>
                                                         </div>
 
@@ -191,40 +228,29 @@
 
                                                         <div class="col-sm-12 col-lg-6 col-md-6">
                                                             <div class="form-group">
-                                                                <label for="shop_access_type" class="form-label">Shop Access</label>
-                                                                <select class="form-control" id="shop_access_type" name="shop_access_type">
-                                                                    <option value="public" {{ old('shop_access_type', $shopAccessType) === 'public' ? 'selected' : '' }}>Public</option>
-                                                                    <option value="restricted" {{ old('shop_access_type', $shopAccessType) === 'restricted' ? 'selected' : '' }}>Restricted (Pass Protected)</option>
-                                                                </select>
-                                                                @error('shop_access_type')<span class="error">{{ $message }}</span>@enderror
+                                                                <label for="button_font_color" class="form-label">Font Color</label>
+                                                                <div class="d-flex align-items-center">
+                                                                    <input type="color"
+                                                                        class="form-control p-1 mr-2"
+                                                                        style="max-width: 64px;"
+                                                                        id="button_font_color"
+                                                                        name="button_font_color"
+                                                                        value="{{ old('button_font_color', $buttonFontColor) }}">
+                                                                    <input type="text"
+                                                                        class="form-control"
+                                                                        id="button_font_color_text"
+                                                                        value="{{ old('button_font_color', $buttonFontColor) }}"
+                                                                        maxlength="7"
+                                                                        placeholder="#000000">
+                                                                    <button type="button"
+                                                                        class="btn btn-outline-secondary ml-2"
+                                                                        id="button_font_color_default_btn">Default</button>
+                                                                </div>
+                                                                <small class="form-text text-muted">This color will be used as the shop primary font color on customer pages. Default: {{ $defaultButtonFontColor }}</small>
+                                                                @error('button_font_color')<span class="error">{{ $message }}</span>@enderror
                                                             </div>
                                                         </div>
-
-                                                        <div class="col-sm-12 col-lg-6 col-md-6" id="shop_access_pass_wrap">
-                                                            <div class="form-group">
-                                                                <label for="shop_access_pass" class="form-label">Shop Passcode</label>
-                                                                <input type="text"
-                                                                    class="form-control"
-                                                                    id="shop_access_pass"
-                                                                    name="shop_access_pass"
-                                                                    value="{{ old('shop_access_pass', $shopAccessPassValue ?? '') }}"
-                                                                    inputmode="numeric"
-                                                                    pattern="[0-9]{4}"
-                                                                    maxlength="4"
-                                                                    autocomplete="off"
-                                                                    placeholder="Enter 4-digit passcode">
-                                                                @if($hasShopAccessPass)
-                                                                    <small class="form-text text-muted" id="shop_access_pass_status">Current pass is saved.</small>
-                                                                @endif
-                                                                @if(!empty($shopAccessPassNeedsReset))
-                                                                    <small class="form-text text-warning">Please set a new 4-digit passcode for this shop.</small>
-                                                                @endif
-                                                                <small class="form-text text-muted">Use only a 4-digit number. Leave empty to keep current pass. Required if restricted is enabled for the first time.</small>
-                                                                @error('shop_access_pass')<span class="error">{{ $message }}</span>@enderror
-                                                            </div>
-                                                        </div>
-
-                                                            @php
+                                                         @php
                                                                 $selectedPaymentModes = old('payment_modes', $paymentModes ?? ['normal']);
                                                                 $selectedPaymentModes = is_array($selectedPaymentModes) ? $selectedPaymentModes : ['normal'];
                                                             @endphp
@@ -420,7 +446,7 @@
                                                                                     <div class="input-group-append">
                                                                                         <button
                                                                                             type="button"
-                                                                                            class="btn btn-outline-secondary"
+                                                                                            class="btn btn-outline-secondary ml-2 rounded"
                                                                                             id="stripe_secret_reveal_btn"
                                                                                             data-reveal-url="{{ route('admin.shop.settings.stripe-secret.reveal', $shopRouteValue) }}"
                                                                                             title="Reveal Stripe Secret Key">
@@ -468,7 +494,7 @@
                                                                                             <div class="input-group-append">
                                                                                                 <button
                                                                                                     type="button"
-                                                                                                    class="btn btn-outline-secondary"
+                                                                                                    class="btn btn-outline-secondary ml-2 rounded"
                                                                                                     id="stripe_webhook_secret_reveal_btn"
                                                                                                     data-reveal-url="{{ route('admin.shop.settings.stripe-webhook-secret.reveal', $shopRouteValue) }}"
                                                                                                     title="Reveal Stripe Webhook Secret">
@@ -778,6 +804,10 @@
         const accentColorText = document.getElementById('accent_color_text');
         const accentColorDefaultBtn = document.getElementById('accent_color_default_btn');
         const defaultAccentColor = @json($defaultAccentColor);
+        const buttonFontColorInput = document.getElementById('button_font_color');
+        const buttonFontColorText = document.getElementById('button_font_color_text');
+        const buttonFontColorDefaultBtn = document.getElementById('button_font_color_default_btn');
+        const defaultButtonFontColor = @json($defaultButtonFontColor);
         const stripeBackgroundColorInput = document.getElementById('stripe_background_color');
         const stripeBackgroundColorText = document.getElementById('stripe_background_color_text');
         const stripeBackgroundColorDefaultBtn = document.getElementById('stripe_background_color_default_btn');
@@ -901,6 +931,7 @@
 
         initHexColorField(stripeBackgroundColorInput, stripeBackgroundColorText, stripeBackgroundColorDefaultBtn, defaultStripeBackgroundColor);
         initHexColorField(stripeButtonColorInput, stripeButtonColorText, stripeButtonColorDefaultBtn, defaultStripeButtonColor);
+        initHexColorField(buttonFontColorInput, buttonFontColorText, buttonFontColorDefaultBtn, defaultButtonFontColor);
 
         const shopAccessTypeInput = document.getElementById('shop_access_type');
         const shopAccessPassWrap = document.getElementById('shop_access_pass_wrap');
@@ -1094,6 +1125,19 @@
                 if (stripeButtonColorInput && stripeButtonColorText && stripeButtonNormalized) {
                     stripeButtonColorInput.value = stripeButtonNormalized;
                     stripeButtonColorText.value = stripeButtonNormalized;
+                }
+
+                const buttonFontNormalized = normalizeAccentColor(buttonFontColorText ? buttonFontColorText.value : '');
+                if (buttonFontColorInput && buttonFontColorText && !buttonFontNormalized) {
+                    event.preventDefault();
+                    alert('Please enter a valid font color in HEX format, for example: #000000');
+                    buttonFontColorText.focus();
+                    return;
+                }
+
+                if (buttonFontColorInput && buttonFontColorText && buttonFontNormalized) {
+                    buttonFontColorInput.value = buttonFontNormalized;
+                    buttonFontColorText.value = buttonFontNormalized;
                 }
             });
         }

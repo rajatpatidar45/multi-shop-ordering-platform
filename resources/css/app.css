@@ -40,6 +40,7 @@
   --color-input: #e7e3da;
   --color-ring: #eeb717;
   --color-destructive: #dc2626;
+  --btn-text-color: #000000;
 }
 
 html, body {
@@ -48,6 +49,20 @@ html, body {
 }
 .bg-primary{
   background-color: var(--color-primary);
+  color: var(--btn-text-color) !important;
+}
+
+.hover\:bg-primary:hover {
+    background-color: var(--color-primary);
+    color: var(--btn-text-color) !important;
+}
+.hover\:bg-accent:hover {
+    background-color: var(--color-accent);
+    color: var(--btn-text-color) !important;
+}
+.bg-accent {
+    background-color: var(--color-accent);
+    color: var(--btn-text-color) !important;
 }
 .min-h-\[35vh\] {
     min-height: 40vh;

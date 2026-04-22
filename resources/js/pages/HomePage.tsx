@@ -336,12 +336,13 @@ const HomePage = () => {
   const heroDescription = shopData?.hero_description;
   const heroButtonText = shopData?.hero_button_text;
   const accentColor = shopData?.accent_color;
+  const buttonFontColor = shopData?.button_font_color;
   const paymentModes = useMemo(() => normalizePaymentModes(shopData?.payment_modes), [shopData?.payment_modes]);
   const currentYear = new Date().getFullYear();
 
   useEffect(() => {
-    applyAccentTheme(accentColor);
-  }, [accentColor]);
+    applyAccentTheme(accentColor, buttonFontColor);
+  }, [accentColor, buttonFontColor]);
 
   const orderTabs = useMemo(() => {
     const categories = Array.isArray(shopData?.categories) ? shopData.categories : [];
@@ -389,14 +390,7 @@ const HomePage = () => {
     pickupDate: "",
     note: "",
   });
-  const pickupLeadDays = useMemo(() => {
-    const parsed = Number.parseInt(String(shopData?.pickup_lead_days ?? ""), 10);
-    if (Number.isNaN(parsed) || parsed < 0) {
-      return 3;
-    }
-
-    return parsed;
-  }, [shopData?.pickup_lead_days]);
+  const pickupLeadDays = 2;
   const todayDate = useMemo(() => startOfLocalDay(new Date()), []);
   const minimumPickupDate = useMemo(() => addDays(todayDate, pickupLeadDays), [todayDate, pickupLeadDays]);
   const hasRentItems = useMemo(
@@ -479,7 +473,7 @@ const HomePage = () => {
 
     if (productWindows.length === 0) {
       return {
-        allowedStartDate: minimumPickupDate,
+        allowedStartDate: todayDate,
         allowedEndDate: null,
         hasProductWindow: false,
         hasItemWithoutPickupWindow: hasItemWithoutRentWindow || hasRentItems,
@@ -495,7 +489,7 @@ const HomePage = () => {
       (earliestDate, window) => (window.endDate < earliestDate ? window.endDate : earliestDate),
       productWindows[0].endDate,
     );
-    const allowedStartDate = intersectionStart;
+    const allowedStartDate = intersectionStart > todayDate ? intersectionStart : todayDate;
     const hasSelectableDates = allowedStartDate <= intersectionEnd;
 
     return {
@@ -505,7 +499,7 @@ const HomePage = () => {
       hasItemWithoutPickupWindow: hasItemWithoutRentWindow,
       hasSelectableDates,
     };
-  }, [cartItems, hasRentItems, minimumPickupDate]);
+  }, [cartItems, hasRentItems, todayDate]);
   const minimumRentDate = rentDateAvailability.allowedStartDate;
   const isSelectedPickupDateAllowed = useMemo(() => {
     if (!selectedPickupDate || !pickupDateAvailability.hasSelectableDates) {
@@ -800,11 +794,19 @@ const HomePage = () => {
     return true;
   };
   const isRentDateSelectable = (date) => {
+    const day = startOfLocalDay(date);
+    if (day.getTime() === todayDate.getTime()) {
+      if (rentDateAvailability.allowedEndDate && day > rentDateAvailability.allowedEndDate) {
+        return false;
+      }
+
+      return true;
+    }
+
     if (!rentDateAvailability.hasSelectableDates) {
       return false;
     }
 
-    const day = startOfLocalDay(date);
     if (day < rentDateAvailability.allowedStartDate) {
       return false;
     }
@@ -937,7 +939,7 @@ const HomePage = () => {
       <footer className="py-6 border-t border-border bg-background">
         <div className="container mx-auto px-6">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p className="text-sm text-muted-foreground">© {currentYear} {shopName} - Cadeaumanden</p>
+            <p className="text-sm text-muted-foreground">© {currentYear} {shopName}</p>
             <div className="flex gap-4 text-sm">
               <Link to="/privacy" className="text-muted-foreground hover:text-foreground transition">
                 Privacy

@@ -1,4 +1,5 @@
 const DEFAULT_ACCENT_COLOR = "#FFC61A";
+const DEFAULT_BUTTON_FONT_COLOR = "#000000";
 
 function normalizeHexColor(value: unknown, fallback = DEFAULT_ACCENT_COLOR) {
   const color = String(value ?? "").trim();
@@ -34,13 +35,17 @@ function getReadableTextColor(hex: string) {
   return brightness >= 140 ? "#000000" : "#FFFFFF";
 }
 
-export function applyAccentTheme(accentColor: unknown) {
+export function applyAccentTheme(accentColor: unknown, buttonFontColor?: unknown) {
   if (typeof document === "undefined") {
     return;
   }
 
   const root = document.documentElement;
   const primaryColor = normalizeHexColor(accentColor);
+  const buttonTextColor = normalizeHexColor(
+    buttonFontColor,
+    DEFAULT_BUTTON_FONT_COLOR,
+  );
   const hoverColor = darkenHex(primaryColor, 0.12);
   const accentShade = darkenHex(primaryColor, 0.06);
   const foregroundColor = getReadableTextColor(primaryColor);
@@ -51,4 +56,5 @@ export function applyAccentTheme(accentColor: unknown) {
   root.style.setProperty("--color-ring", accentShade);
   root.style.setProperty("--color-primary-foreground", foregroundColor);
   root.style.setProperty("--color-accent-foreground", foregroundColor);
+  root.style.setProperty("--btn-text-color", buttonTextColor);
 }
