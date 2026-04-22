@@ -203,6 +203,12 @@ class OrderEmailVerificationTest extends TestCase
             'source' => 'abstract_api',
             'reason' => 'catchall_email',
         ]);
+
+        $this->assertDatabaseHas('blocked_mails', [
+            'shop_id' => $shop->id,
+            'email' => 'catchall@example.com',
+            'is_active' => true,
+        ]);
     }
 
     public function test_email_is_rejected_when_status_pushes_risky_score_to_threshold(): void
@@ -314,6 +320,130 @@ class OrderEmailVerificationTest extends TestCase
         $this->assertSame('allowed.after.score@example.com', $result['normalized_email']);
         $this->assertFalse($result['is_mail_verified_failed']);
         $this->assertSame(0, BlockedEmailVerification::query()->count());
+    }
+
+    public function test_disposable_email_from_abstract_is_saved_to_blocked_mails(): void
+    {
+        $shop = $this->createShop('disposable-save-blocked-mail-shop.test');
+        config([
+            'services.abstract_email.enabled' => true,
+            'services.abstract_email.api_key' => 'dummy',
+            'services.abstract_email.fail_open' => false,
+        ]);
+
+        Http::fake([
+            '*' => Http::response([
+                'is_disposable_email' => ['value' => true],
+                'is_valid_format' => ['value' => true],
+                'is_catchall_email' => ['value' => false],
+            ], 200),
+        ]);
+
+        /** @var OrderEmailVerificationService $service */
+        $service = $this->app->make(OrderEmailVerificationService::class);
+
+        try {
+            $service->verifyForOrder($shop, 'new.disposable@example.com', 'normal');
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Temporary or disposable email addresses are not allowed.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseHas('blocked_mails', [
+            'shop_id' => $shop->id,
+            'email' => 'new.disposable@example.com',
+            'is_active' => true,
+        ]);
+    }
+
+    public function test_abstract_api_failure_is_not_saved_to_blocked_mails(): void
+    {
+        $shop = $this->createShop('api-failure-no-permanent-block-shop.test');
+        config([
+            'services.abstract_email.enabled' => true,
+            'services.abstract_email.api_key' => 'dummy',
+            'services.abstract_email.fail_open' => false,
+        ]);
+
+        Http::fake([
+            '*' => Http::response(['error' => 'service unavailable'], 500),
+        ]);
+
+        /** @var OrderEmailVerificationService $service */
+        $service = $this->app->make(OrderEmailVerificationService::class);
+
+        try {
+            $service->verifyForOrder($shop, 'temporary.failure@example.com', 'normal');
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Unable to verify email address at the moment. Please try again.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseHas('blocked_email_verifications', [
+            'shop_id' => $shop->id,
+            'email' => 'temporary.failure@example.com',
+            'source' => 'abstract_api',
+            'reason' => 'api_failure_http_error',
+        ]);
+
+        $this->assertDatabaseMissing('blocked_mails', [
+            'shop_id' => $shop->id,
+            'email' => 'temporary.failure@example.com',
+        ]);
+    }
+
+    public function test_abstract_blocked_email_is_saved_even_when_create_order_throws(): void
+    {
+        [$shop, $product] = $this->createCatalog('abstract-block-rollback-shop.test');
+        config([
+            'services.abstract_email.enabled' => true,
+            'services.abstract_email.api_key' => 'dummy',
+            'services.abstract_email.fail_open' => false,
+        ]);
+
+        Http::fake([
+            '*' => Http::response([
+                'is_disposable_email' => ['value' => true],
+                'is_valid_format' => ['value' => true],
+                'is_catchall_email' => ['value' => false],
+            ], 200),
+        ]);
+
+        /** @var OrderService $orderService */
+        $orderService = $this->app->make(OrderService::class);
+
+        try {
+            $orderService->createOrder($shop, [
+                'customer_name' => 'Blocked Mail User',
+                'customer_email' => 'rollback.blocked@example.com',
+                'customer_phone' => '+3200000000',
+                'pickup_date' => '2026-04-20',
+                'pickup_time' => '10:00',
+                'payment_mode' => 'normal',
+                'items' => [
+                    [
+                        'product_id' => (string) $product->id,
+                        'quantity' => 1,
+                    ],
+                ],
+            ]);
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Temporary or disposable email addresses are not allowed.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseHas('blocked_email_verifications', [
+            'shop_id' => $shop->id,
+            'email' => 'rollback.blocked@example.com',
+            'source' => 'abstract_api',
+            'reason' => 'disposable_email',
+        ]);
+
+        $this->assertDatabaseHas('blocked_mails', [
+            'shop_id' => $shop->id,
+            'email' => 'rollback.blocked@example.com',
+            'is_active' => true,
+        ]);
     }
 
     private function createShop(string $domainHost): Shop

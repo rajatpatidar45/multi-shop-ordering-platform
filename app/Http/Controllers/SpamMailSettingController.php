@@ -11,6 +11,7 @@ use App\Models\WhitelistMail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class SpamMailSettingController extends Controller
@@ -191,5 +192,25 @@ class SpamMailSettingController extends Controller
                 'tab' => 'blocked-mails',
             ])
             ->with('success', 'Blocked mail deleted successfully.');
+    }
+
+    public function moveBlockedMailToWhitelist(Shop $shop, BlockedMail $blockedMail): RedirectResponse
+    {
+        abort_if((int) $blockedMail->shop_id !== (int) $shop->id, 404);
+
+        DB::transaction(function () use ($blockedMail): void {
+            WhitelistMail::query()->firstOrCreate([
+                'email' => strtolower(trim((string) $blockedMail->email)),
+            ]);
+
+            $blockedMail->delete();
+        });
+
+        return redirect()
+            ->route('admin.shop.spam-mail-setting.index', [
+                AdminShopRouteId::encode($shop, Auth::user()),
+                'tab' => 'blocked-mails',
+            ])
+            ->with('success', 'Blocked mail moved to whitelist successfully.');
     }
 }

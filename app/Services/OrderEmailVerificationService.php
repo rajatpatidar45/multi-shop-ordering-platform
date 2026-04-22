@@ -19,6 +19,12 @@ class OrderEmailVerificationService
     private const VALIDATION_MESSAGE_INVALID_FORMAT_KEY = 'abstract_email.invalid_format';
     private const VALIDATION_MESSAGE_RISKY_KEY = 'abstract_email.risky';
     private const VALIDATION_MESSAGE_BLOCKED_MAIL_ABUSE_KEY = 'abstract_email.blocked_mail_abuse';
+    private const BLOCKED_MAIL_REASONS_TO_PERSIST = [
+        'disposable_email',
+        'invalid_format',
+        'catchall_email',
+        'risky_email',
+    ];
 
     public function __construct(
         private readonly ValidationMessageService $validationMessageService
@@ -481,6 +487,18 @@ class OrderEmailVerificationService
         ?array $payload
     ): void {
         try {
+            if ($this->shouldPersistToBlockedMails($source, $reason)) {
+                BlockedMail::query()->updateOrCreate(
+                    [
+                        'shop_id' => $shop->id,
+                        'email' => $email,
+                    ],
+                    [
+                        'is_active' => true,
+                    ]
+                );
+            }
+
             BlockedEmailVerification::query()->create([
                 'shop_id' => $shop->id,
                 'email' => $email,
@@ -499,6 +517,12 @@ class OrderEmailVerificationService
                 'error' => $exception->getMessage(),
             ]);
         }
+    }
+
+    private function shouldPersistToBlockedMails(string $source, string $reason): bool
+    {
+        return $source === 'abstract_api'
+            && in_array($reason, self::BLOCKED_MAIL_REASONS_TO_PERSIST, true);
     }
 
     /**

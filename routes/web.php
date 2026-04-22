@@ -233,6 +233,7 @@ Route::domain(config('domains.admin'))
                     Route::delete('/blocked-domains/{fakeEmailDomain}/delete', [SpamMailSettingController::class, 'destroyBlockedDomain'])->name('admin.shop.spam-mail-setting.blocked-domain.delete');
                     Route::post('/blocked-mails/store', [SpamMailSettingController::class, 'storeBlockedMail'])->name('admin.shop.spam-mail-setting.blocked-mail.store');
                     Route::post('/blocked-mails/{blockedMail}/toggle', [SpamMailSettingController::class, 'toggleBlockedMail'])->name('admin.shop.spam-mail-setting.blocked-mail.toggle');
+                    Route::post('/blocked-mails/{blockedMail}/move-to-whitelist', [SpamMailSettingController::class, 'moveBlockedMailToWhitelist'])->name('admin.shop.spam-mail-setting.blocked-mail.move-to-whitelist');
                     Route::delete('/blocked-mails/{blockedMail}/delete', [SpamMailSettingController::class, 'destroyBlockedMail'])->name('admin.shop.spam-mail-setting.blocked-mail.delete');
                 });
             });

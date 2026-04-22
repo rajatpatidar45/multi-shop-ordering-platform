@@ -39,33 +39,41 @@ class OrderService
         $createdOrderId = null;
         $shouldQueueOrderPlacedAfterCreate = false;
         $nonStripeOrderEmail = null;
+        $availablePaymentModes = $shop->paymentModes();
+        $requestedPaymentMode = strtolower(trim((string) ($payload['payment_mode'] ?? '')));
+        $paymentMode = $requestedPaymentMode !== '' ? $requestedPaymentMode : (
+            in_array(AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL, $availablePaymentModes, true)
+                ? AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL
+                : $availablePaymentModes[0]
+        );
 
-        $response = DB::transaction(function () use ($shop, $payload, &$createdOrderId, &$shouldQueueOrderPlacedAfterCreate, &$nonStripeOrderEmail) {
-            $availablePaymentModes = $shop->paymentModes();
-            $requestedPaymentMode = strtolower(trim((string) ($payload['payment_mode'] ?? '')));
-            $paymentMode = $requestedPaymentMode !== '' ? $requestedPaymentMode : (
-                in_array(AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL, $availablePaymentModes, true)
-                    ? AppSettingKeys::SHOP_PAYMENT_MODE_NORMAL
-                    : $availablePaymentModes[0]
-            );
+        if (! in_array($paymentMode, $availablePaymentModes, true)) {
+            throw new RuntimeException('De gekozen betaalmethode is niet ingeschakeld voor deze winkel.');
+        }
 
-            if (! in_array($paymentMode, $availablePaymentModes, true)) {
-                throw new RuntimeException('De gekozen betaalmethode is niet ingeschakeld voor deze winkel.');
-            }
+        $emailVerification = $this->orderEmailVerificationService->verifyForOrder(
+            $shop,
+            (string) ($payload['customer_email'] ?? ''),
+            $paymentMode
+        );
+        $payload['customer_email'] = $emailVerification['normalized_email'];
+        $isMailVerifiedFailed = (bool) $emailVerification['is_mail_verified_failed'];
 
-            $emailVerification = $this->orderEmailVerificationService->verifyForOrder(
-                $shop,
-                (string) ($payload['customer_email'] ?? ''),
-                $paymentMode
-            );
-            $payload['customer_email'] = $emailVerification['normalized_email'];
-            $isMailVerifiedFailed = (bool) $emailVerification['is_mail_verified_failed'];
+        $this->abuseUserEmailService->assertEmailAllowedForOrder(
+            $shop,
+            (string) $payload['customer_email'],
+            $paymentMode
+        );
 
-            $this->abuseUserEmailService->assertEmailAllowedForOrder(
-                $shop,
-                (string) $payload['customer_email'],
-                $paymentMode
-            );
+        $response = DB::transaction(function () use (
+            $shop,
+            $payload,
+            $paymentMode,
+            $isMailVerifiedFailed,
+            &$createdOrderId,
+            &$shouldQueueOrderPlacedAfterCreate,
+            &$nonStripeOrderEmail
+        ) {
 
             $pickupDate = isset($payload['pickup_date']) ? trim((string) $payload['pickup_date']) : null;
             $pickupTime = isset($payload['pickup_time']) ? trim((string) $payload['pickup_time']) : null;

@@ -186,6 +186,10 @@
                                                     </td>
                                                     <td>{{ $blockedMail->created_at?->format('d M Y h:i A') ?? '-' }}</td>
                                                     <td class="d-flex" style="gap: 8px;">
+                                                        <form method="POST" action="{{ route('admin.shop.spam-mail-setting.blocked-mail.move-to-whitelist', [$shopRouteValue, $blockedMail, 'tab' => 'blocked-mails']) }}">
+                                                            @csrf
+                                                            <button type="submit" class="btn btn-sm btn-success">Add to Whitelist</button>
+                                                        </form>
                                                         <form method="POST" action="{{ route('admin.shop.spam-mail-setting.blocked-mail.toggle', [$shopRouteValue, $blockedMail, 'tab' => 'blocked-mails']) }}">
                                                             @csrf
                                                             <button type="submit" class="btn btn-sm btn-warning">
@@ -201,7 +205,7 @@
                                                 </tr>
                                             @empty
                                                 <tr>
-                                                    <td colspan="4" class="text-center">No blocked mails found for this shop.</td>
+                                                    <td colspan="5" class="text-center">No blocked mails found for this shop.</td>
                                                 </tr>
                                             @endforelse
                                         </tbody>
