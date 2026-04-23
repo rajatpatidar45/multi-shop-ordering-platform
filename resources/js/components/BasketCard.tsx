@@ -79,7 +79,7 @@ export default function BasketCard({
           <img
             src={product.image}
             alt={product.name}
-            className="absolute inset-0 w-full h-full object-cover rounded-lg"
+            className="absolute inset-0 w-full h-full object-contain rounded-lg"
             loading="lazy"
           />
         </button>
