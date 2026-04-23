@@ -11,6 +11,7 @@
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.10.1",
         "laravel/ui": "^4.6",
+        "snayvik-tech-labs/two-factor-auth": "*",
         "stripe/stripe-php": "^20.0"
     },
     "require-dev": {
@@ -70,6 +71,12 @@
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
         ]
     },
+    "repositories":[
+    {
+        "type": "vcs",
+        "url": "https://github.com/snayvik-tech-labs/two-factor-auth"
+    }
+   ],
     "extra": {
         "laravel": {
             "dont-discover": []
