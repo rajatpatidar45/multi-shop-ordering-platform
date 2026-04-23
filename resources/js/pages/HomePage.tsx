@@ -852,14 +852,14 @@ const HomePage = () => {
 
       <section id="bestel-section" className="py-8 bg-background">
         <div className="container mx-auto px-6">
-          <div className="max-w-md mx-auto">
-            <div className="flex rounded-lg border border-border overflow-hidden mb-6">
+          <div className="max-w-fit mx-auto">
+            <div className="flex flex-nowrap overflow-x-auto gap-1 rounded-lg border border-border mb-6">
               {orderTabs.map((tab) => (
                 <button
                   key={tab.key}
                   type="button"
                   onClick={() => setActiveTab(tab.key)}
-                  className={`flex-1 py-3 text-sm font-bold transition ${
+                  className={`flex-shrink-0 px-4 py-3 text-sm font-bold transition bg-card text-muted-foreground hover:text-foreground ${
                     activeTab === tab.key
                       ? "bg-primary text-black"
                       : "bg-card text-muted-foreground hover:text-foreground"
