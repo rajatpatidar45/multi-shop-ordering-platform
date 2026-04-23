@@ -41,7 +41,7 @@ class ShopAccessController extends Controller
         }
 
         $validated = $request->validate([
-            'shop_pass' => 'required|digits:4',
+            'shop_pass' => 'required',
         ]);
 
         $savedPass = $shop->accessPass();
