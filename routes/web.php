@@ -31,6 +31,7 @@ $shopFrontendRoutes = function (): void {
         ->name('shop.access.show');
 
     Route::post('/shop-access', [ShopAccessController::class, 'verify'])
+        ->middleware('throttle:shop-access-verify')
         ->name('shop.access.verify');
 
     Route::get('/', [HomeController::class, 'index'])

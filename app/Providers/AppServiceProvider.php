@@ -102,6 +102,13 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute(30)->by('stripe:verify:' . $shopId . '|' . $ip);
         });
+
+        RateLimiter::for('shop-access-verify', function (Request $request) {
+            $ip = (string) $request->ip();
+            $host = strtolower(trim((string) $request->getHost()));
+
+            return Limit::perMinute(5)->by('shop:access:verify:' . $host . '|' . $ip);
+        });
         Gate::policy(Shop::class, ShopPolicy::class);
         Gate::policy(Category::class, CategoryPolicy::class);
         Gate::policy(SubCategory::class, SubCategoryPolicy::class);
