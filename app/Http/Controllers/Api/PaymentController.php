@@ -58,7 +58,12 @@ class PaymentController extends Controller
         } catch (RuntimeException $exception) {
             return $this->errorResponse($exception->getMessage(), null, Response::HTTP_UNPROCESSABLE_ENTITY);
         } catch (\Throwable $exception) {
-            return $this->errorResponse('Unable to create Stripe checkout session.', ['server' => [$exception->getMessage()]], Response::HTTP_INTERNAL_SERVER_ERROR);
+            Log::error('Failed to create Stripe checkout session.', [
+                'shop_id' => $shop->id ?? null,
+                'checkout_session_id' => $validator->validated()['checkout_session_id'] ?? null,
+                'message' => $exception->getMessage(),
+            ]);
+            return $this->errorResponse('Unable to create Stripe checkout session.', null, Response::HTTP_INTERNAL_SERVER_ERROR);
         }
 
         return $this->successResponse($data, Response::HTTP_OK, 'Stripe checkout session created successfully.');
@@ -176,7 +181,13 @@ class PaymentController extends Controller
         } catch (RuntimeException $exception) {
             return $this->errorResponse($exception->getMessage(), null, Response::HTTP_UNPROCESSABLE_ENTITY);
         } catch (\Throwable $exception) {
-            return $this->errorResponse('Unable to verify Stripe checkout session.', ['server' => [$exception->getMessage()]], Response::HTTP_INTERNAL_SERVER_ERROR);
+            Log::error('Error verifying Stripe checkout session: ' . $exception->getMessage(), [
+                'exception' => $exception,
+                'shop_id' => $request->attributes->get('shop')->id ?? null,
+                'checkout_session_id' => $validator->validated()['checkout_session_id'] ?? null,
+                'order_number' => $validator->validated()['order_number'] ?? null,
+            ]);
+            return $this->errorResponse('Unable to verify Stripe checkout session.', null, Response::HTTP_INTERNAL_SERVER_ERROR);
         }
 
         $responsePayload = [

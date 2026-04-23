@@ -122,7 +122,12 @@ class OrderController extends Controller
         } catch (RuntimeException $exception) {
             return $this->errorResponse($exception->getMessage(), null, Response::HTTP_UNPROCESSABLE_ENTITY);
         } catch (\Throwable $exception) {
-            return $this->errorResponse('Unable to create order.', ['server' => [$exception->getMessage()]], Response::HTTP_INTERNAL_SERVER_ERROR);
+            Log::error('Error creating order: ' . $exception->getMessage(), [
+                'exception' => $exception,
+                'shop_id' => $request->attributes->get('shop')->id ?? null,
+                'payload' => $validated,
+            ]);
+            return $this->errorResponse('Unable to create order.', null, Response::HTTP_INTERNAL_SERVER_ERROR);
         }
 
         return $this->successResponse($order, Response::HTTP_CREATED, 'Order created successfully.');
