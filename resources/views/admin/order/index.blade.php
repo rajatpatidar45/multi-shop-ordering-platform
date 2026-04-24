@@ -19,9 +19,9 @@
     <div class="row justify-content-around">
         <div class="col-sm-11 col-md-11 col-lg-11 px-0">
             <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center">
+                <div class="card-header">
                     <h3 class="card-title">Orders</h3>
-                    <form method="POST" action="{{ $exportRoute }}" id="orderExportForm" class="mb-0">
+                    <form method="POST" action="{{ $exportRoute }}" id="orderExportForm" class="mb-0 card-tools">
                         @csrf
                         <input type="hidden" name="shop_id" id="export_shop_id" value="{{ $selectedShopId ?: '' }}">
                         <input type="hidden" name="status" id="export_status" value="{{ $selectedStatus }}">
