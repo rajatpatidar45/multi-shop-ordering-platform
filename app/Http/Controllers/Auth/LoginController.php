@@ -62,7 +62,7 @@ class LoginController extends Controller
 
     protected function authenticated(Request $request, $user)
     {
-        Log::info('User logged in', ['user' => $user, 'email' => $user->email]);
+        // Log::info('User logged in', ['user' => $user, 'email' => $user->email]);
         if (in_array($user->role, [
             Constants::USER_TYPE_SUPER_ADMIN,
             Constants::USER_TYPE_SHOP_ADMIN,
