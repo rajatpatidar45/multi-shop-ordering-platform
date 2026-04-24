@@ -9,6 +9,7 @@
         $shopRouteValue = $currentShop ? \App\AdminShopRouteId::encode($currentShop, auth()->user()) : null;
         $indexRoute = $currentShop ? route('admin.shop.order.index', $shopRouteValue) : route('order.index');
         $dataRoute = $currentShop ? route('admin.shop.order.data', $shopRouteValue) : route('order.data');
+        $exportRoute = $currentShop ? route('admin.shop.order.export', $shopRouteValue) : route('order.export');
         $dashboardFilter = $dashboardFilter ?? '';
         $selectedStatus = $selectedStatus ?? '';
         $search = $search ?? '';
@@ -18,8 +19,16 @@
     <div class="row justify-content-around">
         <div class="col-sm-11 col-md-11 col-lg-11 px-0">
             <div class="card">
-                <div class="card-header">
+                <div class="card-header d-flex justify-content-between align-items-center">
                     <h3 class="card-title">Orders</h3>
+                    <form method="POST" action="{{ $exportRoute }}" id="orderExportForm" class="mb-0">
+                        @csrf
+                        <input type="hidden" name="shop_id" id="export_shop_id" value="{{ $selectedShopId ?: '' }}">
+                        <input type="hidden" name="status" id="export_status" value="{{ $selectedStatus }}">
+                        <input type="hidden" name="dashboard_filter" id="export_dashboard_filter" value="{{ $dashboardFilter }}">
+                        <input type="hidden" name="search" id="export_search" value="{{ $search }}">
+                        <button type="submit" class="btn btn-sm btn-primary">Export Excel</button>
+                    </form>
                 </div>
                 <div class="card-body">
                     @if($dashboardFilter === 'orders_today')
@@ -108,6 +117,7 @@
             const showShopColumn = {{ $showShopColumn ? 'true' : 'false' }};
             const selectedStatus = @json($selectedStatus);
             const selectedSearch = @json($search);
+            const selectedShopId = @json($selectedShopId ?? '');
             const dashboardFilter = @json($dashboardFilter);
             const isDashboardFiltered = dashboardFilter !== '';
             const escapeHtml = (value) => $('<div>').text(String(value ?? '')).html();
@@ -276,6 +286,19 @@
             $('#reset-form').on('click', function () {
                 $('#filter-form')[0].reset();
                 table.search('').draw();
+            });
+
+            $('#orderExportForm').on('submit', function () {
+                const shopId = $('#shop_id').length ? $('#shop_id').val() : selectedShopId;
+                const status = $('#status').length ? $('#status').val() : selectedStatus;
+                const manualSearch = $('#search').length ? $('#search').val() : '';
+                const tableSearch = $('#registerUsersTable_filter input').length ? $('#registerUsersTable_filter input').val() : '';
+                const searchValue = manualSearch || tableSearch || selectedSearch;
+
+                $('#export_shop_id').val(shopId || '');
+                $('#export_status').val(status || '');
+                $('#export_dashboard_filter').val(dashboardFilter || '');
+                $('#export_search').val(searchValue || '');
             });
 
             $(document).on('click', '.js-open-status-modal', function () {

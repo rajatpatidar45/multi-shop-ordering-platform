@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\AdminShopRouteId;
 use App\Enums\OrderStatus;
+use App\Jobs\ExportOrderExcel;
 use App\Models\Order;
 use App\Models\Shop;
 use App\Services\OrderMailService;
@@ -13,8 +14,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 class OrderController extends Controller
 {
@@ -108,6 +112,59 @@ class OrderController extends Controller
         );
 
         return $this->toDataTableResponse($request, $baseQuery, false, $shop);
+    }
+
+    public function export(Request $request): RedirectResponse
+    {
+        $this->authorize('viewAny', Order::class);
+
+        return $this->queueExport($request);
+    }
+
+    public function exportByShop(Request $request, Shop $shop): RedirectResponse
+    {
+        $this->authorize('viewAny', Order::class);
+        $this->ensureShopContextAccess($shop);
+
+        return $this->queueExport($request, $shop);
+    }
+
+    public function downloadExport(string $fileName, ?string $parameter = null): Response
+    {
+        abort_unless((bool) preg_match('/^[A-Za-z0-9._-]+$/', $fileName), 404);
+
+        $filePath = 'exports/' . $fileName;
+
+        foreach (Storage::disk('public')->files('exports') as $file) {
+            if (! preg_match('/(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})/', $file, $matches)) {
+                continue;
+            }
+
+            try {
+                $fileDate = Carbon::createFromFormat('Y-m-d_H-i-s', $matches[1]);
+                if ($fileDate->diffInDays(now()) > 7) {
+                    Storage::disk('public')->delete($file);
+                }
+            } catch (\Throwable) {
+                continue;
+            }
+        }
+
+        if (Storage::disk('public')->exists($filePath)) {
+            $fullPath = Storage::disk('public')->path($filePath);
+
+            return response()->download(
+                $fullPath,
+                basename($filePath),
+                ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+            )->deleteFileAfterSend(empty($parameter));
+        }
+
+        if (empty($parameter)) {
+            return response()->json(['message' => 'The file has already been downloaded.'], 410);
+        }
+
+        return response()->json(['message' => 'Requested file not found.'], 404);
     }
 
     public function show(Order $order): View
@@ -227,12 +284,7 @@ class OrderController extends Controller
         $filteredQuery = clone $baseQuery;
 
         if ($searchValue !== '') {
-            $filteredQuery->where(function ($builder) use ($searchValue) {
-                $builder->where('order_number', 'like', "%{$searchValue}%")
-                    ->orWhere('customer_name', 'like', "%{$searchValue}%")
-                    ->orWhere('customer_email', 'like', "%{$searchValue}%")
-                    ->orWhere('customer_phone', 'like', "%{$searchValue}%");
-            });
+            $this->applySearchFilter($filteredQuery, $searchValue);
         }
 
         $recordsFiltered = (clone $filteredQuery)->count();
@@ -334,6 +386,62 @@ class OrderController extends Controller
             'recordsFiltered' => $recordsFiltered,
             'data' => $data,
         ]);
+    }
+
+    private function applySearchFilter($query, string $searchValue): void
+    {
+        $query->where(function ($builder) use ($searchValue) {
+            $builder->where('order_number', 'like', "%{$searchValue}%")
+                ->orWhere('customer_name', 'like', "%{$searchValue}%")
+                ->orWhere('customer_email', 'like', "%{$searchValue}%")
+                ->orWhere('customer_phone', 'like', "%{$searchValue}%");
+        });
+    }
+
+    private function queueExport(Request $request, ?Shop $shop = null): RedirectResponse
+    {
+        $user = Auth::user();
+        $selectedShopId = $shop ? (int) $shop->id : (int) $request->integer('shop_id');
+        $selectedStatus = trim((string) $request->string('status'));
+        $dashboardFilter = trim((string) $request->string('dashboard_filter'));
+        $search = $this->resolveSearchTerm($request);
+
+        if ($user->role === Constants::USER_TYPE_SHOP_ADMIN) {
+            $selectedShopId = (int) $user->shop_id;
+        }
+
+        try {
+            ExportOrderExcel::dispatch(
+                recipientEmail: (string) $user->email,
+                requestedByUserId: (int) $user->id,
+                shopId: $selectedShopId > 0 ? $selectedShopId : null,
+                status: $selectedStatus !== '' ? $selectedStatus : null,
+                dashboardFilter: $dashboardFilter !== '' ? $dashboardFilter : null,
+                search: $search !== '' ? $search : null
+            );
+
+            return redirect()
+                ->back()
+                ->with('success', 'Order export is being processed. You will receive an email with the download link.');
+        } catch (\Throwable $exception) {
+            Log::error('Failed to queue order export', [
+                'user_id' => $user->id,
+                'shop_id' => $selectedShopId > 0 ? $selectedShopId : null,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return redirect()
+                ->back()
+                ->with('error', 'Failed to start order export. Please try again.');
+        }
+    }
+
+    private function resolveSearchTerm(Request $request): string
+    {
+        $filterSearch = trim((string) $request->string('filter_search'));
+        $plainSearch = trim((string) $request->string('search'));
+
+        return $filterSearch !== '' ? $filterSearch : $plainSearch;
     }
 
     private function ensureShopContextAccess(Shop $shop): void
