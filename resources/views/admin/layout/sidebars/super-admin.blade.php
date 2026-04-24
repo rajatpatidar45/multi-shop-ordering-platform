@@ -54,7 +54,7 @@
             <p class="brand-text font-weight-light">Validation Messages</p>
         </a>
     </li>
-
+<!-- 
     @if($spamMailSettingRoute !== '#')
         <li class="nav-item">
             <a href="{{ $spamMailSettingRoute }}"
@@ -63,7 +63,7 @@
                 <p class="brand-text font-weight-light">Spam Mail Setting</p>
             </a>
         </li>
-    @endif
+    @endif -->
 
 @else
     @php
