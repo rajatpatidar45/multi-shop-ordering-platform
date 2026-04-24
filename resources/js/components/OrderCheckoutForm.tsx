@@ -8,7 +8,6 @@ import {
   TrashIcon,
 } from "./icons";
 import APIClient from "../api/ApiClient";
-import { showToast } from "./Toaster";
 
 type OrderFormData = {
   name: string;
@@ -98,6 +97,7 @@ type OrderCheckoutFormProps = {
 const PAYMENT_MODE_NORMAL = "normal";
 const PAYMENT_MODE_STRIPE = "stripe";
 const PAYMENT_MODE_NOT_AVAILABLE_MESSAGE = "Betaalmethode niet beschikbaar. Vernieuw de pagina en probeer opnieuw.";
+const ORDER_RATE_LIMIT_MESSAGE = "Je verstuurt te veel aanvragen. Wacht even en probeer opnieuw.";
 
 const WEEKDAY_LABELS = ["ma", "di", "wo", "do", "vr", "za", "zo"];
 
@@ -120,8 +120,20 @@ function toYmd(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
-function translateOrderErrorMessage(message: unknown): string {
+function translateOrderErrorMessage(message: unknown, statusCode?: number, errorType?: unknown): string {
   const normalizedMessage = typeof message === "string" ? message.trim() : "";
+  const normalizedErrorType = typeof errorType === "string" ? errorType.trim().toUpperCase() : "";
+
+  if (
+    statusCode === 429 ||
+    normalizedErrorType === "RATE_LIMIT" ||
+    normalizedMessage.toUpperCase() === "RATE_LIMIT" ||
+    /^too many requests\b/i.test(normalizedMessage) ||
+    /^te veel verzoeken\b/i.test(normalizedMessage)
+  ) {
+    return ORDER_RATE_LIMIT_MESSAGE;
+  }
+
   if (!normalizedMessage) {
     return "Bestelling plaatsen is mislukt. Probeer het opnieuw.";
   }
@@ -1174,9 +1186,20 @@ const OrderCheckoutForm = ({
     } catch (error: any) {
       console.error("Fout bij het plaatsen van de bestelling:", error);
       const apiErrors = error?.response?.data?.errors;
+      const statusCode = Number(error?.response?.status);
+      const errorType = apiErrors?.type;
       const { fieldErrors: nextFieldErrors, nonFieldMessage } = parseOrderApiValidationErrors(apiErrors);
       const hasFieldErrors = Object.keys(nextFieldErrors).length > 0;
       const turnstileApiMessage = getFirstMessageFromValidationEntry(apiErrors?.turnstile_token);
+      const normalizedErrorType = typeof errorType === "string" ? errorType.trim().toUpperCase() : "";
+      const hasValidationErrorBag =
+        !!apiErrors &&
+        typeof apiErrors === "object" &&
+        Object.keys(apiErrors as Record<string, unknown>).some(
+          (key) => key !== "type" && key !== "rate_limit",
+        );
+      const isRateLimitError = statusCode === 429 || normalizedErrorType === "RATE_LIMIT";
+      const isValidationError = !isRateLimitError && (hasFieldErrors || !!turnstileApiMessage || hasValidationErrorBag);
 
       if (hasFieldErrors) {
         setFieldErrors(nextFieldErrors);
@@ -1189,14 +1212,17 @@ const OrderCheckoutForm = ({
 
       const apiValidationMessage = getFirstApiValidationMessage(apiErrors);
       const apiMessage = nonFieldMessage || (turnstileApiMessage ? null : apiValidationMessage) || error?.response?.data?.message;
-      const localizedMessage = translateOrderErrorMessage(apiMessage);
+      const localizedMessage = translateOrderErrorMessage(apiMessage, statusCode, errorType);
 
-      if ((hasFieldErrors || turnstileApiMessage) && !nonFieldMessage) {
+      if (isValidationError) {
+        setFormError(nonFieldMessage ? localizedMessage : null);
+        if (isTurnstileEnabled && !hasFieldErrors && !turnstileApiMessage) {
+          resetTurnstile();
+        }
         return;
       }
 
       setFormError(localizedMessage);
-      showToast(localizedMessage, "error");
 
       if (localizedMessage === PAYMENT_MODE_NOT_AVAILABLE_MESSAGE) {
         window.setTimeout(() => {

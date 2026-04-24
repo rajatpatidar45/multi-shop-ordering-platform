@@ -9,6 +9,8 @@ use App\Http\Middleware\EnsureShopSubdomain;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -27,6 +29,19 @@ return Application::configure(basePath: dirname(__DIR__))
             'shop.subdomain' => EnsureShopSubdomain::class
         ]);
     })
-    ->withExceptions(function (Exceptions $exceptions): void {
-        //
-    })->create();
+->withExceptions(function (Exceptions $exceptions): void {
+    $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
+        if (! $request->is('api/*') && ! $request->expectsJson()) {
+            return null;
+        }
+        return response()->json([
+            'success' => false,
+            'message' => 'Too many requests. Please try again later.',
+            'data' => null,
+            'errors' => [
+                'rate_limit' => ['Too many requests. Please try again later.'],
+                'type' => 'RATE_LIMIT',
+            ],
+        ], 429);
+    });
+})->create();
