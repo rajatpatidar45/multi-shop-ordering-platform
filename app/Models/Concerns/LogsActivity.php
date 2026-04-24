@@ -12,10 +12,18 @@ trait LogsActivity
     protected static function bootLogsActivity(): void
     {
         static::created(function (Model $model): void {
+            if (! $model->shouldRecordActivityEvent('created')) {
+                return;
+            }
+
             $model->recordActivityEvent('created');
         });
 
         static::updated(function (Model $model): void {
+            if (! $model->shouldRecordActivityEvent('updated')) {
+                return;
+            }
+
             $changes = Arr::except($model->getChanges(), $model->activityLogIgnoredAttributes());
             if ($changes === []) {
                 return;
@@ -25,8 +33,21 @@ trait LogsActivity
         });
 
         static::deleted(function (Model $model): void {
+            if (! $model->shouldRecordActivityEvent('deleted')) {
+                return;
+            }
+
             $model->recordActivityEvent('deleted');
         });
+    }
+
+    protected function shouldRecordActivityEvent(string $event): bool
+    {
+        if (! method_exists($this, 'shouldLogEvent')) {
+            return true;
+        }
+
+        return (bool) $this->shouldLogEvent($event);
     }
 
     protected function recordActivityEvent(string $event): void

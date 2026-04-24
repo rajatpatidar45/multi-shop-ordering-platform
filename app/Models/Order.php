@@ -10,7 +10,7 @@ use Spatie\Activitylog\LogOptions;
 class Order extends Model
 {
     use LogsActivity;
-
+    protected static $recordEvents = ['updated'];
     protected $table = "orders";
     protected $fillable = [
         'shop_id',
@@ -47,11 +47,6 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
-    protected function activityLogIgnoredAttributes(): array
-    {
-        return ['updated_at', 'payment_response'];
-    }
-
     public function canTransitionTo(string $nextStatus): bool
     {
         return OrderStatus::canTransition((string) $this->status, $nextStatus);
@@ -60,9 +55,37 @@ class Order extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-        ->logOnly([ 'status','payment_provider','payment_status','payment_reference','payment_response',])
-        ->setDescriptionForEvent(fn(string $eventName) => "Order: :subject.order_number has been {$eventName}")
-        ->logOnlyDirty();
+            ->logOnly([
+                'status',
+                'payment_provider',
+                'payment_status',
+                'payment_reference',
+                'payment_response',
+            ])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs()
+            ->useLogName('Order')
+            ->setDescriptionForEvent(function (string $eventName) {
+                return "Order: {$this->order_number} has been updated";
+            });
     }
+
+    public function shouldLogEvent(string $eventName): bool
+    {
+        if ($eventName === 'created') {
+            return false;
+        }
+
+        if ($eventName !== 'updated') {
+            return true;
+        }
+
+        return $this->wasChanged([
+            'email',
+            'status',
+            'payment_status',
+        ]);
+    }
+
 
 }

@@ -157,13 +157,15 @@
                     name: 'properties',
                     searchable: false,
                     orderable: false,
-                    render: function (data) {
+                    render: function (data, type, row) {
                         const hasData = data && Object.keys(data).length > 0;
                         if (!hasData) {
                             return '<span class="text-muted">-</span>';
                         }
                         const encoded = encodeURIComponent(JSON.stringify(data));
-                        return '<button class="btn btn-sm btn-primary view-changes" data-properties="' + encoded + '"><i class="fa fa-eye"></i></button>';
+                        const context = row && row.subject_context ? row.subject_context : {};
+                        const contextEncoded = encodeURIComponent(JSON.stringify(context));
+                        return '<button class="btn btn-sm btn-primary view-changes" data-properties="' + encoded + '" data-context="' + contextEncoded + '"><i class="fa fa-eye"></i></button>';
                     }
                 }
             );
@@ -210,7 +212,9 @@
             $(document).on('click', '.view-changes', function (e) {
                 e.preventDefault();
                 const encoded = $(this).data('properties');
+                const contextEncoded = $(this).data('context');
                 let properties = {};
+                let subjectContext = {};
 
                 try {
                     properties = JSON.parse(decodeURIComponent(encoded));
@@ -218,6 +222,12 @@
                     $('#propertiesContent').html('<p>No change data available.</p>');
                     $('#viewChangesModal').modal('show');
                     return;
+                }
+
+                try {
+                    subjectContext = contextEncoded ? JSON.parse(decodeURIComponent(contextEncoded)) : {};
+                } catch (error) {
+                    subjectContext = {};
                 }
 
                 const attributes = properties.attributes || null;
@@ -239,6 +249,33 @@
                     }
                     return $('<div/>').text(String(value)).html();
                 };
+
+                let contextHtml = '';
+                const contextLines = [];
+                const orderNumber = String(subjectContext.order_number || '').trim();
+                const customerEmail = String(subjectContext.customer_email || '').trim();
+                const email = String(subjectContext.email || '').trim();
+                const model = String(subjectContext.model || '').trim();
+                const subjectId = String(subjectContext.subject_id || '').trim();
+
+                if (orderNumber !== '') {
+                    contextLines.push('<p><strong>Order Number:</strong> ' + valueLabel(orderNumber) + '</p>');
+                }
+                if (customerEmail !== '') {
+                    contextLines.push('<p><strong>Customer Email:</strong> ' + valueLabel(customerEmail) + '</p>');
+                } else if (email !== '') {
+                    contextLines.push('<p><strong>Email:</strong> ' + valueLabel(email) + '</p>');
+                }
+                if (model !== '') {
+                    contextLines.push('<p><strong>Model:</strong> ' + valueLabel(model) + '</p>');
+                }
+                if (subjectId !== '') {
+                    contextLines.push('<p><strong>Record ID:</strong> ' + valueLabel(subjectId) + '</p>');
+                }
+
+                if (contextLines.length > 0) {
+                    contextHtml = '<div class="mb-3">' + contextLines.join('') + '<hr></div>';
+                }
 
                 if (attributes && oldValues) {
                     $.each(attributes, function (key, newValue) {
@@ -267,7 +304,7 @@
                     html = '<p>No change data available.</p>';
                 }
 
-                $('#propertiesContent').html(html || '<p>No change data available.</p>');
+                $('#propertiesContent').html(contextHtml + (html || '<p>No change data available.</p>'));
                 $('#viewChangesModal').modal('show');
             });
         });
