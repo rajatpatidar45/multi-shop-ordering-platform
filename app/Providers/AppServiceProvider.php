@@ -107,7 +107,7 @@ class AppServiceProvider extends ServiceProvider
             $ip = (string) $request->ip();
             $host = strtolower(trim((string) $request->getHost()));
 
-            return Limit::perMinute(5)->by('shop:access:verify:' . $host . '|' . $ip);
+            return Limit::perMinute(3)->by('shop:access:verify:' . $host . '|' . $ip);
         });
         Gate::policy(Shop::class, ShopPolicy::class);
         Gate::policy(Category::class, CategoryPolicy::class);
