@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Mail;
 
 class OrderMailService
 {
+    private const TEMPLATE_LOCALE = 'nl';
+
     public const EVENT_ORDER_PLACED = 'order_placed';
     public const EVENT_ORDER_STATUS_UPDATED = 'order_status_updated';
 
@@ -57,8 +59,8 @@ class OrderMailService
         $fallbackSubject = $this->fallbackSubject($order, $eventType, $newStatus);
         $fallbackHtml = $this->fallbackHtml($order, $eventType, $oldStatus, $newStatus);
 
-        $subjectTemplate = trim((string) ($template?->subject ?? '')) ?: $fallbackSubject;
-        $htmlTemplate = trim((string) ($template?->html_content ?? '')) ?: $fallbackHtml;
+        $subjectTemplate = trim($this->getTemplateFieldForLocale($template, 'subject')) ?: $fallbackSubject;
+        $htmlTemplate = trim($this->getTemplateFieldForLocale($template, 'html_content')) ?: $fallbackHtml;
 
         $subject = $this->replacePlaceholders(
             $subjectTemplate,
@@ -117,15 +119,20 @@ class OrderMailService
         $statusLabel = ucfirst((string) ($newStatus ?: $order->status));
         $previousStatusLabel = $oldStatus ? ucfirst($oldStatus) : '';
         $shopName = (string) ($order->shop?->name ?? '');
+        $customerName = (string) $order->customer_name;
+        $firstName = trim(strtok(trim($customerName), ' '));
+        if ($firstName === '') {
+            $firstName = $customerName;
+        }
         $pickupDate = (string) ($order->pickup_date ?? '');
         $pickupTime = (string) ($order->pickup_time ?? '');
         $pickupInfo = (string) ($order->pickup_info ?? '');
         $currency = $this->formatCurrency((float) $order->total_price);
         $createdAt = $order->created_at?->format('d M Y H:i') ?? '';
 
-        return [
+        $baseMap = [
             '{{shop_name}}' => $forHtml ? e($shopName) : $shopName,
-            '{{customer_name}}' => $forHtml ? e((string) $order->customer_name) : (string) $order->customer_name,
+            '{{customer_name}}' => $forHtml ? e($customerName) : $customerName,
             '{{customer_email}}' => $forHtml ? e((string) $order->customer_email) : (string) $order->customer_email,
             '{{customer_phone}}' => $forHtml ? e((string) $order->customer_phone) : (string) $order->customer_phone,
             '{{order_number}}' => $forHtml ? e((string) $order->order_number) : (string) $order->order_number,
@@ -141,11 +148,50 @@ class OrderMailService
             '{{order_items_html}}' => $forHtml ? $itemsHtml : strip_tags($itemsHtml),
             '{{current_year}}' => (string) now()->year,
         ];
+
+        $spaceWrappedMap = [];
+        $squareBracketMap = [];
+        foreach ($baseMap as $key => $value) {
+            $tokenName = trim($key, '{}');
+            $spaceWrappedMap['{{ ' . $tokenName . ' }}'] = $value;
+            $squareBracketMap['[' . $tokenName . ']'] = $value;
+        }
+
+        $legacyAliases = [
+            '[first_name]' => $forHtml ? e($firstName) : $firstName,
+            '[user_name]' => $forHtml ? e($customerName) : $customerName,
+        ];
+
+        return array_merge($baseMap, $spaceWrappedMap, $squareBracketMap, $legacyAliases);
     }
 
     private function replacePlaceholders(string $content, array $map): string
     {
         return strtr($content, $map);
+    }
+
+    private function getTemplateFieldForLocale(?ShopMailTemplate $template, string $field): string
+    {
+        if (! $template) {
+            return '';
+        }
+
+        $translated = (string) $template->getTranslation($field, self::TEMPLATE_LOCALE, false);
+        if (trim($translated) !== '') {
+            return $translated;
+        }
+
+        $rawValue = $template->getRawOriginal($field);
+        if (! is_string($rawValue) || $rawValue === '') {
+            return '';
+        }
+
+        $decoded = json_decode($rawValue, true);
+        if (is_array($decoded) && isset($decoded[self::TEMPLATE_LOCALE]) && is_string($decoded[self::TEMPLATE_LOCALE])) {
+            return $decoded[self::TEMPLATE_LOCALE];
+        }
+
+        return $rawValue;
     }
 
     private function fallbackSubject(Order $order, string $eventType, ?string $newStatus): string

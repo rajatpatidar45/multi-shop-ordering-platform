@@ -1,11 +1,20 @@
 <!doctype html>
-<html lang="en">
+<html class="no-js" lang="nl">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Mail Template Builder</title>
-    <link rel="stylesheet" href="https://unpkg.com/grapesjs/dist/css/grapes.min.css">
+    <meta name="description" content="">
+    <meta property="og:title" content="">
+    <meta property="og:type" content="">
+    <meta property="og:url" content="">
+    <meta property="og:image" content="">
+    <meta property="og:image:alt" content="">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon.png">
+    <link rel="stylesheet" href="{{ asset('assets/admin/css/grapes.min.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <style>
         html,
@@ -37,7 +46,7 @@
         }
 
         #loader.loading::after {
-            content: '';
+            content: "";
             position: absolute;
             top: 50%;
             left: 50%;
@@ -76,6 +85,7 @@
         .builder-toast--success {
             background: #065f46;
         }
+
     </style>
 </head>
 <body>
@@ -101,19 +111,58 @@
         images: @json(route('admin.mail-template.images', [$shopRouteValue, $template])),
     };
 
-    const defaultMjml = '<mjml><mj-body><mj-section><mj-column><mj-text>Start here</mj-text></mj-column></mj-section></mj-body></mjml>';
+    const defaultMjml = @json($template->content ?: '<mjml><mj-body><mj-section><mj-column><mj-text>Begin hier</mj-text></mj-column></mj-section></mj-body></mjml>');
+    const fontCSS = `
+        <style>
+            @font-face {
+                font-family: "JumboIntroHead-Regular";
+                src: url("{{ asset('assets/fonts/JumboIntroHead-Regular.otf') }}") format("opentype");
+                font-weight: 400;
+                font-style: normal;
+            }
+
+            @font-face {
+                font-family: "JumboIntroHead-Bold";
+                src: url("{{ asset('assets/fonts/JumboIntroHead-Bold.otf') }}") format("opentype");
+                font-weight: 700;
+                font-style: normal;
+            }
+
+            @font-face {
+                font-family: "JumboIntroHead-Heavy";
+                src: url("{{ asset('assets/fonts/JumboIntroHead-Heavy.otf') }}") format("opentype");
+                font-weight: 900;
+                font-style: normal;
+            }
+
+            @font-face {
+                font-family: "JumboMindset-Regular";
+                src: url("{{ asset('assets/fonts/JumboMindset-Regular.otf') }}") format("opentype");
+                font-weight: 400;
+                font-style: normal;
+            }
+
+            @font-face {
+                font-family: "JumboMindset-Slim";
+                src: url("{{ asset('assets/fonts/JumboMindset-Slim.otf') }}") format("opentype");
+                font-weight: 300;
+                font-style: normal;
+            }
+        </style>
+    `;
+    const styleTagForHtml = fontCSS;
 
     function showLoading() {
-        document.getElementById('loader').classList.add('loading');
+        document.getElementById("loader").classList.add("loading");
     }
 
     function hideLoading() {
-        document.getElementById('loader').classList.remove('loading');
+        document.getElementById("loader").classList.remove("loading");
     }
 
-    function showToast(message, type = 'success') {
-        const toast = document.createElement('div');
-        toast.className = 'builder-toast ' + (type === 'error' ? 'builder-toast--error' : 'builder-toast--success');
+    function showToast(message, type = "success") {
+        const toast = document.createElement("div");
+        toast.className = "builder-toast " + (type === "error" ? "builder-toast--error" : "builder-toast--success");
         toast.textContent = message;
         document.body.appendChild(toast);
 
@@ -123,14 +172,14 @@
     }
 
     function parseProjectData(rawValue) {
-        if (rawValue && typeof rawValue === 'object' && !Array.isArray(rawValue)) {
+        if (rawValue && typeof rawValue === "object" && !Array.isArray(rawValue)) {
             return rawValue;
         }
 
-        if (typeof rawValue === 'string' && rawValue.trim() !== '') {
+        if (typeof rawValue === "string" && rawValue.trim() !== "") {
             try {
                 const parsed = JSON.parse(rawValue);
-                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
                     return parsed;
                 }
             } catch (error) {
@@ -144,8 +193,8 @@
     function ensureDefaultPage(projectData) {
         if (!projectData.pages || !Array.isArray(projectData.pages) || projectData.pages.length === 0) {
             projectData.pages = [{
-                name: 'Page 1',
-                component: @json($template->content ?: '<mjml><mj-body><mj-section><mj-column><mj-text>Start here</mj-text></mj-column></mj-section></mj-body></mjml>'),
+                name: "Page 1",
+                component: defaultMjml,
             }];
         }
 
@@ -155,15 +204,11 @@
     async function fetchProjectData() {
         try {
             const response = await fetch(routes.gpData, {
-                headers: {
-                    'Accept': 'application/json',
-                },
+                headers: { "Accept": "application/json" },
             });
-
             if (!response.ok) {
-                throw new Error('Failed to load project data');
+                throw new Error("Failed to load project data");
             }
-
             const data = await response.json();
             return ensureDefaultPage(parseProjectData(data));
         } catch (error) {
@@ -172,207 +217,429 @@
         }
     }
 
-    async function saveProject(editor) {
-        const selectedPage = editor.Pages.getSelected();
-        const selectedComponent = selectedPage ? selectedPage.getMainComponent() : null;
-        const mjmlMarkup = editor.getHtml({ component: selectedComponent }) || defaultMjml;
-
-        let htmlOutput = '';
-        try {
-            const result = editor.runCommand('mjml-code-to-html');
-            htmlOutput = result && result.html ? result.html : '';
-        } catch (error) {
-            htmlOutput = '';
-        }
+    async function storeProject(payload, successCallback, errorCallback) {
+        const headers = new Headers();
+        headers.append("Accept", "application/json");
 
         const body = new FormData();
-        body.append('gp_data', JSON.stringify(editor.getProjectData()));
-        body.append('content', mjmlMarkup);
-        body.append('html_content', htmlOutput || '<html><body>' + mjmlMarkup + '</body></html>');
-        body.append('_token', csrfToken);
-
-        showLoading();
+        body.append("content", payload.pageData);
+        body.append("gp_data", JSON.stringify(payload.projectData || {}));
+        body.append("html_content", payload.htmlContent);
+        body.append("_token", csrfToken);
 
         try {
             const response = await fetch(routes.save, {
-                method: 'POST',
-                headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
+                method: "POST",
+                headers,
                 body,
+                credentials: "same-origin",
             });
-
             const result = await response.json();
             if (!response.ok || result.status === false) {
-                throw new Error(result.message || 'Unable to save template.');
+                throw new Error(result.message || "Unable to save template.");
             }
-
-            showToast(result.message || 'Template saved successfully.');
+            if (typeof payload.onStored === "function") {
+                payload.onStored(result);
+            }
+            successCallback(result);
         } catch (error) {
-            showToast(error.message || 'Unable to save template.', 'error');
-        } finally {
-            hideLoading();
+            errorCallback(error);
         }
     }
 
-    async function uploadImagesToServer(files, editor) {
-        const body = new FormData();
-        for (let index = 0; index < files.length; index += 1) {
-            body.append('images[]', files[index]);
-        }
-        body.append('_token', csrfToken);
+    async function uploadImage(files, successCallback, errorCallback) {
+        const headers = new Headers();
+        headers.append("Accept", "application/json");
 
-        showLoading();
+        const body = new FormData();
+        body.append("_token", csrfToken);
+        for (let index = 0; index < files.length; index += 1) {
+            body.append("images[]", files[index]);
+        }
 
         try {
             const response = await fetch(routes.upload, {
-                method: 'POST',
-                headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
+                method: "POST",
+                headers,
                 body,
+                credentials: "same-origin",
             });
-
             const result = await response.json();
             if (!response.ok || result.status === false) {
-                throw new Error(result.message || 'Upload failed.');
+                throw new Error(result.message || "Upload failed.");
             }
-
-            if (Array.isArray(result.images) && result.images.length) {
-                editor.AssetManager.add(result.images);
-            }
-
-            showToast(result.message || 'Images uploaded successfully.');
+            successCallback(result);
         } catch (error) {
-            showToast(error.message || 'Upload failed.', 'error');
-        } finally {
-            hideLoading();
+            errorCallback(error);
         }
     }
 
-    async function loadImages(editor) {
+    async function fetchImages() {
         try {
             const response = await fetch(routes.images, {
-                headers: {
-                    'Accept': 'application/json',
-                },
+                headers: { "Accept": "application/json" },
             });
-
             if (!response.ok) {
-                return;
+                return [];
             }
 
             const result = await response.json();
-            if (Array.isArray(result.images) && result.images.length) {
-                editor.AssetManager.add(result.images);
+            if (Array.isArray(result.images)) {
+                return result.images;
             }
         } catch (error) {
-            // ignore image preload failure
+            return [];
+        }
+
+        return [];
+    }
+
+    function grapesjsBackButtonPlugin(editor, opts = {}) {
+        const {
+            buttonId = "go-back",
+            panelId = "options",
+            buttonLabel = "Back",
+            onClick = () => {
+                // noop
+            },
+        } = opts;
+
+        editor.Commands.add(buttonId, {
+            run(ed) {
+                if (typeof onClick === "function") {
+                    onClick(ed);
+                }
+            },
+        });
+
+        const panel = editor.Panels.getPanel(panelId);
+        if (panel) {
+            const buttons = panel.get("buttons");
+            buttons.add({
+                id: buttonId,
+                className: "fa fa-arrow-left",
+                command: buttonId,
+                attributes: { title: buttonLabel },
+            }, { at: 0 });
         }
     }
 
-    function addCustomToolbarButtons(editor) {
-        editor.Commands.add('builder-back', {
-            run() {
-                window.location.href = routes.back;
-            },
-        });
+    function grapesjsStoreButtonPlugin(editor, opts = {}) {
+        const {
+            buttonId = "store-project",
+            panelId = "options",
+            buttonLabel = "Save",
+            onStored = () => {},
+            styleTag = "",
+        } = opts;
 
-        editor.Commands.add('builder-save', {
-            run() {
-                saveProject(editor);
-            },
-        });
-
-        editor.Commands.add('builder-reset', {
+        editor.Commands.add(buttonId, {
             run(ed) {
-                if (!window.confirm('Do you want to reset the template?')) {
+                const projectData = ed.getProjectData();
+                const page = ed.Pages.getSelected();
+                const component = page ? page.getMainComponent() : null;
+
+                let mjml = ed.getHtml({ component });
+                const css = ed.getCss({ component });
+                if (mjml === "") {
+                    mjml = defaultMjml;
+                }
+
+                let htmlContent = "<html><body>" + mjml + "</body></html>";
+                try {
+                    const mjmlResult = ed.runCommand("mjml-code-to-html");
+                    if (mjmlResult && mjmlResult.html) {
+                        htmlContent = mjmlResult.html;
+                    }
+                } catch (error) {
+                    htmlContent = "<html><body>" + mjml + "</body></html>";
+                }
+
+                if (styleTag && htmlContent.includes("</head>")) {
+                    htmlContent = htmlContent.replace("</head>", styleTag + "</head>");
+                }
+
+                const inlineStyleTag = "<style>" + css + "</style>";
+                const pageData = mjml + inlineStyleTag;
+
+                if (typeof onStored === "function") {
+                    onStored({ projectData, pageData, htmlContent });
+                }
+            },
+        });
+
+        editor.Panels.addButton(panelId, {
+            id: buttonId,
+            className: "fa fa-save",
+            command: buttonId,
+            attributes: { title: buttonLabel },
+        });
+    }
+
+    function grapesjsResetButtonPlugin(editor, opts = {}) {
+        const {
+            buttonId = "reset-project",
+            panelId = "options",
+            buttonLabel = "Reset",
+            defaultMarkup = defaultMjml,
+        } = opts;
+
+        editor.Commands.add(buttonId, {
+            run(ed) {
+                if (window.confirm("Do you want to reset? This will permanently delete all content.") !== true) {
                     return;
                 }
 
+                ed.runCommand("core:canvas-clear");
                 ed.loadProjectData({
                     pages: [{
-                        name: 'Page 1',
-                        component: defaultMjml,
+                        name: "Page 1",
+                        component: defaultMarkup,
                     }],
                 });
             },
         });
 
-        const optionsPanel = editor.Panels.getPanel('options');
-        if (!optionsPanel) {
-            return;
+        const panel = editor.Panels.getPanel(panelId);
+        if (panel) {
+            const buttons = panel.get("buttons");
+            buttons.add({
+                id: buttonId,
+                className: "fa fa-undo",
+                command: buttonId,
+                attributes: { title: buttonLabel },
+            }, { at: 1 });
         }
+    }
 
-        const buttons = optionsPanel.get('buttons');
+    var _hasPlaceholderDropdown = false;
+    function grapesjsPlaceholdersPlugin(editor, opts = {}) {
+        editor.on("rte:enable", ({ rte, el }) => {
+            const placeholders = opts.placeholders || [
+                { value: "[first_name]", label: "First Name" },
+                { value: "[shop_name]", label: "Shop Name" },
+                { value: "[customer_name]", label: "Customer Name" },
+                { value: "[user_name]", label: "User Name" },
+                { value: "[customer_email]", label: "Customer Email" },
+                { value: "[customer_phone]", label: "Customer Phone" },
+                { value: "[order_number]", label: "Order Number" },
+                { value: "[order_status]", label: "Order Status" },
+                { value: "[previous_order_status]", label: "Previous Order Status" },
+                { value: "[pickup_date]", label: "Pickup Date" },
+                { value: "[pickup_time]", label: "Pickup Time" },
+                { value: "[pickup_info]", label: "Pickup Info" },
+                { value: "[order_total]", label: "Order Total" },
+                { value: "[order_created_at]", label: "Order Created At" },
+                { value: "[payment_status]", label: "Payment Status" },
+                { value: "[order_items_text]", label: "Order Items Text" },
+                { value: "[order_items_html]", label: "Order Items HTML" },
+                { value: "[current_year]", label: "Current Year" },
+            ];
 
-        const findById = (id) => buttons.find((button) => button.get('id') === id);
-        const ensureButton = (config) => {
-            const existing = findById(config.id);
-            if (existing) {
-                return existing;
+            if (_hasPlaceholderDropdown) {
+                return;
             }
+            _hasPlaceholderDropdown = true;
 
-            buttons.add(config);
-            return findById(config.id);
-        };
+            const options = placeholders.reduce(function(pre, next) {
+                return pre + '<option value="' + next.value + '">' + next.label + "</option>";
+            }, "");
 
-        const backButton = ensureButton({
-            id: 'builder-back',
-            command: 'builder-back',
-            className: 'fa fa-arrow-left',
-            attributes: { title: 'Back' },
-        });
+            const select = '<select class="gjs-field placeholders" name="Placeholders">'
+                + "<option>Placeholders</option>"
+                + options
+                + "</select>";
 
-        const resetButton = ensureButton({
-            id: 'builder-reset',
-            command: 'builder-reset',
-            className: 'fa fa-rotate-left',
-            attributes: { title: 'Reset' },
-        });
+            const applyPlaceholderControlStyle = function(buttonElement, selectElement) {
+                if (!buttonElement || !selectElement) {
+                    return null;
+                }
 
-        const saveButton = ensureButton({
-            id: 'builder-save',
-            command: 'builder-save',
-            className: 'fa fa-save',
-            attributes: { title: 'Save' },
-        });
+                if (buttonElement.firstChild !== selectElement || buttonElement.childNodes.length > 1) {
+                    buttonElement.textContent = "";
+                    buttonElement.appendChild(selectElement);
+                }
 
-        const reorderButtons = () => {
-            const allButtons = buttons.models.slice();
-            const customIds = new Set(['builder-back', 'builder-reset', 'builder-save']);
-            const defaultButtons = allButtons.filter((button) => !customIds.has(button.get('id')));
+                buttonElement.style.padding = "0";
+                buttonElement.style.minWidth = "150px";
+                buttonElement.style.width = "150px";
+                buttonElement.style.overflow = "hidden";
 
-            const downloadIndex = defaultButtons.findIndex((button) => {
-                const className = String(button.get('className') || '').toLowerCase();
-                return className.includes('download');
+                selectElement.style.width = "150px";
+                selectElement.style.height = "24px";
+                selectElement.style.border = "1px solid #4b5563";
+                selectElement.style.borderRadius = "3px";
+                selectElement.style.background = "#1f2937";
+                selectElement.style.color = "#fff";
+                selectElement.style.fontSize = "12px";
+                selectElement.style.lineHeight = "24px";
+                selectElement.style.padding = "0 22px 0 8px";
+                selectElement.style.outline = "none";
+                selectElement.style.display = "block";
+
+                return selectElement;
+            };
+
+            const getPlaceholderSelect = function(action) {
+                if (!action || !action.btn || typeof action.btn.querySelector !== "function") {
+                    return null;
+                }
+
+                const selectElement = action.btn.querySelector("select.placeholders");
+                if (!selectElement) {
+                    return null;
+                }
+
+                return applyPlaceholderControlStyle(action.btn, selectElement);
+            };
+
+            const normalizeRenderedPlaceholderControl = function() {
+                const renderedSelect = document.querySelector(".gjs-rte-toolbar select.placeholders");
+                if (!renderedSelect) {
+                    return;
+                }
+
+                const buttonElement = renderedSelect.closest("button") || renderedSelect.parentElement;
+                applyPlaceholderControlStyle(buttonElement, renderedSelect);
+            };
+
+            const schedulePlaceholderNormalization = function() {
+                normalizeRenderedPlaceholderControl();
+                if (typeof requestAnimationFrame === "function") {
+                    requestAnimationFrame(normalizeRenderedPlaceholderControl);
+                }
+                setTimeout(normalizeRenderedPlaceholderControl, 0);
+                setTimeout(normalizeRenderedPlaceholderControl, 80);
+                setTimeout(normalizeRenderedPlaceholderControl, 250);
+            };
+
+            rte.add("placeholders", {
+                icon: select,
+                event: "change",
+                result: function(instance, action) {
+                    const selectElement = getPlaceholderSelect(action);
+                    if (!selectElement) {
+                        return;
+                    }
+
+                    instance.insertHTML("" + selectElement.value);
+                    selectElement.value = "Placeholders";
+                },
+                update: function(instance, action) {
+                    const selectElement = getPlaceholderSelect(action);
+                    if (selectElement && selectElement.value !== "Placeholders") {
+                        selectElement.value = selectElement.value;
+                    }
+                },
             });
 
-            const saveInsertIndex = downloadIndex >= 0 ? downloadIndex : defaultButtons.length;
-            defaultButtons.splice(saveInsertIndex, 0, saveButton);
+            schedulePlaceholderNormalization();
+        });
+    }
 
-            const finalOrder = [backButton, resetButton, ...defaultButtons].filter(Boolean);
-            buttons.reset(finalOrder);
-        };
+    function grapesjsCustomFontsPlugin(editor) {
+        const fontOptions = [
+            { name: "JumboIntroHead-Regular", value: "JumboIntroHead-Regular, Arial, Helvetica, sans-serif" },
+            { name: "JumboIntroHead-Bold", value: "JumboIntroHead-Bold, Arial, Helvetica, sans-serif" },
+            { name: "JumboIntroHead-Heavy", value: "JumboIntroHead-Heavy, Arial, Helvetica, sans-serif" },
+            { name: "JumboMindset-Regular", value: "JumboMindset-Regular, Arial, Helvetica, sans-serif" },
+            { name: "JumboMindset-Slim", value: "JumboMindset-Slim, Arial, Helvetica, sans-serif" },
+            { name: "Arial", value: "Arial, Helvetica, sans-serif" },
+            { name: "Georgia", value: "Georgia, serif" },
+            { name: "Verdana", value: "Verdana, Geneva, sans-serif" },
+        ];
 
-        // GrapesJS and plugins can inject buttons after init; enforce final order once loaded.
-        editor.on('load', () => {
-            reorderButtons();
-            setTimeout(reorderButtons, 50);
+        editor.on("load", () => {
+            setTimeout(() => {
+                const styleManager = editor.StyleManager;
+                const sector = styleManager.getSector("typography");
+                if (!sector) {
+                    return;
+                }
+
+                const properties = sector.get("properties");
+                const fontProperty = properties.find((property) => property.get("property") === "font-family");
+
+                if (fontProperty) {
+                    const existingOptions = fontProperty.attributes.options || [];
+                    fontProperty.attributes.options = [...fontOptions, ...existingOptions];
+                    styleManager.render();
+                    return;
+                }
+
+                styleManager.addProperty("typography", {
+                    name: "Font",
+                    property: "font-family",
+                    type: "select",
+                    defaults: "Arial",
+                    options: fontOptions,
+                });
+            }, 100);
         });
     }
 
     (async function initBuilder() {
         const projectData = await fetchProjectData();
+        const images = await fetchImages();
+        projectData.assets = images || [];
 
         const editor = grapesjs.init({
-            container: '#gjs',
-            plugins: ['grapesjs-mjml', 'grapesjs-custom-code', 'grapesjs-plugin-export'],
-            projectData,
+            container: "#gjs",
+            plugins: [
+                (instance) => {
+                    grapesjsStoreButtonPlugin(instance, {
+                        buttonId: "store-project",
+                        panelId: "options",
+                        buttonLabel: "Save",
+                        styleTag: styleTagForHtml,
+                        onStored: ({ projectData: data, pageData, htmlContent }) => {
+                            showLoading();
+                            storeProject({
+                                projectData: data,
+                                pageData,
+                                htmlContent,
+                                onStored: () => {},
+                            }, (result) => {
+                                hideLoading();
+                                showToast(result.message || "Template saved successfully.");
+                            }, (error) => {
+                                hideLoading();
+                                showToast(error.message || "Unable to save template.", "error");
+                            });
+                        },
+                    });
+                },
+                (instance) => {
+                    grapesjsBackButtonPlugin(instance, {
+                        buttonId: "go-back",
+                        panelId: "options",
+                        buttonLabel: "Back",
+                        onClick: () => {
+                            window.location.href = routes.back;
+                        },
+                    });
+                },
+                (instance) => {
+                    grapesjsResetButtonPlugin(instance, {
+                        buttonId: "reset-project",
+                        panelId: "options",
+                        buttonLabel: "Reset",
+                        defaultMarkup: defaultMjml,
+                    });
+                },
+                (instance) => {
+                    grapesjsPlaceholdersPlugin(instance);
+                },
+                "grapesjs-mjml",
+                "grapesjs-custom-code",
+                "grapesjs-plugin-export",
+                (instance) => {
+                    grapesjsCustomFontsPlugin(instance);
+                },
+            ],
+            projectData: projectData || {},
+            pluginsOpts: {},
             storageManager: false,
-            height: '100vh',
             assetManager: {
                 uploadFile(event) {
                     const files = event.dataTransfer ? event.dataTransfer.files : event.target.files;
@@ -380,13 +647,26 @@
                         return;
                     }
 
-                    uploadImagesToServer(files, editor);
+                    showLoading();
+                    uploadImage(files, (result) => {
+                        const manager = editor.AssetManager;
+                        if (Array.isArray(result.images) && result.images.length) {
+                            manager.add(result.images);
+                        }
+                        hideLoading();
+                        showToast(result.message || "Images uploaded successfully.");
+                    }, (error) => {
+                        hideLoading();
+                        showToast(error.message || "Upload failed.", "error");
+                    });
                 },
             },
+            canvas: {
+                styles: [
+                    "/assets/css/mail.css?v=1.0.5",
+                ],
+            },
         });
-
-        addCustomToolbarButtons(editor);
-        loadImages(editor);
     })();
 </script>
 </body>
