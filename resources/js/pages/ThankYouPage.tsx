@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ShopHomeData } from "../helper/Constant";
 import { ArrowLeftIcon } from "../components/icons";
@@ -33,18 +33,6 @@ function ThankYouPage() {
     typeof shopData.hero_description === "string" && shopData.hero_description.trim()
       ? shopData.hero_description
       : `Je bestelling is ontvangen bij ${shopName}.`;
-
-  useEffect(() => {
-    if (!orderNumber) {
-      return;
-    }
-
-    try {
-      window.localStorage.removeItem(`stripe_checkout_session_${orderNumber}`);
-    } catch {
-      // Ignore storage failures.
-    }
-  }, [orderNumber]);
 
   return (
     <main className="min-h-screen bg-background">

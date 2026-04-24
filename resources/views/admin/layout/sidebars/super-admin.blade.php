@@ -101,17 +101,7 @@
             <p class="brand-text font-weight-light">Mail Templates</p>
         </a>
     </li>
-
-    @if($spamMailSettingRoute !== '#')
-        <li class="nav-item">
-            <a href="{{ $spamMailSettingRoute }}"
-                class="nav-link nav-tab {{ str_contains($currentRouteName, 'admin.shop.spam-mail-setting') ? 'active' : '' }}">
-                <i class="nav-icon fa fa-shield" style="font-size: 0.8rem;"></i>
-                <p class="brand-text font-weight-light">Spam Mail Setting</p>
-            </a>
-        </li>
-    @endif
-
+    
     <li class="nav-item">
         <a href="{{ $settingsRoute }}"
             class="nav-link nav-tab {{ str_contains($currentRouteName, 'admin.shop.settings') ? 'active' : '' }}">
@@ -119,14 +109,6 @@
             <p class="brand-text font-weight-light">App Setting</p>
         </a>
     </li>
-
-    <!-- <li class="nav-item">
-        <a href="{{ $abuseUserEmailRoute }}"
-            class="nav-link nav-tab {{ str_contains($currentRouteName, 'abuse-user-email') ? 'active' : '' }}">
-            <i class="nav-icon fa fa-shield" style="font-size: 0.8rem;"></i>
-            <p class="brand-text font-weight-light">Abuse User Email</p>
-        </a>
-    </li> -->
 
     <li class="nav-item">
         <a href="{{ $legalPageRoute }}"

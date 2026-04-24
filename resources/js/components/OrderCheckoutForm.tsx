@@ -244,7 +244,7 @@ function buildStripeReturnUrls() {
   const shopId = currentUrl.searchParams.get("shop_id");
 
   const successUrl = new URL("/thank-you", window.location.origin);
-  const cancelUrl = new URL("/payment-cancelled", window.location.origin);
+  const cancelUrl = new URL("/", window.location.origin);
 
   if (shopId) {
     successUrl.searchParams.set("shop_id", shopId);
@@ -1160,20 +1160,8 @@ const OrderCheckoutForm = ({
         typeof data?.checkout_url === "string" && data.checkout_url.trim() !== ""
           ? data.checkout_url
           : "";
-      const checkoutSessionId =
-        typeof data?.checkout_session_id === "string" && data.checkout_session_id.trim() !== ""
-          ? data.checkout_session_id
-          : "";
 
       if (paymentRequired && checkoutUrl) {
-        if (orderNumber && checkoutSessionId) {
-          try {
-            window.localStorage.setItem(`stripe_checkout_session_${orderNumber}`, checkoutSessionId);
-          } catch {
-            // Ignore storage failures and continue checkout redirect.
-          }
-        }
-
         window.location.href = checkoutUrl;
         return;
       }

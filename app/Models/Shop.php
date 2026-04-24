@@ -310,10 +310,10 @@ class Shop extends Model
     {
         $value = trim((string) $this->appSettingValue(
             AppSettingKeys::SHOP_SEO_META_DESCRIPTION,
-            $this->hero_description
+            $this->seo_meta_description
         ));
 
-        return $value !== '' ? $value : trim((string) $this->hero_description);
+        return $value !== '' ? $value : trim((string) $this->seo_meta_description);
     }
 
     public function seoMetaKeywords(): string
