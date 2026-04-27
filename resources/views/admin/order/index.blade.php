@@ -168,7 +168,22 @@
                 },
                 { data: 'customer_phone', name: 'customer_phone', orderable: true, searchable: false },
                 { data: 'items_count', name: 'items_count', orderable: true, searchable: false },
-                { data: 'total_price', name: 'total_price', orderable: true, searchable: false },
+                {
+                    data: 'total_price',
+                    name: 'total_price',
+                    orderable: true,
+                    searchable: false,
+                    className: 'order-total-column',
+                    render: function (data, type) {
+                        const value = String(data || '');
+
+                        if (type !== 'display') {
+                            return value;
+                        }
+
+                        return `<span class="order-total-value">${escapeHtml(value)}</span>`;
+                    }
+                },
                 {
                     data: 'payment_mode_label',
                     name: 'payment_provider',
@@ -443,6 +458,17 @@
             background: #dc3545;
             margin-right: 6px;
             vertical-align: middle;
+        }
+
+        #registerUsersTable th.order-total-column,
+        #registerUsersTable td.order-total-column {
+            white-space: nowrap;
+            min-width: 110px;
+        }
+
+        #registerUsersTable .order-total-value {
+            display: inline-block;
+            white-space: nowrap;
         }
     </style>
 @endsection
