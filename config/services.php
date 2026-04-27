@@ -52,6 +52,10 @@ return [
         'enabled' => env('ORDER_ABUSE_ENABLED', env('ORDER_ABUSE_ALERT_ENABLED', true)),
     ],
 
+    'order' => [
+        'create_idempotency_seconds' => env('ORDER_CREATE_IDEMPOTENCY_SECONDS', 15),
+    ],
+
     'abstract_email' => [
         'enabled' => env('ABSTRACT_EMAIL_ENABLED', true),
         'api_key' => env('ABSTRACT_EMAIL_API_KEY'),

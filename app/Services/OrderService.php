@@ -12,6 +12,7 @@ use App\Models\ProductOptionGroup;
 use App\Models\ProductOptionValue;
 use App\Models\Shop;
 use App\Utils\AppSettingKeys;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -35,6 +36,57 @@ class OrderService
     }
 
     public function createOrder(Shop $shop, array $payload): array
+    {
+        $idempotencySeconds = $this->orderCreateIdempotencySeconds();
+        if ($idempotencySeconds <= 0) {
+            return $this->createOrderInternal($shop, $payload);
+        }
+
+        $fingerprint = $this->orderCreateFingerprint($shop, $payload);
+        $responseCacheKey = $this->orderCreateResponseCacheKey($fingerprint);
+        $cachedResponse = Cache::get($responseCacheKey);
+        if (is_array($cachedResponse)) {
+            return $cachedResponse;
+        }
+
+        try {
+            $lock = Cache::lock(
+                $this->orderCreateLockCacheKey($fingerprint),
+                max($idempotencySeconds, 10)
+            );
+        } catch (\BadMethodCallException) {
+            return $this->createOrderInternal($shop, $payload);
+        }
+
+        try {
+            $lock->block(min(10, max(1, $idempotencySeconds)));
+
+            $cachedResponse = Cache::get($responseCacheKey);
+            if (is_array($cachedResponse)) {
+                return $cachedResponse;
+            }
+
+            $response = $this->createOrderInternal($shop, $payload);
+            Cache::put($responseCacheKey, $response, now()->addSeconds($idempotencySeconds));
+
+            return $response;
+        } catch (LockTimeoutException) {
+            $cachedResponse = Cache::get($responseCacheKey);
+            if (is_array($cachedResponse)) {
+                return $cachedResponse;
+            }
+            Log::channel('order')->warning('Order creation request is blocked due to another request with the same payload being processed.', [
+                'shop_id' => $shop->id,
+                'payload_fingerprint' => $fingerprint,
+                'email' => $payload['customer_email'] ?? null,
+            ]);
+            throw new RuntimeException('Een andere bestelling met dezelfde gegevens wordt momenteel verwerkt. Probeer het over een paar seconden opnieuw.');
+        } finally {
+            optional($lock)->release();
+        }
+    }
+
+    private function createOrderInternal(Shop $shop, array $payload): array
     {
         $createdOrderId = null;
         $shouldQueueOrderPlacedAfterCreate = false;
@@ -103,7 +155,11 @@ class OrderService
             );
 
             if ($preparedOrderItems['has_sale_items'] && (! $pickupDate || ! $pickupTime)) {
-                throw new RuntimeException('Pickup date and pickup time are required for sale products.');
+                Log::channel('order')->info('Order creation failed due to missing pickup date or time for sale items.', [
+                    'shop_id' => $shop->id,
+                    'email' => $payload['email'] ?? null,
+                ]);
+                throw new RuntimeException('Afhaaldatum en afhaaltijd zijn verplicht voor producten.');
             }
 
             $order = $this->createOrderWithUniqueNumber(
@@ -146,8 +202,12 @@ class OrderService
 
             if ($paymentMode === AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE) {
                 $stripeSecretKey = $shop->stripeSecretKey();
-                if (! $stripeSecretKey) {
-                    throw new RuntimeException('Stripe payment is enabled but Stripe Secret Key is missing for this shop.');
+                if (!$stripeSecretKey) {
+                    Log::channel('order')->error('Stripe Secret Key is missing for this shop while trying to create a Stripe checkout session.', [
+                        'shop_id' => $shop->id,
+                        'email' => $payload['customer_email'] ?? null,
+                    ]);
+                    throw new RuntimeException('Betalen is momenteel niet beschikbaar. Probeer het later opnieuw.');
                 }
 
                 $checkoutSession = $this->createStripeCheckoutSession($shop, $order, $stripeSecretKey, $payload);
@@ -181,20 +241,95 @@ class OrderService
         return $response;
     }
 
+    private function orderCreateIdempotencySeconds(): int
+    {
+        $configured = (int) config('services.order.create_idempotency_seconds', 15);
+
+        return max(0, min(120, $configured));
+    }
+
+    private function orderCreateFingerprint(Shop $shop, array $payload): string
+    {
+        $normalizedPayload = $this->normalizeOrderPayloadForFingerprint($payload);
+        $encoded = json_encode(
+            [
+                'shop_id' => (int) $shop->id,
+                'payload' => $normalizedPayload,
+            ],
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+        );
+
+        if (! is_string($encoded) || $encoded === '') {
+            $encoded = serialize([
+                'shop_id' => (int) $shop->id,
+                'payload' => $normalizedPayload,
+            ]);
+        }
+
+        return hash('sha256', $encoded);
+    }
+
+    private function normalizeOrderPayloadForFingerprint(array $payload): array
+    {
+        unset($payload['turnstile_token'], $payload['hp_field'], $payload['hp_started_at']);
+
+        return $this->sortArrayRecursively($payload);
+    }
+
+    private function sortArrayRecursively(mixed $value): mixed
+    {
+        if (! is_array($value)) {
+            return $value;
+        }
+
+        if (array_is_list($value)) {
+            return array_map(fn ($item) => $this->sortArrayRecursively($item), $value);
+        }
+
+        ksort($value);
+        foreach ($value as $key => $item) {
+            $value[$key] = $this->sortArrayRecursively($item);
+        }
+
+        return $value;
+    }
+
+    private function orderCreateResponseCacheKey(string $fingerprint): string
+    {
+        return 'order:create:response:' . $fingerprint;
+    }
+
+    private function orderCreateLockCacheKey(string $fingerprint): string
+    {
+        return 'order:create:lock:' . $fingerprint;
+    }
+
     public function createCheckoutSessionForExistingOrder(Shop $shop, string $checkoutSessionId, array $payload = []): array
     {
         if (! $shop->isStripePaymentEnabled()) {
-            throw new RuntimeException('Stripe payment is not enabled for this shop.');
+            Log::channel('order')->error('Attempted to create a Stripe checkout session for a shop that does not have Stripe payment enabled.', [
+                'shop_id' => $shop->id,
+                'email' => $payload['customer_email'] ?? null,
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         $sessionId = trim($checkoutSessionId);
         if ($sessionId === '') {
-            throw new RuntimeException('Checkout session id is required.');
+            Log::channel('order')->error('Checkout session id is missing when trying to create a Stripe checkout session for an existing order.', [
+                'shop_id' => $shop->id,
+                'email' => $payload['customer_email'] ?? null,
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         $stripeSecretKey = $shop->stripeSecretKey();
         if (! $stripeSecretKey) {
-            throw new RuntimeException('Stripe Secret Key is missing for this shop.');
+            Log::channel('order')->error('Stripe Secret Key is missing for this shop while trying to create a Stripe checkout session.', [
+                'shop_id' => $shop->id,
+                'email' => $payload['customer_email'] ?? null,
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         $previousSession = $this->fetchStripeCheckoutSession($stripeSecretKey, $sessionId);
@@ -256,12 +391,18 @@ class OrderService
     public function verifyStripeCheckoutSession(Shop $shop, string $checkoutSessionId): array
     {
         if (! $shop->isStripePaymentEnabled()) {
-            throw new RuntimeException('Stripe payment is not enabled for this shop.');
+            Log::channel('order')->error('Attempted to verify a Stripe checkout session for a shop that does not have Stripe payment enabled.', [
+                'shop_id' => $shop->id,
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         $stripeSecretKey = $shop->stripeSecretKey();
         if (! $stripeSecretKey) {
-            throw new RuntimeException('Stripe Secret Key is missing for this shop.');
+            Log::channel('order')->error('Stripe Secret Key is missing for this shop while trying to verify a Stripe checkout session.', [
+                'shop_id' => $shop->id,
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         $session = $this->fetchStripeCheckoutSession($stripeSecretKey, $checkoutSessionId, [
@@ -324,22 +465,41 @@ class OrderService
             ->first();
 
         if (! $order) {
-            throw new NotFoundHttpException('Order not found for this shop.');
+            Log::channel('order')->error('Order not found for this shop.', [
+                'shop_id' => $shop->id,
+                'order_number' => $orderNumber,
+            ]);
+            throw new NotFoundHttpException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         if (strtolower((string) $order->payment_provider) !== 'stripe') {
-            throw new RuntimeException('This order is not a Stripe payment order.');
+            Log::channel('order')->error('Attempted to verify a Stripe checkout session for an order that does not have Stripe as payment provider.', [
+                'shop_id' => $shop->id,
+                'order_number' => $order->order_number,
+                'payment_provider' => $order->payment_provider,
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         $checkoutSessionId = trim((string) $order->payment_reference);
         if ($checkoutSessionId === '') {
-            throw new RuntimeException('Stripe checkout session id not found for this order.');
+            Log::channel('order')->error('Stripe checkout session id not found for this order.', [
+                'shop_id' => $shop->id,
+                'order_number' => $order->order_number,
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         if ($expectedCheckoutSessionId !== null) {
             $expectedSessionId = trim($expectedCheckoutSessionId);
             if ($expectedSessionId === '' || $expectedSessionId !== $checkoutSessionId) {
-                throw new RuntimeException('Checkout session does not match this order.');
+                Log::channel('order')->error('Current Stripe checkout session id does not match the expected session id.', [
+                    'shop_id' => $shop->id,
+                    'order_number' => $order->order_number,
+                    'current_session_id' => $checkoutSessionId,
+                    'expected_session_id' => $expectedSessionId,
+                ]);
+                throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
             }
         }
 
@@ -349,17 +509,26 @@ class OrderService
     public function markStripeOrderCancelled(Shop $shop, string $checkoutSessionId): array
     {
         if (! $shop->isStripePaymentEnabled()) {
-            throw new RuntimeException('Stripe payment is not enabled for this shop.');
+            Log::channel('order')->error('Attempted to cancel a Stripe order for a shop that does not have Stripe payment enabled.', [
+                'shop_id' => $shop->id,
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         $sessionId = trim($checkoutSessionId);
         if ($sessionId === '') {
-            throw new RuntimeException('Checkout session id is required.');
+            Log::channel('order')->error('Checkout session id is missing when trying to cancel a Stripe order.', [
+                'shop_id' => $shop->id,
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         $stripeSecretKey = $shop->stripeSecretKey();
         if (! $stripeSecretKey) {
-            throw new RuntimeException('Stripe Secret Key is missing for this shop.');
+            Log::channel('order')->error('Stripe Secret Key is missing for this shop while trying to cancel a Stripe order.', [
+                'shop_id' => $shop->id,
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         $session = $this->fetchStripeCheckoutSession($stripeSecretKey, $sessionId);
@@ -377,7 +546,11 @@ class OrderService
         }
 
         if (strtolower((string) $order->payment_provider) !== 'stripe') {
-            throw new RuntimeException('This order is not a Stripe payment order.');
+            Log::channel('order')->error('Attempted to cancel a Stripe order that does not have Stripe as payment provider.', [
+                'shop_id' => $shop->id,
+                'order_number' => $order->order_number,
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         $stripeSessionStatus = strtolower((string) data_get($session, 'status', ''));
@@ -425,7 +598,7 @@ class OrderService
 
     public function syncStripeCheckoutSessionFromWebhook(array $session): bool
     {
-        Log::info('Processing Stripe webhook for checkout session.', [
+        Log::channel('order')->info('Processing Stripe webhook for checkout session.', [
             'session_id' => data_get($session, 'id'),
             'metadata' => data_get($session, 'metadata', []),
         ]);
@@ -467,7 +640,7 @@ class OrderService
             && (string) $order->payment_reference !== $sessionId
             && $normalizedPaymentStatus !== 'paid'
         ) {
-            Log::info('Ignoring stale Stripe webhook event for non-paid session.', [
+            Log::channel('order')->info('Ignoring stale Stripe webhook event for non-paid session.', [
                 'session_id' => $sessionId,
                 'order_number' => $order->order_number,
                 'current_payment_reference' => $order->payment_reference,
@@ -537,7 +710,11 @@ class OrderService
 
         $session = $response->json();
         if (! is_array($session)) {
-            throw new RuntimeException('Stripe checkout session response is invalid.');
+            Log::channel('order')->error('Stripe checkout session response is not a valid array.', [
+                'session_id' => $sessionId,
+                'response_body' => $response->body(),
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         return $session;
@@ -547,12 +724,22 @@ class OrderService
     {
         $orderNumber = trim((string) data_get($session, 'metadata.order_number', ''));
         if ($orderNumber === '') {
-            throw new RuntimeException('Stripe session metadata missing order number.');
+            Log::channel('order')->error('Stripe session metadata is missing order number.', [
+                'shop_id' => $shop->id,
+                'session_id' => data_get($session, 'id'),
+                'metadata' => data_get($session, 'metadata', []),
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         $sessionShopId = trim((string) data_get($session, 'metadata.shop_id', ''));
         if ($sessionShopId !== '' && (int) $sessionShopId !== (int) $shop->id) {
-            throw new RuntimeException('Stripe session does not belong to this shop.');
+            Log::channel('order')->error('Stripe session shop metadata does not match the current shop.', [
+                'shop_id' => $shop->id,
+                'session_id' => data_get($session, 'id'),
+                'metadata_shop_id' => $sessionShopId,
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         /** @var Order|null $order */
@@ -562,7 +749,12 @@ class OrderService
             ->first();
 
         if (! $order) {
-            throw new NotFoundHttpException('Order not found for this Stripe session.');
+            Log::channel('order')->info('Order not found for Stripe session metadata.', [
+                'shop_id' => $shop->id,
+                'session_id' => data_get($session, 'id'),
+                'metadata' => data_get($session, 'metadata', []),
+            ]);
+            throw new NotFoundHttpException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         return $order;
@@ -572,32 +764,62 @@ class OrderService
     {
         $sessionOrderNumber = trim((string) data_get($session, 'metadata.order_number', ''));
         if ($sessionOrderNumber === '' || $sessionOrderNumber !== (string) $order->order_number) {
-            throw new RuntimeException('Stripe session order metadata mismatch.');
+            Log::channel('order')->error('Stripe session order metadata does not match the resolved order.', [
+                'shop_id' => $order->shop_id,
+                'order_number' => $order->order_number,
+                'resolved_order_id' => $order->id,
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         $sessionOrderId = trim((string) data_get($session, 'metadata.order_id', ''));
         if ($sessionOrderId !== '' && (int) $sessionOrderId !== (int) $order->id) {
-            throw new RuntimeException('Stripe session order id mismatch.');
+            Log::channel('order')->error('Stripe session order id metadata does not match the resolved order.', [
+                'shop_id' => $order->shop_id,
+                'order_number' => $order->order_number,
+                'resolved_order_id' => $order->id,
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         $sessionShopId = trim((string) data_get($session, 'metadata.shop_id', ''));
         if ($sessionShopId !== '' && (int) $sessionShopId !== (int) $order->shop_id) {
-            throw new RuntimeException('Stripe session shop metadata mismatch.');
+            Log::info('Stripe session shop metadata does not match the resolved order shop.', [
+                'shop_id' => $order->shop_id,
+                'order_number' => $order->order_number,
+                'resolved_order_id' => $order->id,
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         $currency = strtolower(trim((string) data_get($session, 'currency', '')));
         if ($currency === '' || $currency !== 'eur') {
-            throw new RuntimeException('Stripe session currency mismatch.');
+            Log::channel('order')->error('Stripe session currency is missing or not EUR.', [
+                'shop_id' => $order->shop_id,
+                'order_number' => $order->order_number,
+                'resolved_order_id' => $order->id,
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         $amountTotal = data_get($session, 'amount_total');
         if (! is_numeric($amountTotal)) {
-            throw new RuntimeException('Stripe session amount total is missing.');
+            Log::channel('order')->error('Stripe session amount total is missing or invalid.', [
+                'shop_id' => $order->shop_id,
+                'order_number' => $order->order_number,
+                'resolved_order_id' => $order->id,
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
 
         $expectedAmount = $this->toCents($order->total_price);
         if ((int) $amountTotal !== $expectedAmount) {
-            throw new RuntimeException('Stripe session amount mismatch.');
+            Log::channel('order')->error('Stripe session amount mismatch.', [
+                'shop_id' => $order->shop_id,
+                'order_number' => $order->order_number,
+                'resolved_order_id' => $order->id,
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
     }
 
@@ -605,7 +827,12 @@ class OrderService
     {
         $currentReference = trim((string) $order->payment_reference);
         if ($currentReference !== '' && $currentReference !== $checkoutSessionId) {
-            throw new RuntimeException('This checkout session is no longer active for this order.');
+            Log::channel('order')->error('Current order payment reference does not match the provided checkout session id.', [
+                'shop_id' => $order->shop_id,
+                'order_number' => $order->order_number,
+                'resolved_order_id' => $order->id,
+            ]);
+            throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
     }
 
@@ -619,7 +846,11 @@ class OrderService
             ->find($productId);
 
         if (! $product || ! $product->is_active) {
-            throw new RuntimeException('One or more products are invalid for this shop.');
+            Log::channel('order')->error('Product not found or inactive.', [
+                'shop_id' => $shopId,
+                'product_id' => $productId,
+            ]);
+            throw new RuntimeException('Product niet gevonden.');
         }
 
         return $product;
@@ -669,7 +900,7 @@ class OrderService
                 $hasRentItems = true;
 
                 if (! $rentStartDate || ! $rentEndDate) {
-                    throw new RuntimeException('Rental start date and end date are required for rent products.');
+                    throw new RuntimeException('De start- en einddatum van de huur zijn verplicht voor producten.');
                 }
 
                 $this->assertRentPeriodAvailableForProduct($product, $rentStartDate, $rentEndDate);
@@ -697,7 +928,7 @@ class OrderService
         }
 
         if ($hasRentItems && (! $rentStartDate || ! $rentEndDate)) {
-            throw new RuntimeException('Rental start date and end date are required for rent products.');
+            throw new RuntimeException('De start- en einddatum van de huur zijn verplicht voor producten.');
         }
 
         if ($hasRentItems) {
@@ -751,31 +982,31 @@ class OrderService
 
         if ($minimumPickupDate->gt($windowEnd)) {
             throw new RuntimeException(
-                "No valid pickup date is available for '{$product->name}' in its configured window ({$startLabel} to {$endLabel})."
+                "Er is geen geldige ophaaldatum beschikbaar voor '{$product->name}' in het geconfigureerde venster ({$startLabel} tot {$endLabel})."
             );
         }
 
         if ($pickupDate->lt($minimumPickupDate)) {
             if ($minimumLabel === $endLabel) {
                 throw new RuntimeException(
-                    "Selected pickup date is not available for {$product->name}."
+                    "Geselecteerde ophaaldatum is niet beschikbaar voor {$product->name}."
                 );
             }
 
             throw new RuntimeException(
-                "Selected pickup date is not available for {$product->name}."
+                "Geselecteerde ophaaldatum is niet beschikbaar voor {$product->name}."
             );
         }
 
         if ($pickupDate->lt($windowStart) || $pickupDate->gt($windowEnd)) {
             if ($startLabel === $endLabel) {
                 throw new RuntimeException(
-                    "Selected pickup date is not available for {$product->name}."
+                    "Geselecteerde ophaaldatum is niet beschikbaar voor {$product->name}."
                 );
             }
 
             throw new RuntimeException(
-                "Selected pickup date is not available for {$product->name}."
+                "Geselecteerde ophaaldatum is niet beschikbaar voor {$product->name}."
             );
         }
     }
@@ -795,12 +1026,12 @@ class OrderService
 
             if ($startLabel === $endLabel) {
                 throw new RuntimeException(
-                    "Selected rental period is not available for '{$product->name}'. Please choose {$startLabel}."
+                    "Geselecteerde huurperiode is niet beschikbaar voor '{$product->name}'. Kies alstublieft {$startLabel}."
                 );
             }
 
             throw new RuntimeException(
-                "Selected rental period is not available for '{$product->name}'"
+                "Geselecteerde huurperiode is niet beschikbaar voor '{$product->name}'. Kies alstublieft een andere periode."
             );
         }
     }
@@ -821,7 +1052,7 @@ class OrderService
             $start = $startRaw !== '' ? Carbon::parse($startRaw)->startOfDay() : null;
             $end = $endRaw !== '' ? Carbon::parse($endRaw)->startOfDay() : null;
         } catch (\Throwable) {
-            throw new RuntimeException("Product '{$product->name}' has invalid pickup date configuration.");
+            throw new RuntimeException("Product '{$product->name}' heeft een ongeldige ophaaldatumconfiguratie.");
         }
 
         if (! $start && ! $end) {
@@ -859,18 +1090,18 @@ class OrderService
         }
 
         if ($rentStartDate === null || $rentEndDate === null) {
-            throw new RuntimeException('Rental start date and end date are required for rent products.');
+            throw new RuntimeException('De start- en einddatum van de huur zijn verplicht voor producten..');
         }
 
         try {
             $start = Carbon::parse($rentStartDate)->startOfDay();
             $end = Carbon::parse($rentEndDate)->startOfDay();
         } catch (\Throwable) {
-            throw new RuntimeException('Invalid rental period. Please select valid rental dates.');
+            throw new RuntimeException('De gekozen huurperiode is ongeldig. Kies geldige datums.');
         }
 
         if ($end->lt($start)) {
-            throw new RuntimeException('Rental end date must be the same as or after the rental start date.');
+            throw new RuntimeException('De einddatum van de huur moet hetzelfde zijn als of na de startdatum van de huur.');
         }
 
         return [
@@ -890,25 +1121,26 @@ class OrderService
         }
 
         if (! $rentStartDate || ! $rentEndDate) {
-            throw new RuntimeException('Rental start date and end date are required for rent products.');
+
+            throw new RuntimeException('De huurstart- en einddatum zijn verplicht voor huurproducten.');
         }
 
         $stockQuantity = (int) ($product->stock_quantity ?? 0);
         if ($stockQuantity < 1) {
-            throw new RuntimeException("Rental stock is not configured for product '{$product->name}'.");
+            throw new RuntimeException("De huurvoorraad is niet geconfigureerd voor product '{$product->name}'.");
         }
 
-        $bookedQuantity = (int) DB::table('order_items')
-            ->join('orders', 'orders.id', '=', 'order_items.order_id')
-            ->where('order_items.product_id', $product->id)
-            ->where('order_items.product_type_snapshot', Product::TYPE_RENT)
-            ->whereNotNull('order_items.rent_start_date')
-            ->whereNotNull('order_items.rent_end_date')
-            ->where('orders.status', '!=', 'cancelled')
-            ->whereDate('order_items.rent_start_date', '<=', $rentEndDate->toDateString())
-            ->whereDate('order_items.rent_end_date', '>=', $rentStartDate->toDateString())
-            ->lockForUpdate()
-            ->sum('order_items.quantity');
+        // $bookedQuantity = (int) DB::table('order_items')
+        //     ->join('orders', 'orders.id', '=', 'order_items.order_id')
+        //     ->where('order_items.product_id', $product->id)
+        //     ->where('order_items.product_type_snapshot', Product::TYPE_RENT)
+        //     ->whereNotNull('order_items.rent_start_date')
+        //     ->whereNotNull('order_items.rent_end_date')
+        //     ->where('orders.status', '!=', 'cancelled')
+        //     ->whereDate('order_items.rent_start_date', '<=', $rentEndDate->toDateString())
+        //     ->whereDate('order_items.rent_end_date', '>=', $rentStartDate->toDateString())
+        //     ->lockForUpdate()
+        //     ->sum('order_items.quantity');
 
         // if (($bookedQuantity + $requestedQuantity) > $stockQuantity) {
         //     throw new RuntimeException(
@@ -930,7 +1162,7 @@ class OrderService
             $group = $groupMap->get($groupId);
 
             if (! $group) {
-                throw new RuntimeException('Selected option group does not belong to the product.');
+                throw new RuntimeException('Geselecteerde optiegroep behoort niet tot het product.');
             }
 
             $groupSelections[$groupId][] = [
@@ -944,11 +1176,11 @@ class OrderService
             $isSingleSelectType = in_array($type, ['radio', 'dropdown', 'text'], true);
 
             if ((bool) $group->is_required && count($entries) === 0) {
-                throw new RuntimeException("Required option group '{$group->name}' is missing.");
+                throw new RuntimeException("Verplichte optiegroep '{$group->name}' ontbreekt.");
             }
 
             if ($isSingleSelectType && count($entries) > 1) {
-                throw new RuntimeException("Option group '{$group->name}' allows only one selection.");
+                throw new RuntimeException("Optiegroep '{$group->name}' staat slechts één selectie toe.");
             }
 
             $seenValueIds = [];
@@ -961,19 +1193,19 @@ class OrderService
 
                 if ($type === 'text') {
                     if ((bool) $group->is_required && $textValue === '') {
-                        throw new RuntimeException("Required text input for option group '{$group->name}' is missing.");
+                        throw new RuntimeException("Verplicht tekstinvoer voor optiegroep '{$group->name}' ontbreekt.");
                     }
                 } else {
                     if (empty($requestedOption['option_value_id'])) {
-                        throw new RuntimeException("Option value is required for '{$group->name}'.");
+                        throw new RuntimeException("Optiewaarde is verplicht voor '{$group->name}'.");
                     }
 
-                    $valueId = $this->decryptId($requestedOption['option_value_id'], 'Invalid option value id.');
+                    $valueId = $this->decryptId($requestedOption['option_value_id'], 'Ongeldige optiewaarde-id.');
                     /** @var ProductOptionValue|null $value */
                     $value = $group->values->firstWhere('id', $valueId);
 
                     if (! $value) {
-                        throw new RuntimeException('Selected option value does not belong to the option group.');
+                        throw new RuntimeException('Geselecteerde optiewaarde behoort niet tot de optiegroep.');
                     }
 
                     if (isset($seenValueIds[$valueId])) {
@@ -1033,7 +1265,13 @@ class OrderService
     {
         $amountInCents = $this->toCents($order->total_price);
         if ($amountInCents <= 0) {
-            throw new RuntimeException('Order total must be greater than 0 for Stripe payment.');
+            Log::channel('order')->error('Attempted to create a Stripe checkout session with non-positive order total.', [
+                'shop_id' => $shop->id,
+                'email' => $order->customer_email,
+                'order_number' => $order->order_number,
+                'order_total' => $order->total_price,
+            ]);
+            throw new RuntimeException('Het totaalbedrag van de bestelling moet groter zijn dan 0 voor een Stripe-betaling.');
         }
 
         $baseUrl = rtrim((string) config('app.url'), '/');
@@ -1099,10 +1337,10 @@ class OrderService
         $checkoutUrl = (string) data_get($response->json(), 'url', '');
         $checkoutSessionId = (string) data_get($response->json(), 'id', '');
         if ($checkoutUrl === '') {
-            throw new RuntimeException('Stripe checkout URL not returned.');
+            throw new RuntimeException('Stripe-checkout-URL niet geretourneerd.');
         }
         if ($checkoutSessionId === '') {
-            throw new RuntimeException('Stripe checkout session id not returned.');
+            throw new RuntimeException('Stripe-checkout-sessie-id niet geretourneerd.');
         }
 
         return [
@@ -1289,8 +1527,11 @@ class OrderService
                 }
             }
         }
-
-        throw new RuntimeException('Unable to generate unique order number. Please try again.');
+        Log::channel('order')->error('Failed to generate a unique order number after multiple attempts.', [
+            'shop_id' => $shop->id,
+            'email' => $payload['customer_email'],
+        ]);
+        throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
     }
 
     private function isDuplicateOrderNumberException(QueryException $exception): bool
@@ -1323,7 +1564,7 @@ class OrderService
         $cacheKey = $this->stripeCheckoutRecreateCooldownCacheKey($order);
         $added = Cache::add($cacheKey, time(), now()->addSeconds($cooldownSeconds));
         if (! $added) {
-            throw new RuntimeException('Please wait before requesting a new checkout session.');
+            throw new RuntimeException('Wacht alstublieft voordat u een nieuwe checkout-sessie aanvraagt.');
         }
     }
 

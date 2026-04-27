@@ -127,10 +127,10 @@ class OrderController extends Controller
                 'shop_id' => $request->attributes->get('shop')->id ?? null,
                 'payload' => $validated,
             ]);
-            return $this->errorResponse('Unable to create order.', null, Response::HTTP_INTERNAL_SERVER_ERROR);
+            return $this->errorResponse('Kan bestelling niet aanmaken.', null, Response::HTTP_INTERNAL_SERVER_ERROR);
         }
 
-        return $this->successResponse($order, Response::HTTP_CREATED, 'Order created successfully.');
+        return $this->successResponse($order, Response::HTTP_CREATED, 'Bestelling succesvol aangemaakt.');
     }
 
     /**
