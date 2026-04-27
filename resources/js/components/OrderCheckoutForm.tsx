@@ -1147,6 +1147,8 @@ const OrderCheckoutForm = ({
       payload.cancel_url = cancelUrl;
     }
 
+    let keepButtonDisabled = false;
+
     try {
       console.log("Plaats bestelling met data:", payload);
       const response = await APIClient.orderApi(payload);
@@ -1161,11 +1163,18 @@ const OrderCheckoutForm = ({
           ? data.checkout_url
           : "";
 
-      if (paymentRequired && checkoutUrl) {
-        window.location.href = checkoutUrl;
+      if (paymentRequired) {
+        if (checkoutUrl) {
+          keepButtonDisabled = true;
+          window.location.href = checkoutUrl;
+          return;
+        }
+
+        setFormError("Betalingslink ontbreekt. Probeer opnieuw.");
         return;
       }
 
+      keepButtonDisabled = true;
       navigate("/thank-you", {
         state: {
           orderNumber,
@@ -1222,7 +1231,9 @@ const OrderCheckoutForm = ({
         resetTurnstile();
       }
     } finally {
-      setIsPlacingOrder(false);
+      if (!keepButtonDisabled) {
+        setIsPlacingOrder(false);
+      }
     }
   };
 
