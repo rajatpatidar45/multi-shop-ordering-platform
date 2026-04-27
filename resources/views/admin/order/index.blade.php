@@ -31,7 +31,7 @@
                         <input type="hidden" name="search" id="export_search" value="{{ $search }}">
                         <input type="date" name="from_date" id="export_from_date" value="{{ $selectedFromDate }}" class="form-control form-control-sm" title="From date">
                         <input type="date" name="to_date" id="export_to_date" value="{{ $selectedToDate }}" class="form-control form-control-sm" title="To date">
-                        <button type="submit" class="btn btn-sm btn-primary">Export Excel</button>
+                        <button type="submit" class="btn btn-sm btn-primary w-100">Export Excel</button>
                     </form>
                 </div>
                 <div class="card-body">
