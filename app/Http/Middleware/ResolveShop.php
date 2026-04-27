@@ -29,7 +29,8 @@ class ResolveShop
         }
 
         $routeName = (string) ($request->route()?->getName() ?? '');
-        $isAccessRoute = in_array($routeName, ['shop.access.show', 'shop.access.verify'], true);
+        $isAccessRoute = str_ends_with($routeName, 'access.show')
+            || str_ends_with($routeName, 'access.verify');
 
         if (! $request->is('api/*') && $shop->isRestrictedAccess() && ! $isAccessRoute) {
             $sessionKey = 'shop_access_granted_' . $shop->id;
@@ -40,7 +41,7 @@ class ResolveShop
                     $request->session()->put('shop_access_intended_url', $request->fullUrl());
                 }
 
-                return redirect()->route('shop.access.show', [
+                return redirect()->route($this->shopAccessShowRouteName($request), [
                     'shopSubdomain' => $this->resolveRouteShopValue($request, $shop),
                 ]);
             }
@@ -124,6 +125,42 @@ class ResolveShop
         }
 
         return strtolower((string) $shop->id);
+    }
+
+    private function shopAccessShowRouteName(Request $request): string
+    {
+        if ($this->isWwwSubdomainStorefrontRequest($request)) {
+            return 'shop.www.access.show';
+        }
+
+        if ($this->isWwwBasePathStorefrontRequest($request)) {
+            return 'shop.path.www.access.show';
+        }
+
+        return $this->isPathBasedStorefrontRequest($request)
+            ? 'shop.path.access.show'
+            : 'shop.access.show';
+    }
+
+    private function isPathBasedStorefrontRequest(Request $request): bool
+    {
+        $name = (string) ($request->route()?->getName() ?? '');
+
+        return str_starts_with($name, 'shop.path.');
+    }
+
+    private function isWwwSubdomainStorefrontRequest(Request $request): bool
+    {
+        $name = (string) ($request->route()?->getName() ?? '');
+
+        return str_starts_with($name, 'shop.www.');
+    }
+
+    private function isWwwBasePathStorefrontRequest(Request $request): bool
+    {
+        $name = (string) ($request->route()?->getName() ?? '');
+
+        return str_starts_with($name, 'shop.path.www.');
     }
 
     private function shouldRememberIntendedUrl(Request $request): bool

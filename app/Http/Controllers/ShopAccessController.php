@@ -25,6 +25,7 @@ class ShopAccessController extends Controller
         return view('shop.access', [
             'shop' => $shop,
             'routeShop' => $this->resolveRouteShopValue($request, $shop),
+            'verifyRouteName' => $this->shopAccessVerifyRouteName($request),
         ]);
     }
 
@@ -35,7 +36,7 @@ class ShopAccessController extends Controller
         abort_unless($shop instanceof Shop, 404, 'Shop not found.');
 
         if (! $shop->isRestrictedAccess()) {
-            return redirect()->route('shop.root', [
+            return redirect()->route($this->shopRootRouteName($request), [
                 'shopSubdomain' => $this->resolveRouteShopValue($request, $shop),
             ]);
         }
@@ -98,7 +99,7 @@ class ShopAccessController extends Controller
             }
         }
 
-        return redirect()->route('shop.root', [
+        return redirect()->route($this->shopRootRouteName($request), [
             'shopSubdomain' => $this->resolveRouteShopValue($request, $shop),
         ]);
     }
@@ -162,5 +163,56 @@ class ShopAccessController extends Controller
         }
 
         return preg_match('/\.[a-z0-9]{2,8}$/i', $trimmedPath) === 1;
+    }
+
+    private function shopRootRouteName(Request $request): string
+    {
+        if ($this->isWwwSubdomainStorefrontRequest($request)) {
+            return 'shop.www.root';
+        }
+
+        if ($this->isWwwBasePathStorefrontRequest($request)) {
+            return 'shop.path.www.root';
+        }
+
+        return $this->isPathBasedStorefrontRequest($request)
+            ? 'shop.path.root'
+            : 'shop.root';
+    }
+
+    private function shopAccessVerifyRouteName(Request $request): string
+    {
+        if ($this->isWwwSubdomainStorefrontRequest($request)) {
+            return 'shop.www.access.verify';
+        }
+
+        if ($this->isWwwBasePathStorefrontRequest($request)) {
+            return 'shop.path.www.access.verify';
+        }
+
+        return $this->isPathBasedStorefrontRequest($request)
+            ? 'shop.path.access.verify'
+            : 'shop.access.verify';
+    }
+
+    private function isPathBasedStorefrontRequest(Request $request): bool
+    {
+        $name = (string) ($request->route()?->getName() ?? '');
+
+        return str_starts_with($name, 'shop.path.');
+    }
+
+    private function isWwwSubdomainStorefrontRequest(Request $request): bool
+    {
+        $name = (string) ($request->route()?->getName() ?? '');
+
+        return str_starts_with($name, 'shop.www.');
+    }
+
+    private function isWwwBasePathStorefrontRequest(Request $request): bool
+    {
+        $name = (string) ($request->route()?->getName() ?? '');
+
+        return str_starts_with($name, 'shop.path.www.');
     }
 }
