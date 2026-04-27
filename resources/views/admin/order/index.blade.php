@@ -13,6 +13,8 @@
         $dashboardFilter = $dashboardFilter ?? '';
         $selectedStatus = $selectedStatus ?? '';
         $search = $search ?? '';
+        $selectedFromDate = old('from_date', $selectedFromDate ?? '');
+        $selectedToDate = old('to_date', $selectedToDate ?? '');
         $statusOptions = OrderStatus::labels();
     @endphp
 
@@ -21,12 +23,14 @@
             <div class="card">
                 <div class="card-header">
                     <h3 class="card-title">Orders</h3>
-                    <form method="POST" action="{{ $exportRoute }}" id="orderExportForm" class="mb-0 card-tools">
+                    <form method="POST" action="{{ $exportRoute }}" id="orderExportForm" class="mb-0 card-tools d-flex align-items-center" style="gap:8px;">
                         @csrf
                         <input type="hidden" name="shop_id" id="export_shop_id" value="{{ $selectedShopId ?: '' }}">
                         <input type="hidden" name="status" id="export_status" value="{{ $selectedStatus }}">
                         <input type="hidden" name="dashboard_filter" id="export_dashboard_filter" value="{{ $dashboardFilter }}">
                         <input type="hidden" name="search" id="export_search" value="{{ $search }}">
+                        <input type="date" name="from_date" id="export_from_date" value="{{ $selectedFromDate }}" class="form-control form-control-sm" title="From date">
+                        <input type="date" name="to_date" id="export_to_date" value="{{ $selectedToDate }}" class="form-control form-control-sm" title="To date">
                         <button type="submit" class="btn btn-sm btn-primary">Export Excel</button>
                     </form>
                 </div>
@@ -119,6 +123,8 @@
             const selectedSearch = @json($search);
             const selectedShopId = @json($selectedShopId ?? '');
             const dashboardFilter = @json($dashboardFilter);
+            const selectedFromDate = @json($selectedFromDate ?? '');
+            const selectedToDate = @json($selectedToDate ?? '');
             const isDashboardFiltered = dashboardFilter !== '';
             const escapeHtml = (value) => $('<div>').text(String(value ?? '')).html();
 
@@ -294,11 +300,15 @@
                 const manualSearch = $('#search').length ? $('#search').val() : '';
                 const tableSearch = $('#registerUsersTable_filter input').length ? $('#registerUsersTable_filter input').val() : '';
                 const searchValue = manualSearch || tableSearch || selectedSearch;
+                const fromDate = $('#from_date').length ? $('#from_date').val() : ($('#export_from_date').val() || selectedFromDate);
+                const toDate = $('#to_date').length ? $('#to_date').val() : ($('#export_to_date').val() || selectedToDate);
 
                 $('#export_shop_id').val(shopId || '');
                 $('#export_status').val(status || '');
                 $('#export_dashboard_filter').val(dashboardFilter || '');
                 $('#export_search').val(searchValue || '');
+                $('#export_from_date').val(fromDate || '');
+                $('#export_to_date').val(toDate || '');
             });
 
             $(document).on('click', '.js-open-status-modal', function () {

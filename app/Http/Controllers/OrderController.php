@@ -35,6 +35,8 @@ class OrderController extends Controller
         $selectedStatus = trim((string) $request->string('status'));
         $dashboardFilter = trim((string) $request->string('dashboard_filter'));
         $search = trim((string) $request->string('search'));
+        $selectedFromDate = trim((string) $request->string('from_date'));
+        $selectedToDate = trim((string) $request->string('to_date'));
         $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
         $currentShop = null;
         $isContextShop = false;
@@ -45,6 +47,8 @@ class OrderController extends Controller
             'selectedStatus',
             'dashboardFilter',
             'search',
+            'selectedFromDate',
+            'selectedToDate',
             'currentShop',
             'isContextShop'
         ));
@@ -58,6 +62,8 @@ class OrderController extends Controller
         $selectedStatus = trim((string) $request->string('status'));
         $dashboardFilter = trim((string) $request->string('dashboard_filter'));
         $search = trim((string) $request->string('search'));
+        $selectedFromDate = trim((string) $request->string('from_date'));
+        $selectedToDate = trim((string) $request->string('to_date'));
 
         $shops = Shop::query()->where('is_active', true)->orderBy('name')->get();
         $selectedShopId = (int) $shop->id;
@@ -70,6 +76,8 @@ class OrderController extends Controller
             'selectedStatus',
             'dashboardFilter',
             'search',
+            'selectedFromDate',
+            'selectedToDate',
             'currentShop',
             'isContextShop'
         ));
@@ -152,11 +160,15 @@ class OrderController extends Controller
 
         if (Storage::disk('public')->exists($filePath)) {
             $fullPath = Storage::disk('public')->path($filePath);
+            $extension = strtolower((string) pathinfo($filePath, PATHINFO_EXTENSION));
+            $contentType = $extension === 'csv'
+                ? 'text/csv; charset=UTF-8'
+                : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
             return response()->download(
                 $fullPath,
                 basename($filePath),
-                ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+                ['Content-Type' => $contentType]
             )->deleteFileAfterSend(empty($parameter));
         }
 
@@ -400,14 +412,47 @@ class OrderController extends Controller
 
     private function queueExport(Request $request, ?Shop $shop = null): RedirectResponse
     {
+        $validated = $request->validate([
+            'from_date' => ['nullable', 'date_format:Y-m-d'],
+            'to_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from_date'],
+        ]);
+
         $user = Auth::user();
         $selectedShopId = $shop ? (int) $shop->id : (int) $request->integer('shop_id');
         $selectedStatus = trim((string) $request->string('status'));
         $dashboardFilter = trim((string) $request->string('dashboard_filter'));
         $search = $this->resolveSearchTerm($request);
+        $selectedFromDate = trim((string) ($validated['from_date'] ?? ''));
+        $selectedToDate = trim((string) ($validated['to_date'] ?? ''));
 
         if ($user->role === Constants::USER_TYPE_SHOP_ADMIN) {
             $selectedShopId = (int) $user->shop_id;
+        }
+
+        $exportQuery = $this->buildOrderQuery(
+            $user,
+            $selectedShopId > 0 ? $selectedShopId : null,
+            $selectedStatus !== '' ? $selectedStatus : null,
+            $dashboardFilter !== '' ? $dashboardFilter : null
+        );
+
+        if ($search !== '') {
+            $this->applySearchFilter($exportQuery, $search);
+        }
+
+        if ($selectedFromDate !== '') {
+            $exportQuery->whereDate('created_at', '>=', $selectedFromDate);
+        }
+
+        if ($selectedToDate !== '') {
+            $exportQuery->whereDate('created_at', '<=', $selectedToDate);
+        }
+
+        if ((clone $exportQuery)->count() === 0) {
+            return redirect()
+                ->back()
+                ->withInput()
+                ->with('error', 'No orders found for the selected export filters. Please adjust the filters and try again.');
         }
 
         try {
@@ -417,12 +462,14 @@ class OrderController extends Controller
                 shopId: $selectedShopId > 0 ? $selectedShopId : null,
                 status: $selectedStatus !== '' ? $selectedStatus : null,
                 dashboardFilter: $dashboardFilter !== '' ? $dashboardFilter : null,
-                search: $search !== '' ? $search : null
+                search: $search !== '' ? $search : null,
+                fromDate: $selectedFromDate !== '' ? $selectedFromDate : null,
+                toDate: $selectedToDate !== '' ? $selectedToDate : null
             );
 
             return redirect()
                 ->back()
-                ->with('success', 'Order export is being processed. You will receive an email with the download link.');
+                ->with('success', 'Order Excel export is being processed. You will receive an email with the download link.');
         } catch (\Throwable $exception) {
             Log::error('Failed to queue order export', [
                 'user_id' => $user->id,

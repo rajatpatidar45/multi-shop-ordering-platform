@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Exports\OrderExport;
 use App\Mail\ExportOrderExcelMail;
 use App\Models\Order;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -14,11 +15,17 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use Maatwebsite\Excel\Excel as ExcelFormat;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ExportOrderExcel implements ShouldQueue
 {
     use Queueable;
+
+    /**
+     * Large Excel exports can run for a long time on big datasets.
+     */
+    public int $timeout = 7200;
 
     public function __construct(
         private readonly string $recipientEmail,
@@ -26,7 +33,9 @@ class ExportOrderExcel implements ShouldQueue
         private readonly ?int $shopId = null,
         private readonly ?string $status = null,
         private readonly ?string $dashboardFilter = null,
-        private readonly ?string $search = null
+        private readonly ?string $search = null,
+        private readonly ?string $fromDate = null,
+        private readonly ?string $toDate = null
     ) {
         $this->afterCommit();
     }
@@ -53,63 +62,47 @@ class ExportOrderExcel implements ShouldQueue
             $this->applySearchFilter($query, $this->search);
         }
 
+        if ($this->fromDate) {
+            $query->whereDate('created_at', '>=', $this->fromDate);
+        }
+
+        if ($this->toDate) {
+            $query->whereDate('created_at', '<=', $this->toDate);
+        }
+
+        if ((clone $query)->count() === 0) {
+            Log::info('Order export skipped because no matching rows were found', [
+                'requested_by' => $this->requestedByUserId,
+                'shop_id' => $this->shopId,
+                'from_date' => $this->fromDate,
+                'to_date' => $this->toDate,
+            ]);
+
+            return;
+        }
+
         $query
             ->orderBy('created_at', 'desc')
             ->orderBy('id', 'desc');
 
-        $rows = [];
-        $sequence = 1;
-
-        $query->chunk(1000, function ($orders) use (&$rows, &$sequence): void {
-            foreach ($orders as $order) {
-                $paymentProvider = strtolower(trim((string) $order->payment_provider));
-                $paymentStatus = strtolower(trim((string) $order->payment_status));
-                $paymentStatusLabel = match ($paymentStatus) {
-                    'paid' => 'Paid',
-                    'unpaid' => 'Unpaid',
-                    'failed' => 'Failed',
-                    'not_required', '' => 'Not required',
-                    default => ucfirst($paymentStatus),
-                };
-
-                $rows[] = [
-                    (string) $sequence,
-                    (string) $order->order_number,
-                    (string) ($order->shop?->name ?? '-'),
-                    (string) $order->customer_name,
-                    (string) $order->customer_email,
-                    (string) ($order->customer_phone ?? ''),
-                    (string) ((int) $order->items_count),
-                    (string) number_format((float) $order->total_price, 2, '.', ''),
-                    $paymentProvider === 'stripe' ? 'Online' : 'Offline',
-                    (string) $paymentStatusLabel,
-                    (string) ucfirst((string) $order->status),
-                    $order->created_at ? Carbon::parse($order->created_at)->format('d-M-Y h:i A') : '',
-                ];
-
-                $sequence++;
-            }
-        });
-
-        $headings = [
-            '#',
-            'Order Number',
-            'Shop',
-            'Customer Name',
-            'Customer Email',
-            'Customer Phone',
-            'Quantity',
-            'Total',
-            'Order Type',
-            'Payment Status',
-            'Order Status',
-            'Ordered At',
-        ];
-
         $fileName = 'Order-report-' . now()->format('Y-m-d_H-i-s') . '-' . Str::lower(Str::random(8)) . '.xlsx';
-        Excel::store(new OrderExport($rows, $headings), 'exports/' . $fileName, 'public');
+        $filePath = 'exports/' . $fileName;
+        $publicDisk = Storage::disk('public');
+        $publicDisk->makeDirectory('exports');
 
-        if (! Storage::disk('public')->exists('exports/' . $fileName)) {
+        try {
+            Excel::store(new OrderExport($query), $filePath, 'public', ExcelFormat::XLSX);
+        } catch (\Throwable $exception) {
+            Log::error('Order export file creation failed', [
+                'file_name' => $fileName,
+                'requested_by' => $this->requestedByUserId,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return;
+        }
+
+        if (! $publicDisk->exists($filePath)) {
             Log::warning('Order export file was not created', [
                 'file_name' => $fileName,
                 'requested_by' => $this->requestedByUserId,
@@ -118,6 +111,7 @@ class ExportOrderExcel implements ShouldQueue
             return;
         }
 
+        $userName = User::query()->whereKey($this->requestedByUserId)->value('name') ?? '';
         $relativeSignedPath = URL::temporarySignedRoute(
             'download.excel',
             now()->addHours(24),
@@ -131,13 +125,15 @@ class ExportOrderExcel implements ShouldQueue
         }
         $downloadLink = $baseUrl . $relativeSignedPath;
 
-        Mail::to($this->recipientEmail)->send(new ExportOrderExcelMail($downloadLink));
+        Mail::to($this->recipientEmail)->send(new ExportOrderExcelMail($downloadLink, $userName));
 
         Log::info('Order export email sent', [
             'file_name' => $fileName,
             'recipient_email' => $this->recipientEmail,
             'requested_by' => $this->requestedByUserId,
             'shop_id' => $this->shopId,
+            'from_date' => $this->fromDate,
+            'to_date' => $this->toDate,
         ]);
     }
 

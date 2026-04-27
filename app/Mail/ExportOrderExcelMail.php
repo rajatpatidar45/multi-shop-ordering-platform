@@ -12,7 +12,8 @@ class ExportOrderExcelMail extends Mailable implements ShouldQueue
     use Queueable, SerializesModels;
 
     public function __construct(
-        public string $link
+        public string $link,
+        public string $user_Name
     ) {
     }
 
@@ -23,6 +24,7 @@ class ExportOrderExcelMail extends Mailable implements ShouldQueue
             ->view('emails.send_export_order_excel_mail')
             ->with([
                 'link' => $this->link,
+                'name' => $this->user_Name,
             ]);
     }
 }
