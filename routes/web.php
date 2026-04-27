@@ -42,7 +42,11 @@ $registerShopFrontendRoutes = function (string $routeNamePrefix = 'shop.'): void
         ->name($routeNamePrefix . 'home');
 };
 
+
 $shopSubdomainPattern = '(?!(?:www|admin|login|logout|register|password)(?:\\.|\\/|$))[a-z0-9][a-z0-9-]*';
+
+Route::get('/download-csv/{fileName}/{parameter?}', [OrderController::class, 'downloadExport'])->name('download.excel')->middleware('signed:relative');
+
 
 if (app()->environment('local')) {
     Route::middleware(['resolve.shop'])->group(function () use ($registerShopFrontendRoutes): void {
@@ -158,6 +162,7 @@ Route::domain(config('domains.admin'))
             Route::prefix('order')->group(function () {
                 Route::get('/', [OrderController::class, 'index'])->name('order.index')->middleware('admin.shop.context')->can('viewAny', Order::class);
                 Route::get('/data', [OrderController::class, 'data'])->name('order.data')->middleware('admin.shop.context')->can('viewAny', Order::class);
+                Route::post('/export', [OrderController::class, 'export'])->name('order.export')->middleware('admin.shop.context')->can('viewAny', Order::class);
                 Route::get('/{order}', [OrderController::class, 'show'])->name('order.show')->can('view', 'order');
                 Route::post('/{order}/status', [OrderController::class, 'updateStatus'])->name('order.status.update')->can('update', 'order');
             });
@@ -219,6 +224,7 @@ Route::domain(config('domains.admin'))
                 Route::prefix('orders')->group(function () {
                     Route::get('/', [OrderController::class, 'indexByShop'])->name('admin.shop.order.index')->can('viewAny', Order::class);
                     Route::get('/data', [OrderController::class, 'dataByShop'])->name('admin.shop.order.data')->can('viewAny', Order::class);
+                    Route::post('/export', [OrderController::class, 'exportByShop'])->name('admin.shop.order.export')->can('viewAny', Order::class);
                     Route::get('/{order}', [OrderController::class, 'showForShop'])->name('admin.shop.order.show')->can('view', 'order');
                     Route::post('/{order}/status', [OrderController::class, 'updateStatusForShop'])->name('admin.shop.order.status.update')->can('update', 'order');
                 });
