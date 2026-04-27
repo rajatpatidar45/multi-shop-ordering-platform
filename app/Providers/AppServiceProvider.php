@@ -80,13 +80,16 @@ class AppServiceProvider extends ServiceProvider
         if (app()->environment('production')) {
             URL::forceScheme('https');
         }
-        RateLimiter::for('order-submit', function (Request $request) {
+        $orderSubmitPerMinute = (int) env('ORDER_SUBMIT_RATE_LIMIT_PER_MINUTE', 3);
+        $orderSubmitPerMinute = max(1, min(10000, $orderSubmitPerMinute));
+
+        RateLimiter::for('order-submit', function (Request $request) use ($orderSubmitPerMinute) {
             $shopId = (string) data_get($request->attributes->get('shop'), 'id', 'unknown');
             $ip = (string) $request->ip();
 
             $key = $shopId . '|' . $ip;
 
-            return Limit::perMinute(3)->by($key);
+            return Limit::perMinute($orderSubmitPerMinute)->by($key);
         });
 
         RateLimiter::for('stripe-create-checkout', function (Request $request) {
