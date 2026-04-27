@@ -75,7 +75,6 @@ class OrderController extends Controller
                 'turnstile_token' => $turnstileTokenRule,
                 'payment_mode' => 'nullable|in:normal,stripe',
                 'success_url' => 'nullable|url|max:1000',
-                'cancel_url' => 'nullable|url|max:1000',
                 'items' => 'required|array|min:1',
                 'items.*.product_id' => $productIdRule,
                 'items.*.quantity' => 'required|integer|min:1',

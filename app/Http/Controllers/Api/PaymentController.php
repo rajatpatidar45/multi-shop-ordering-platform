@@ -4,14 +4,14 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponserTrait;
-use App\Models\AppSetting;
+use App\Models\Order;
 use App\Models\Shop;
 use App\Services\OrderService;
 use App\Services\ValidationMessageService;
-use App\Utils\AppSettingKeys;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use RuntimeException;
@@ -36,7 +36,6 @@ class PaymentController extends Controller
             [
                 'checkout_session_id' => 'required|string|max:255',
                 'success_url' => 'nullable|url|max:1000',
-                'cancel_url' => 'nullable|url|max:1000',
             ],
             $this->validationMessageService->getFieldRuleMessages()
         );
@@ -73,16 +72,6 @@ class PaymentController extends Controller
     {
         $payload = $request->getContent();
         $signatureHeader = (string) $request->header('Stripe-Signature', '');
-        $secrets = $this->stripeWebhookSecrets();
-
-        if (count($secrets) === 0) {
-            Log::warning('Stripe webhook secret is not configured.');
-            return response()->json(['message' => 'Webhook secret not configured.'], Response::HTTP_INTERNAL_SERVER_ERROR);
-        }
-
-        if (! $this->isStripeWebhookSignatureValid($payload, $signatureHeader, $secrets)) {
-            return response()->json(['message' => 'Invalid Stripe webhook signature.'], Response::HTTP_BAD_REQUEST);
-        }
 
         $event = json_decode($payload, true);
         if (! is_array($event)) {
@@ -91,14 +80,62 @@ class PaymentController extends Controller
 
         $eventType = (string) data_get($event, 'type', '');
         $object = data_get($event, 'data.object');
+        $supportedEventTypes = ['checkout.session.completed', 'checkout.session.expired'];
+
+        // This endpoint only handles checkout session events.
+        if (! is_array($object) || ! in_array($eventType, $supportedEventTypes, true)) {
+            return response()->json(['received' => true], Response::HTTP_OK);
+        }
+
+        $shop = $this->resolveStripeWebhookShop($object);
+        if (! $shop) {
+            Log::warning('Unable to resolve shop for Stripe webhook event.', [
+                'event_id' => (string) data_get($event, 'id', ''),
+                'event_type' => $eventType,
+                'metadata' => data_get($object, 'metadata', []),
+            ]);
+
+            return response()->json(['message' => 'Invalid Stripe webhook payload.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $webhookSecret = $shop->stripeWebhookSecret();
+        if (! $webhookSecret) {
+            Log::warning('Stripe webhook secret is not configured for shop.', [
+                'shop_id' => $shop->id,
+                'event_type' => $eventType,
+            ]);
+            return response()->json(['message' => 'Webhook secret not configured.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+
+        if (! $this->isStripeWebhookSignatureValid($payload, $signatureHeader, $webhookSecret)) {
+            return response()->json(['message' => 'Invalid Stripe webhook signature.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $eventId = trim((string) data_get($event, 'id', ''));
+        if ($eventId !== '' && ! $this->claimStripeWebhookEvent($eventId)) {
+            Log::info('Ignoring duplicate Stripe webhook event.', [
+                'event_id' => $eventId,
+                'event_type' => $eventType,
+                'shop_id' => $shop->id,
+            ]);
+
+            return response()->json([
+                'received' => true,
+                'duplicate' => true,
+            ], Response::HTTP_OK);
+        }
 
         try {
-            if (is_array($object) && in_array($eventType, ['checkout.session.completed', 'checkout.session.expired'], true)) {
-                $this->orderService->syncStripeCheckoutSessionFromWebhook($object);
-            }
+            $this->orderService->syncStripeCheckoutSessionFromWebhook($object);
         } catch (\Throwable $exception) {
+            if ($eventId !== '') {
+                $this->releaseStripeWebhookEvent($eventId);
+            }
+
             Log::error('Stripe webhook processing failed.', [
                 'event_type' => $eventType,
+                'event_id' => $eventId,
+                'shop_id' => $shop->id,
                 'message' => $exception->getMessage(),
             ]);
 
@@ -108,46 +145,79 @@ class PaymentController extends Controller
         return response()->json(['received' => true], Response::HTTP_OK);
     }
 
-    private function stripeWebhookSecrets(): array
+    private function resolveStripeWebhookShop(array $session): ?Shop
     {
-        $secrets = [];
+        $metadataShopId = (int) data_get($session, 'metadata.shop_id', 0);
+        $orderNumber = trim((string) data_get($session, 'metadata.order_number', ''));
+        $shop = null;
 
-        $envSecret = trim((string) config('services.stripe.webhook_secret', ''));
-        if ($envSecret !== '') {
-            $secrets[] = $envSecret;
+        if ($metadataShopId > 0) {
+            $shop = Shop::query()->find($metadataShopId);
         }
 
-        $appSecrets = AppSetting::query()
-            ->where('key', AppSettingKeys::SHOP_STRIPE_WEBHOOK_SECRET)
-            ->whereNotNull('value')
-            ->pluck('value')
-            ->all();
+        if ($orderNumber !== '') {
+            /** @var Order|null $order */
+            $order = Order::query()
+                ->select(['id', 'shop_id', 'order_number'])
+                ->where('order_number', $orderNumber)
+                ->first();
 
-        foreach ($appSecrets as $value) {
-            $secret = trim((string) $value);
-            if ($secret === '') {
-                continue;
-            }
-            if (! in_array($secret, $secrets, true)) {
-                $secrets[] = $secret;
+            if ($order) {
+                if ($metadataShopId > 0 && (int) $order->shop_id !== $metadataShopId) {
+                    Log::warning('Stripe webhook metadata shop/order mismatch.', [
+                        'metadata_shop_id' => $metadataShopId,
+                        'resolved_order_shop_id' => $order->shop_id,
+                        'order_number' => $orderNumber,
+                        'session_id' => data_get($session, 'id'),
+                    ]);
+
+                    return null;
+                }
+
+                if (! $shop) {
+                    $shop = Shop::query()->find((int) $order->shop_id);
+                }
             }
         }
 
-        return $secrets;
+        return $shop;
     }
 
-    private function isStripeWebhookSignatureValid(string $payload, string $signatureHeader, array $secrets): bool
+    private function isStripeWebhookSignatureValid(string $payload, string $signatureHeader, string $secret): bool
     {
-        foreach ($secrets as $secret) {
-            try {
-                Webhook::constructEvent($payload, $signatureHeader, $secret);
-                return true;
-            } catch (SignatureVerificationException|\UnexpectedValueException $exception) {
-                continue;
-            }
-        }
+        try {
+            Webhook::constructEvent($payload, $signatureHeader, $secret);
 
-        return false;
+            return true;
+        } catch (SignatureVerificationException|\UnexpectedValueException $exception) {
+            return false;
+        }
+    }
+
+    private function claimStripeWebhookEvent(string $eventId): bool
+    {
+        return Cache::add(
+            $this->stripeWebhookEventCacheKey($eventId),
+            time(),
+            now()->addSeconds($this->stripeWebhookReplayTtlSeconds())
+        );
+    }
+
+    private function releaseStripeWebhookEvent(string $eventId): void
+    {
+        Cache::forget($this->stripeWebhookEventCacheKey($eventId));
+    }
+
+    private function stripeWebhookEventCacheKey(string $eventId): string
+    {
+        return 'stripe:webhook:event:' . trim($eventId);
+    }
+
+    private function stripeWebhookReplayTtlSeconds(): int
+    {
+        $configured = (int) config('services.stripe.webhook_replay_ttl_seconds', 86400);
+
+        return max(60, min(604800, $configured));
     }
 
     public function verify(Request $request)
@@ -226,7 +296,12 @@ class PaymentController extends Controller
         } catch (RuntimeException $exception) {
             return $this->errorResponse($exception->getMessage(), null, Response::HTTP_UNPROCESSABLE_ENTITY);
         } catch (\Throwable $exception) {
-            return $this->errorResponse('Unable to mark Stripe checkout as cancelled.', ['server' => [$exception->getMessage()]], Response::HTTP_INTERNAL_SERVER_ERROR);
+            Log::channel('order')->error('Failed to mark Stripe checkout as cancelled.', [
+                'shop_id' => $shop->id ?? null,
+                'checkout_session_id' => $validator->validated()['checkout_session_id'] ?? null,
+                'message' => $exception->getMessage(),
+            ]);
+            return $this->errorResponse('Unable to mark Stripe checkout as cancelled.', null, Response::HTTP_INTERNAL_SERVER_ERROR);
         }
 
         return $this->successResponse($data, Response::HTTP_OK, 'Stripe checkout cancellation request processed.');

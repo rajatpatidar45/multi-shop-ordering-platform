@@ -1281,17 +1281,15 @@ class OrderService
         $requestedSuccessUrl = isset($payload['success_url']) && is_string($payload['success_url']) && trim($payload['success_url']) !== ''
             ? trim($payload['success_url'])
             : null;
-        $requestedCancelUrl = isset($payload['cancel_url']) && is_string($payload['cancel_url']) && trim($payload['cancel_url']) !== ''
-            ? trim($payload['cancel_url'])
-            : null;
+        $resolvedSuccessUrl = $this->resolveAllowedStripeSuccessUrl($shop, $requestedSuccessUrl, $defaultSuccessUrl);
 
         $successUrl = $this->prepareStripeRedirectUrl(
-            $requestedSuccessUrl ?? $defaultSuccessUrl,
+            $resolvedSuccessUrl,
             'success',
             $order->order_number
         );
         $cancelUrl = $this->prepareStripeRedirectUrl(
-            $requestedCancelUrl ?? $defaultCancelUrl,
+            $defaultCancelUrl,
             'cancel',
             $order->order_number
         );
@@ -1470,6 +1468,118 @@ class OrderService
         }
 
         return $rebuiltUrl;
+    }
+
+    private function resolveAllowedStripeSuccessUrl(Shop $shop, ?string $requestedSuccessUrl, string $defaultSuccessUrl): string
+    {
+        if (! is_string($requestedSuccessUrl) || trim($requestedSuccessUrl) === '') {
+            return $defaultSuccessUrl;
+        }
+
+        $normalizedUrl = trim($requestedSuccessUrl);
+        if (! $this->isAllowedStripeRedirectUrl($shop, $normalizedUrl)) {
+            Log::channel('order')->warning('Rejected untrusted Stripe success redirect URL. Falling back to default URL.', [
+                'shop_id' => $shop->id,
+                'requested_success_url' => $normalizedUrl,
+            ]);
+
+            return $defaultSuccessUrl;
+        }
+
+        return $normalizedUrl;
+    }
+
+    private function isAllowedStripeRedirectUrl(Shop $shop, string $url): bool
+    {
+        $parts = parse_url($url);
+        if ($parts === false || empty($parts['scheme']) || empty($parts['host'])) {
+            return false;
+        }
+
+        $scheme = strtolower(trim((string) $parts['scheme']));
+        if (! in_array($scheme, $this->allowedStripeRedirectSchemes(), true)) {
+            return false;
+        }
+
+        $host = strtolower(trim((string) $parts['host']));
+        if ($host === '') {
+            return false;
+        }
+
+        return in_array($host, $this->allowedStripeRedirectHosts($shop), true);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function allowedStripeRedirectSchemes(): array
+    {
+        $schemes = ['https'];
+        if (app()->environment('local')) {
+            $schemes[] = 'http';
+        }
+
+        return $schemes;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function allowedStripeRedirectHosts(Shop $shop): array
+    {
+        $allowedHosts = [];
+
+        $shopDomainHost = strtolower(trim((string) ($shop->domain_host ?? '')));
+        if ($shopDomainHost !== '') {
+            $allowedHosts[] = $shopDomainHost;
+        }
+
+        $shopDomainUrlHost = $this->extractHostFromUrl((string) ($shop->domain_url ?? ''));
+        if ($shopDomainUrlHost !== null) {
+            $allowedHosts[] = $shopDomainUrlHost;
+        }
+
+        $appUrlHost = $this->extractHostFromUrl((string) config('app.url'));
+        if ($appUrlHost !== null) {
+            $allowedHosts[] = $appUrlHost;
+        }
+
+        $configuredHosts = config('services.stripe.redirect_allowed_hosts', []);
+        if (is_array($configuredHosts)) {
+            foreach ($configuredHosts as $configuredHost) {
+                $normalizedConfiguredHost = strtolower(trim((string) $configuredHost));
+                if ($normalizedConfiguredHost !== '') {
+                    $allowedHosts[] = $normalizedConfiguredHost;
+                }
+            }
+        }
+
+        if (app()->environment('local')) {
+            $allowedHosts[] = 'localhost';
+            $allowedHosts[] = '127.0.0.1';
+            $allowedHosts[] = '::1';
+        }
+
+        return array_values(array_unique(array_filter($allowedHosts)));
+    }
+
+    private function extractHostFromUrl(string $url): ?string
+    {
+        $url = trim($url);
+        if ($url === '') {
+            return null;
+        }
+
+        $host = parse_url($url, PHP_URL_HOST);
+        if (! is_string($host) || trim($host) === '') {
+            $host = parse_url('//' . ltrim($url, '/'), PHP_URL_HOST);
+        }
+
+        if (! is_string($host) || trim($host) === '') {
+            return null;
+        }
+
+        return strtolower(trim($host));
     }
 
     private function decryptId(string|int|null $value, string $message): int

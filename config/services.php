@@ -39,6 +39,11 @@ return [
         'checkout_expires_minutes' => env('STRIPE_CHECKOUT_EXPIRES_MINUTES', 30),
         'checkout_recreate_cooldown_seconds' => env('STRIPE_CHECKOUT_RECREATE_COOLDOWN_SECONDS', 30),
         'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+        'webhook_replay_ttl_seconds' => env('STRIPE_WEBHOOK_REPLAY_TTL_SECONDS', 86400),
+        'redirect_allowed_hosts' => array_values(array_filter(array_map(
+            static fn ($host) => trim((string) $host),
+            explode(',', (string) env('STRIPE_REDIRECT_ALLOWED_HOSTS', ''))
+        ))),
     ],
 
     'turnstile' => [
