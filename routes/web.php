@@ -26,29 +26,58 @@ use App\Models\Category;
 use App\Models\SubCategory;
 use App\Models\ShopLegalPage;
 
-$shopFrontendRoutes = function (): void {
+$registerShopFrontendRoutes = function (string $routeNamePrefix = 'shop.'): void {
     Route::get('/shop-access', [ShopAccessController::class, 'show'])
-        ->name('shop.access.show');
+        ->name($routeNamePrefix . 'access.show');
 
     Route::post('/shop-access', [ShopAccessController::class, 'verify'])
         ->middleware('throttle:shop-access-verify')
-        ->name('shop.access.verify');
+        ->name($routeNamePrefix . 'access.verify');
 
     Route::get('/', [HomeController::class, 'index'])
-        ->name('shop.root');
+        ->name($routeNamePrefix . 'root');
 
     Route::any('{any}', [HomeController::class, 'index'])
         ->where('any', '^(?!admin(?:/|$)|login(?:/|$)|logout(?:/|$)|register(?:/|$)|password(?:/|$)).*')
-        ->name('shop.home');
+        ->name($routeNamePrefix . 'home');
 };
 
+$shopSubdomainPattern = '(?!(?:www|admin|login|logout|register|password)(?:\\.|\\/|$))[a-z0-9][a-z0-9-]*';
+
 if (app()->environment('local')) {
-    Route::middleware(['resolve.shop'])->group($shopFrontendRoutes);
+    Route::middleware(['resolve.shop'])->group(function () use ($registerShopFrontendRoutes): void {
+        $registerShopFrontendRoutes('shop.');
+    });
 } else {
     Route::domain('{shopSubdomain}.' . config('domains.base'))
-        ->where(['shopSubdomain' => '[a-z0-9][a-z0-9-]*'])
+        ->where(['shopSubdomain' => $shopSubdomainPattern])
         ->middleware(['shop.subdomain', 'resolve.shop'])
-        ->group($shopFrontendRoutes);
+        ->group(function () use ($registerShopFrontendRoutes): void {
+            $registerShopFrontendRoutes('shop.');
+        });
+
+    Route::domain('www.{shopSubdomain}.' . config('domains.base'))
+        ->where(['shopSubdomain' => $shopSubdomainPattern])
+        ->middleware(['shop.subdomain', 'resolve.shop'])
+        ->group(function () use ($registerShopFrontendRoutes): void {
+            $registerShopFrontendRoutes('shop.www.');
+        });
+
+    Route::domain(config('domains.base'))
+        ->prefix('{shopSubdomain}')
+        ->where(['shopSubdomain' => $shopSubdomainPattern])
+        ->middleware(['resolve.shop'])
+        ->group(function () use ($registerShopFrontendRoutes): void {
+            $registerShopFrontendRoutes('shop.path.');
+        });
+
+    Route::domain('www.' . config('domains.base'))
+        ->prefix('{shopSubdomain}')
+        ->where(['shopSubdomain' => $shopSubdomainPattern])
+        ->middleware(['resolve.shop'])
+        ->group(function () use ($registerShopFrontendRoutes): void {
+            $registerShopFrontendRoutes('shop.path.www.');
+        });
 }
 
 Route::domain(config('domains.admin'))
