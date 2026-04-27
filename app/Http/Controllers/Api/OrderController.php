@@ -125,7 +125,15 @@ class OrderController extends Controller
             Log::error('Error creating order: ' . $exception->getMessage(), [
                 'exception' => $exception,
                 'shop_id' => $request->attributes->get('shop')->id ?? null,
-                'payload' => $validated,
+               'payload_summary' => [
+                    'item_count' => is_array($validated['items'] ?? null) ? count($validated['items']) : 0,
+                    'payment_mode' => $validated['payment_mode'] ?? null,
+                    'has_pickup_date' => !empty($validated['pickup_date']),
+                    'has_pickup_time' => !empty($validated['pickup_time']),
+                    'has_rent_start_date' => !empty($validated['rent_start_date']),
+                    'has_rent_end_date' => !empty($validated['rent_end_date']),
+                    'email_domain' => $validated['customer_email'] ?? null,
+                ],
             ]);
             return $this->errorResponse('Kan bestelling niet aanmaken.', null, Response::HTTP_INTERNAL_SERVER_ERROR);
         }

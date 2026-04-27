@@ -710,9 +710,13 @@ class OrderService
 
         $session = $response->json();
         if (! is_array($session)) {
-            Log::channel('order')->error('Stripe checkout session response is not a valid array.', [
+                Log::channel('order')->error('Stripe checkout session response is not a valid array.', [
                 'session_id' => $sessionId,
-                'response_body' => $response->body(),
+                'http_status' => $response->status(),
+                'stripe_request_id' => $response->header('Request-Id'),
+                'stripe_error_code' => (string) data_get($response->json(), 'error.code', ''),
+                'stripe_error_type' => (string) data_get($response->json(), 'error.type', ''),
+                'stripe_error_message' => (string) Str::limit((string) data_get($response->json(), 'error.message', ''), 200),
             ]);
             throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
@@ -1480,7 +1484,9 @@ class OrderService
         if (! $this->isAllowedStripeRedirectUrl($shop, $normalizedUrl)) {
             Log::channel('order')->warning('Rejected untrusted Stripe success redirect URL. Falling back to default URL.', [
                 'shop_id' => $shop->id,
-                'requested_success_url' => $normalizedUrl,
+                'requested_success_url_host' => strtolower((string) (parse_url($normalizedUrl, PHP_URL_HOST) ?? '')),
+                'requested_success_url_scheme' => strtolower((string) (parse_url($normalizedUrl, PHP_URL_SCHEME) ?? '')),
+                'requested_success_url_fingerprint' => hash('sha256', $normalizedUrl),
             ]);
 
             return $defaultSuccessUrl;
