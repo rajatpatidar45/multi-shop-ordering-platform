@@ -13,6 +13,7 @@ type PaymentUiStatus = "pending" | "paid" | "failed" | "cancelled" | "expired";
 const POLL_INTERVAL_MS = 4000;
 const PENDING_STATUS_MESSAGE =
   "Thank you! We received your payment request. Your payment is being verified. Please do not place another order.";
+const STRIPE_RETURN_RESET_FLAG = "stripe_checkout_return_reset_required";
 
 function normalizePaymentStatus(value: string): PaymentUiStatus {
   const status = value.trim().toLowerCase();
@@ -44,6 +45,14 @@ function ThankYouPage() {
   const [paymentVerificationStatus, setPaymentVerificationStatus] = useState<PaymentUiStatus>("pending");
   const [paymentStatusMessage, setPaymentStatusMessage] = useState<string>(PENDING_STATUS_MESSAGE);
   const [isPollingStatus, setIsPollingStatus] = useState<boolean>(false);
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.removeItem(STRIPE_RETURN_RESET_FLAG);
+    } catch {
+      // Ignore storage access issues
+    }
+  }, []);
 
   useEffect(() => {
     if (!hasStripeReturnContext || orderNumber === "") {

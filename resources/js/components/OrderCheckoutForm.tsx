@@ -98,6 +98,7 @@ const PAYMENT_MODE_NORMAL = "normal";
 const PAYMENT_MODE_STRIPE = "stripe";
 const PAYMENT_MODE_NOT_AVAILABLE_MESSAGE = "Betaalmethode niet beschikbaar. Vernieuw de pagina en probeer opnieuw.";
 const ORDER_RATE_LIMIT_MESSAGE = "Je verstuurt te veel aanvragen. Wacht even en probeer opnieuw.";
+const STRIPE_RETURN_RESET_FLAG = "stripe_checkout_return_reset_required";
 
 const WEEKDAY_LABELS = ["ma", "di", "wo", "do", "vr", "za", "zo"];
 
@@ -255,6 +256,26 @@ function buildStripeReturnUrls() {
     successUrl: successUrl.toString(),
     cancelUrl: cancelUrl.toString(),
   };
+}
+
+function setStripeReturnResetFlag() {
+  try {
+    window.sessionStorage.setItem(STRIPE_RETURN_RESET_FLAG, "1");
+  } catch {
+    // Ignore storage access issues (privacy mode / storage blocked)
+  }
+}
+
+function consumeStripeReturnResetFlag() {
+  try {
+    const shouldReset = window.sessionStorage.getItem(STRIPE_RETURN_RESET_FLAG) === "1";
+    if (shouldReset) {
+      window.sessionStorage.removeItem(STRIPE_RETURN_RESET_FLAG);
+    }
+    return shouldReset;
+  } catch {
+    return false;
+  }
 }
 
 function buildCalendarCells(monthDate: Date) {
@@ -655,6 +676,31 @@ const OrderCheckoutForm = ({
     () => cartItems.reduce((sum, item) => sum + Number(item?.quantity ?? 0), 0),
     [cartItems],
   );
+
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      const navigationEntries = window.performance.getEntriesByType("navigation");
+      const navigationEntry =
+        navigationEntries.length > 0
+          ? (navigationEntries[0] as PerformanceNavigationTiming)
+          : null;
+      const isHistoryNavigation = event.persisted || navigationEntry?.type === "back_forward";
+      if (!isHistoryNavigation) {
+        return;
+      }
+
+      if (!consumeStripeReturnResetFlag()) {
+        return;
+      }
+
+      window.location.reload();
+    };
+
+    window.addEventListener("pageshow", handlePageShow);
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+    };
+  }, []);
 
   useEffect(() => {
     if (!selectedPickupDate) {
@@ -1165,6 +1211,7 @@ const OrderCheckoutForm = ({
 
       if (paymentRequired) {
         if (checkoutUrl) {
+          setStripeReturnResetFlag();
           keepButtonDisabled = true;
           window.location.href = checkoutUrl;
           return;
