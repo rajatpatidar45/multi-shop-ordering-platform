@@ -179,7 +179,6 @@
                                                             @if($product->normalizedProductType() === \App\Models\Product::TYPE_RENT)
                                                                 {{ (int) ($product->stock_quantity ?? 0) }}
                                                             @else
-                                                                ''
                                                             @endif
                                                         </td>
                                                         <td>{{ $pickupWindow }}</td>
