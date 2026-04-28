@@ -5,6 +5,8 @@ use Opcodes\LogViewer\Enums\SortingOrder;
 use Opcodes\LogViewer\Enums\Theme;
 use Opcodes\LogViewer\Http\Middleware\AuthorizeLogViewer;
 use Opcodes\LogViewer\Http\Middleware\EnsureFrontendRequestsAreStateful;
+use Illuminate\Auth\Middleware\Authenticate;
+use SnayvikTechLabs\TwoFactorAuth\Http\Middleware\TwoFactorAuthenticationMiddleware;
 
 return [
 
