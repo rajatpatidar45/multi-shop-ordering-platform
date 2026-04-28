@@ -166,7 +166,6 @@ class OrderEmailVerificationService
                 ]);
             Log::info('response from Abstract API received.', [
                 'response_status' => $response->status(),
-                'response_body' => $response->body(),
             ]);
         } catch (\Throwable $exception) {
             return $this->handleApiFailure(
@@ -405,7 +404,6 @@ class OrderEmailVerificationService
                 'email' => $normalizedEmail,
                 'domain' => $domain,
                 'failure_type' => $failureType,
-                'context' => $context,
             ]);
 
             return [
@@ -428,7 +426,6 @@ class OrderEmailVerificationService
             'email' => $normalizedEmail,
             'domain' => $domain,
             'failure_type' => $failureType,
-            'context' => $context,
         ]);
 
         throw new RuntimeException(self::API_FAILURE_MESSAGE);
