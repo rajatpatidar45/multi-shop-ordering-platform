@@ -57,6 +57,56 @@ function getProductType(product) {
   return rawType === "rent" ? "rent" : "sale";
 }
 
+function normalizeKeyPart(value) {
+  return String(value ?? "").trim().toLowerCase();
+}
+
+function buildOptionGroupKey(optionGroups) {
+  if (!Array.isArray(optionGroups) || optionGroups.length === 0) {
+    return "";
+  }
+
+  return optionGroups
+    .map((group) => {
+      const valuesKey = Array.isArray(group?.values)
+        ? group.values
+            .map((value) => `${normalizeKeyPart(value?.name)}:${Number(value?.price ?? 0).toFixed(2)}`)
+            .join(",")
+        : "";
+
+      return `${normalizeKeyPart(group?.name)}|${normalizeKeyPart(group?.type)}|${valuesKey}`;
+    })
+    .join("||");
+}
+
+function buildProductSelectionKey(product, optionGroups = [], contextKey = "") {
+  const productType = getProductType(product);
+  const basePrice = parsePriceToNumber(product?.price);
+
+  return [
+    normalizeKeyPart(contextKey),
+    normalizeKeyPart(product?.name),
+    productType,
+    Number(basePrice).toFixed(2),
+    normalizeKeyPart(product?.short_description),
+    normalizeKeyPart(product?.pickup_start_date),
+    normalizeKeyPart(product?.pickup_end_date),
+    normalizeKeyPart(product?.rent_start_date ?? product?.pickup_start_date),
+    normalizeKeyPart(product?.rent_end_date ?? product?.pickup_end_date),
+    normalizeKeyPart(product?.image),
+    buildOptionGroupKey(optionGroups),
+  ].join("|");
+}
+
+function getProductSelectionKey(product) {
+  const explicitSelectionKey = product?.selectionKey ?? product?.selection_key;
+  if (explicitSelectionKey) {
+    return String(explicitSelectionKey);
+  }
+
+  return String(product?.id ?? product?.name ?? "");
+}
+
 function getNumericStockQuantity(product) {
   const rawStock = Number(product?.stockQuantity ?? product?.stock_quantity ?? 0);
   if (!Number.isFinite(rawStock)) {
@@ -169,6 +219,7 @@ function mapSubcategoriesToSections(subcategories) {
 
         return {
           id: product?.id,
+          selectionKey: buildProductSelectionKey(product, optionGroups, subcategory?.name),
           name: product?.name,
           priceLabel: formatCurrency(basePrice),
           basePrice,
@@ -671,10 +722,10 @@ const HomePage = () => {
   const openOrderSection = (product) => {
     const isRentProduct = getProductType(product) === "rent";
     const maxStockQuantity = getNumericStockQuantity(product);
-    const productKey = String(product?.id ?? product?.name ?? "");
+    const productKey = getProductSelectionKey(product);
     const quantityForProduct = (items) =>
       items.reduce((sum, item) => {
-        const itemKey = String(item?.id ?? item?.name ?? "");
+        const itemKey = getProductSelectionKey(item);
         if (itemKey !== productKey) {
           return sum;
         }

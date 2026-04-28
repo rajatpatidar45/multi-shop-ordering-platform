@@ -52,7 +52,7 @@ function isProductDateExpired(product, today) {
 }
 
 export default function BasketSection({ section, onAddToCart, selectedProducts = [] }) {
-  const getProductKey = (product) => String(product?.id ?? product?.name ?? "");
+  const getProductKey = (product) => String(product?.selectionKey ?? product?.selection_key ?? product?.id ?? product?.name ?? "");
   const getItemQuantity = (item) => {
     const rawQuantity = Number.parseInt(String(item?.quantity ?? 1), 10);
     return Number.isFinite(rawQuantity) && rawQuantity > 0 ? rawQuantity : 1;
@@ -82,9 +82,9 @@ export default function BasketSection({ section, onAddToCart, selectedProducts =
       <legend className="px-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
         {section.title}
       </legend>
-      {isSectionExpired ? (
+      {/* {isSectionExpired ? (
         <p className="mb-3 text-xs font-semibold text-red-600">Niet beschikbaar: datum is verlopen.</p>
-      ) : null}
+      ) : null} */}
       <div className={gridClass}>
         {section.products.map((product) => {
           const productKey = getProductKey(product);
@@ -99,7 +99,7 @@ export default function BasketSection({ section, onAddToCart, selectedProducts =
           const isDateExpired = isSectionExpired || isProductDateExpired(product, today);
           
           return (
-            <div key={product.name}>
+            <div key={productKey}>
               <BasketCard
                 product={product}
                 onAddToCart={onAddToCart}
