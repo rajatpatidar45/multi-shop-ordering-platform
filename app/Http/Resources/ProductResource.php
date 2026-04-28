@@ -24,7 +24,7 @@ class ProductResource extends JsonResource
             'product_type' => in_array(strtolower((string) $this->product_type), [Product::TYPE_SALE, Product::TYPE_RENT], true)
                 ? strtolower((string) $this->product_type)
                 : Product::TYPE_SALE,
-            // 'stock_quantity' => $this->stock_quantity === null ? null : (int) $this->stock_quantity,
+            'stock_quantity' => $this->stock_quantity === null ? null : (int) $this->stock_quantity,
             'short_description' => $this->short_description,
             'content' => $this->content,
             'image' => 'storage/' . $this->image,
