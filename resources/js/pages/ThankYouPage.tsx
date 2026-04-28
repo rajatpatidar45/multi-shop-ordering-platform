@@ -145,6 +145,14 @@ function ThankYouPage() {
           : hasStripeReturnContext
             ? "Payment verification in progress"
             : "Je bestelling is bevestigd";
+  const isStripeReturnFlow = hasStripeReturnContext;
+  const isPendingVerification = isStripeReturnFlow && paymentVerificationStatus === "pending";
+  const isFailedPayment =
+    isStripeReturnFlow &&
+    (paymentVerificationStatus === "failed" ||
+      paymentVerificationStatus === "cancelled" ||
+      paymentVerificationStatus === "expired");
+  const isConfirmedPayment = !isStripeReturnFlow || paymentVerificationStatus === "paid";
 
   return (
     <main className="min-h-screen bg-background">
@@ -164,46 +172,51 @@ function ThankYouPage() {
       <section className="py-10">
         <div className="container mx-auto px-6">
           <div className="max-w-2xl mx-auto rounded-2xl border border-border bg-card p-6 md:p-8 shadow-sm">
-            <div className="flex items-start gap-4">
-              <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-6 w-6">
-                  <path
-                    fillRule="evenodd"
-                    d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.004 7.066a1 1 0 0 1-1.42 0L3.29 8.778a1 1 0 1 1 1.415-1.414l4.29 4.292 6.297-6.36a1 1 0 0 1 1.412-.006Z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-              </div>
-
-              <div>
-                <h2 className="text-2xl font-extrabold text-foreground">{orderStatusTitle}</h2>
-                <p className="mt-2 text-muted-foreground">
-                  Je ontvangt binnen enkele minuten een bevestiging per e-mail met alle details van je bestelling. Bewaar deze goed zodat je later eenvoudig je bestelling kunt bekijken en volgen.
-                </p>
-              </div>
-            </div>
-
-            {orderNumber ? (
-              <div className="mt-6 rounded-xl border border-border bg-background px-4 py-3">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">Bestelnummer</p>
-                <p className="mt-1 text-lg font-bold text-foreground">{orderNumber}</p>
+            {isPendingVerification ? (
+              <div className="rounded-xl border border-border bg-background px-4 py-6 text-center">
+                <div className="inline-flex items-center justify-center gap-2 text-sm text-foreground">
+                  <svg className="h-5 w-5 animate-spin text-primary" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.2" strokeWidth="4" />
+                    <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+                  </svg>
+                  {isPollingStatus ? "Betalingsstatus wordt gecontroleerd..." : "Wachten op betalingsbevestiging..."}
+                </div>
+                <p className="mt-3 text-sm text-muted-foreground">{paymentStatusMessage}</p>
               </div>
             ) : null}
 
-            {hasStripeReturnContext ? (
+            {isFailedPayment ? (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-4">
+                <h2 className="text-xl font-extrabold text-red-700">{orderStatusTitle}</h2>
+                <p className="mt-2 text-sm text-red-700">{paymentStatusMessage}</p>
+              </div>
+            ) : null}
+
+            {isConfirmedPayment ? (
               <>
-                <p className="mt-4 text-sm text-muted-foreground">
-                  {paymentStatusMessage}
-                </p>
-                {paymentVerificationStatus === "pending" ? (
-                  <div className="mt-3 rounded-lg border border-border bg-background px-3 py-2">
-                    <div className="inline-flex items-center gap-2 text-sm text-foreground">
-                      <svg className="h-4 w-4 animate-spin text-primary" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.2" strokeWidth="4" />
-                        <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
-                      </svg>
-                      {isPollingStatus ? "Verifying payment status..." : "Waiting for payment confirmation..."}
-                    </div>
+                <div className="flex items-start gap-4">
+                  <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-6 w-6">
+                      <path
+                        fillRule="evenodd"
+                        d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.004 7.066a1 1 0 0 1-1.42 0L3.29 8.778a1 1 0 1 1 1.415-1.414l4.29 4.292 6.297-6.36a1 1 0 0 1 1.412-.006Z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                  </div>
+
+                  <div>
+                    <h2 className="text-2xl font-extrabold text-foreground">Je bestelling is bevestigd</h2>
+                    <p className="mt-2 text-muted-foreground">
+                      Je ontvangt binnen enkele minuten een bevestiging per e-mail met alle details van je bestelling. Bewaar deze goed zodat je later eenvoudig je bestelling kunt bekijken en volgen.
+                    </p>
+                  </div>
+                </div>
+
+                {orderNumber ? (
+                  <div className="mt-6 rounded-xl border border-border bg-background px-4 py-3">
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">Bestelnummer</p>
+                    <p className="mt-1 text-lg font-bold text-foreground">{orderNumber}</p>
                   </div>
                 ) : null}
               </>
