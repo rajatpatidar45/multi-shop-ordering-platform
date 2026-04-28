@@ -211,7 +211,7 @@ function mapSubcategoriesToSections(subcategories) {
   return sourceList
     .map((subcategory) => {
       const sourceProducts = Array.isArray(subcategory?.products) ? subcategory.products : [];
-      console.log(`Mapping products for subcategory "${subcategory?.name}":`, sourceProducts);
+      // console.log(`Mapping products for subcategory "${subcategory?.name}":`, sourceProducts);
       const mappedProducts = sourceProducts.map((product) => {
         const optionGroups = getProductExtrasFromGroups(product?.option_groups);
         const basePrice = parsePriceToNumber(product?.price);
@@ -397,7 +397,7 @@ const HomePage = () => {
 
   const orderTabs = useMemo(() => {
     const categories = Array.isArray(shopData?.categories) ? shopData.categories : [];
-    console.log("Shop categories:", categories);
+    // console.log("Shop categories:", categories);
     if (categories.length === 0) {
       return [];
     }
@@ -872,11 +872,11 @@ const HomePage = () => {
   const handleOrderSubmit = (event) => {
     event.preventDefault();
 
-    console.log("Order submitted:", {
-      items: cartItems,
-      formData: orderFormData,
-      total: cartTotal,
-    });
+    // console.log("Order submitted:", {
+    //   items: cartItems,
+    //   formData: orderFormData,
+    //   total: cartTotal,
+    // });
   };
 
   return (

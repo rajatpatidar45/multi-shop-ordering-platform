@@ -791,7 +791,7 @@ const OrderCheckoutForm = ({
       turnstileWidgetIdRef.current = window.turnstile.render(turnstileContainerRef.current, {
         sitekey: turnstileSiteKey,
         callback: (token: string) => {
-          console.log("Turnstile token ontvangen:", token);
+          // console.log("Turnstile token ontvangen:", token);
           setTurnstileToken(token);
           setTurnstileError(null);
           setFormError(null);
@@ -1150,7 +1150,7 @@ const OrderCheckoutForm = ({
     let keepButtonDisabled = false;
 
     try {
-      console.log("Plaats bestelling met data:", payload);
+      // console.log("Plaats bestelling met data:", payload);
       const response = await APIClient.orderApi(payload);
       const data = response?.data ?? {};
       const orderNumber =

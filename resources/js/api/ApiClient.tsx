@@ -69,38 +69,6 @@ const APIClient = {
             throw error;
         }
     },
-
-    createCheckoutSessionApi: async (data: any, signal?: AbortSignal) => {
-        try {
-            const url = `${API_BASE_URL}/create-checkout-session`;
-            const response = await axiosInstance.post(url, data, {
-                headers: API_HEADER,
-                signal: signal,
-            });
-            return response.data;
-        } catch (error) {
-            if (!isRequestCanceled(error)) {
-                console.error('Error creating Stripe checkout session:', error);
-            }
-            throw error;
-        }
-    },
-
-    verifyCheckoutSessionApi: async (data: any, signal?: AbortSignal) => {
-        try {
-            const url = `${API_BASE_URL}/verify-checkout-session`;
-            const response = await axiosInstance.post(url, data, {
-                headers: API_HEADER,
-                signal: signal,
-            });
-            return response.data;
-        } catch (error) {
-            if (!isRequestCanceled(error)) {
-                console.error('Error verifying Stripe checkout session:', error);
-            }
-            throw error;
-        }
-    }
 }
 
 export default APIClient;
