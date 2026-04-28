@@ -31,7 +31,7 @@ return [
     |
     */
 
-    'route_domain' => null,
+    'route_domain' => env('LOG_VIEWER_ROUTE_DOMAIN', null),
 
     /*
     |--------------------------------------------------------------------------
