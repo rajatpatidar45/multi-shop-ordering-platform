@@ -91,7 +91,7 @@ Route::domain(config('domains.admin'))
     Route::get('/', function () {
         return redirect()->route('login');
     })->name('admin.root');
-    Route::middleware(['auth','XssSanitizer'])->group(function () {
+    Route::middleware(['auth','XssSanitizer','2fa'])->group(function () {
 
             Route::group(['prefix' => 'admin'], function() {
             Route::get('/', function(){
