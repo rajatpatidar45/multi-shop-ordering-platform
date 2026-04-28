@@ -1836,7 +1836,7 @@ const OrderCheckoutForm = ({
 	                        aria-checked={isChecked}
 	                        onClick={() => setSelectedPaymentMode(option.value)}
 	                        className={`peer h-4 w-4 shrink-0 border ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-full ${
-	                          isChecked ? "border-primary" : "border-input"
+	                          isChecked ? "border-input" : "border-primary"
 	                        }`}
 	                      >
                         {isChecked && (
