@@ -1464,6 +1464,11 @@ class OrderService
         $rebuiltUrl .= $parts['path'] ?? '/';
 
         $queryString = http_build_query($query);
+        if ($appendCheckoutSessionId && $queryString !== '') {
+            // Stripe requires the literal token {CHECKOUT_SESSION_ID} in success_url.
+            // If URL-encoded, Stripe won't interpolate it.
+            $queryString = preg_replace('/%7BCHECKOUT_SESSION_ID%7D/i', '{CHECKOUT_SESSION_ID}', $queryString) ?? $queryString;
+        }
         if ($queryString !== '') {
             $rebuiltUrl .= '?' . $queryString;
         }
