@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import APIClient from "../api/ApiClient";
 import { ShopHomeData } from "../helper/Constant";
@@ -7,6 +7,29 @@ import { ArrowLeftIcon } from "../components/icons";
 type ThankYouLocationState = {
   orderNumber?: string | null;
 };
+
+type PaymentUiStatus = "pending" | "paid" | "failed" | "cancelled" | "expired";
+
+const POLL_INTERVAL_MS = 4000;
+const PENDING_STATUS_MESSAGE =
+  "Thank you! We received your payment request. Your payment is being verified. Please do not place another order.";
+
+function normalizePaymentStatus(value: string): PaymentUiStatus {
+  const status = value.trim().toLowerCase();
+  if (status === "paid") {
+    return "paid";
+  }
+  if (status === "failed") {
+    return "failed";
+  }
+  if (status === "cancelled") {
+    return "cancelled";
+  }
+  if (status === "expired") {
+    return "expired";
+  }
+  return "pending";
+}
 
 function ThankYouPage() {
   const location = useLocation();
@@ -17,53 +40,78 @@ function ThankYouPage() {
   const paymentState = (queryParams.get("payment") ?? "").toLowerCase();
   const stateOrderNumber = typeof state?.orderNumber === "string" ? state.orderNumber : "";
   const orderNumber = stateOrderNumber || queryOrderNumber;
-  const [paymentVerificationStatus, setPaymentVerificationStatus] = useState<"idle" | "checking" | "paid" | "pending" | "error">("idle");
-
-  const shouldVerifyStripePayment = useMemo(() => {
-    const hasStripeHint = paymentState === "success" || queryCheckoutSessionId !== "";
-    return hasStripeHint && orderNumber !== "" && queryCheckoutSessionId !== "";
-  }, [paymentState, queryCheckoutSessionId, orderNumber]);
+  const hasStripeReturnContext = paymentState === "success" || queryCheckoutSessionId !== "" || queryOrderNumber !== "";
+  const [paymentVerificationStatus, setPaymentVerificationStatus] = useState<PaymentUiStatus>("pending");
+  const [paymentStatusMessage, setPaymentStatusMessage] = useState<string>(PENDING_STATUS_MESSAGE);
 
   useEffect(() => {
-    if (!shouldVerifyStripePayment) {
+    if (!hasStripeReturnContext || orderNumber === "") {
       return;
     }
 
-    const controller = new AbortController();
     let isMounted = true;
+    let pollTimer: ReturnType<typeof setTimeout> | null = null;
+    let activeRequestController: AbortController | null = null;
 
-    const verifyPayment = async () => {
-      setPaymentVerificationStatus("checking");
+    const pollPaymentStatus = async () => {
+      if (!isMounted) {
+        return;
+      }
+
+      activeRequestController?.abort();
+      activeRequestController = new AbortController();
+
       try {
-        const response = await APIClient.verifyStripeCheckoutSession(
-          {
-            order_number: orderNumber,
-            checkout_session_id: queryCheckoutSessionId,
-          },
-          controller.signal
+        const response = await APIClient.getOrderPaymentStatus(
+          orderNumber,
+          queryCheckoutSessionId || undefined,
+          activeRequestController.signal
         );
 
         if (!isMounted) {
           return;
         }
 
-        const isPaid = Boolean(response?.data?.is_paid);
-        setPaymentVerificationStatus(isPaid ? "paid" : "pending");
-      } catch {
-        if (!isMounted) {
+        const nextStatus = normalizePaymentStatus(String(response?.data?.status ?? ""));
+        const nextMessage =
+          typeof response?.data?.message === "string" && response.data.message.trim() !== ""
+            ? response.data.message
+            : nextStatus === "paid"
+              ? "Payment successful. Your order is confirmed."
+              : nextStatus === "failed"
+                ? "Payment failed. Please try again."
+                : nextStatus === "cancelled" || nextStatus === "expired"
+                  ? "Payment cancelled or expired."
+                  : PENDING_STATUS_MESSAGE;
+
+        setPaymentVerificationStatus(nextStatus);
+        setPaymentStatusMessage(nextMessage);
+
+        if (nextStatus === "paid" || nextStatus === "failed" || nextStatus === "cancelled" || nextStatus === "expired") {
           return;
         }
-        setPaymentVerificationStatus("error");
+      } catch {
+        if (isMounted) {
+          setPaymentVerificationStatus("pending");
+          setPaymentStatusMessage(PENDING_STATUS_MESSAGE);
+        }
+      }
+
+      if (isMounted) {
+        pollTimer = setTimeout(pollPaymentStatus, POLL_INTERVAL_MS);
       }
     };
 
-    verifyPayment();
+    pollPaymentStatus();
 
     return () => {
       isMounted = false;
-      controller.abort();
+      if (pollTimer) {
+        clearTimeout(pollTimer);
+      }
+      activeRequestController?.abort();
     };
-  }, [shouldVerifyStripePayment, orderNumber, queryCheckoutSessionId]);
+  }, [hasStripeReturnContext, orderNumber, queryCheckoutSessionId]);
   const shopData = (ShopHomeData ?? {}) as {
     name?: string;
     hero_banner?: string;
@@ -81,13 +129,16 @@ function ThankYouPage() {
     typeof shopData.hero_description === "string" && shopData.hero_description.trim()
       ? shopData.hero_description
       : `Je bestelling is ontvangen bij ${shopName}.`;
-  const hasStripeReturnContext = paymentState === "success" || queryCheckoutSessionId !== "" || queryOrderNumber !== "";
   const orderStatusTitle =
     paymentVerificationStatus === "paid"
-      ? "Je bestelling is bevestigd"
-      : hasStripeReturnContext
-        ? "Betaling wordt verwerkt"
-        : "Je bestelling is bevestigd";
+      ? "Payment successful"
+      : paymentVerificationStatus === "failed"
+        ? "Payment failed"
+        : paymentVerificationStatus === "cancelled" || paymentVerificationStatus === "expired"
+          ? "Payment cancelled or expired"
+          : hasStripeReturnContext
+            ? "Payment verification in progress"
+            : "Je bestelling is bevestigd";
 
   return (
     <main className="min-h-screen bg-background">
@@ -134,17 +185,17 @@ function ThankYouPage() {
             ) : null}
 
             {hasStripeReturnContext ? (
-              <p className="mt-4 text-sm text-muted-foreground">
-                {paymentVerificationStatus === "checking"
-                  ? "Betaling wordt gecontroleerd..."
-                  : paymentVerificationStatus === "paid"
-                    ? "Betaling ontvangen. Je bestelling is bevestigd."
-                    : paymentVerificationStatus === "pending"
-                      ? "Betaling is nog in verwerking. Dit wordt automatisch bijgewerkt."
-                      : paymentVerificationStatus === "error"
-                        ? "We konden de betaling nu niet bevestigen. Als je net betaald hebt, wordt dit automatisch bijgewerkt."
-                        : "Betalingsstatus wordt door de server verwerkt. Als je betaling net is afgerond, wordt dit automatisch bijgewerkt."}
-              </p>
+              <>
+                <p className="mt-4 text-sm text-muted-foreground">
+                  {paymentStatusMessage}
+                </p>
+                {paymentVerificationStatus === "pending" ? (
+                  <div className="mt-3 inline-flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-primary" aria-hidden="true" />
+                    Verifying payment status...
+                  </div>
+                ) : null}
+              </>
             ) : null}
 
             <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">

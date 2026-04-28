@@ -88,6 +88,34 @@ const APIClient = {
             throw error;
         }
     },
+
+    getOrderPaymentStatus: async (
+        orderNumber: string,
+        checkoutSessionId?: string,
+        signal?: AbortSignal
+    ) => {
+        try {
+            const encodedOrderNumber = encodeURIComponent(orderNumber);
+            const params = new URLSearchParams();
+            if (checkoutSessionId) {
+                params.set("checkout_session_id", checkoutSessionId);
+            }
+
+            const query = params.toString();
+            const url = `${API_BASE_URL}/orders/${encodedOrderNumber}/payment-status${query ? `?${query}` : ""}`;
+
+            const response = await axiosInstance.get(url, {
+                headers: API_HEADER,
+                signal,
+            });
+            return response.data;
+        } catch (error) {
+            if (!isRequestCanceled(error)) {
+                console.error('Error fetching order payment status:', error);
+            }
+            throw error;
+        }
+    },
 }
 
 export default APIClient;

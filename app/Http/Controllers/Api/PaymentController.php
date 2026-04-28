@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponserTrait;
 use App\Models\Order;
@@ -268,6 +269,95 @@ class PaymentController extends Controller
         ];
 
         return $this->successResponse($responsePayload, Response::HTTP_OK, 'Stripe checkout session verified successfully.');
+    }
+
+    public function paymentStatus(Request $request, string $order): JsonResponse
+    {
+        $validator = Validator::make(
+            array_merge($request->all(), ['order' => $order]),
+            [
+                'order' => 'required|string|max:255',
+                'checkout_session_id' => 'nullable|string|max:255',
+            ],
+            $this->validationMessageService->getFieldRuleMessages()
+        );
+
+        if ($validator->fails()) {
+            return $this->errorResponse('Request failed', $validator->errors()->toArray(), Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        try {
+            /** @var Shop $shop */
+            $shop = $request->attributes->get('shop');
+            $validated = $validator->validated();
+            $orderNumber = trim((string) $validated['order']);
+            $expectedCheckoutSessionId = trim((string) ($validated['checkout_session_id'] ?? ''));
+
+            /** @var Order|null $resolvedOrder */
+            $resolvedOrder = Order::query()
+                ->select(['id', 'shop_id', 'order_number', 'status', 'payment_provider', 'payment_status', 'payment_reference', 'payment_response'])
+                ->where('shop_id', $shop->id)
+                ->where('order_number', $orderNumber)
+                ->first();
+
+            if (! $resolvedOrder) {
+                return $this->errorResponse('Order not found.', null, Response::HTTP_NOT_FOUND);
+            }
+
+            $currentCheckoutSessionId = trim((string) ($resolvedOrder->payment_reference ?? ''));
+            if (
+                $expectedCheckoutSessionId !== ''
+                && $currentCheckoutSessionId !== ''
+                && ! hash_equals($currentCheckoutSessionId, $expectedCheckoutSessionId)
+            ) {
+                Log::channel('order')->warning('Stripe payment status lookup rejected due to checkout session mismatch.', [
+                    'shop_id' => $shop->id,
+                    'order_number' => $orderNumber,
+                    'provided_session_fingerprint' => hash('sha256', $expectedCheckoutSessionId),
+                ]);
+
+                return $this->errorResponse('Order not found.', null, Response::HTTP_NOT_FOUND);
+            }
+
+            $normalizedPaymentStatus = strtolower(trim((string) $resolvedOrder->payment_status));
+            $normalizedOrderStatus = strtolower(trim((string) $resolvedOrder->status));
+            $stripeSessionStatus = strtolower(trim((string) data_get($resolvedOrder->payment_response, 'status', '')));
+
+            $status = 'pending';
+            if ($normalizedPaymentStatus === 'paid') {
+                $status = 'paid';
+            } elseif ($stripeSessionStatus === 'expired') {
+                $status = 'expired';
+            } elseif ($normalizedOrderStatus === OrderStatus::CANCELLED->value) {
+                $status = 'cancelled';
+            } elseif ($normalizedPaymentStatus === 'failed') {
+                $status = 'failed';
+            } elseif ($normalizedPaymentStatus === 'not_required' && strtolower((string) $resolvedOrder->payment_provider) !== 'stripe') {
+                $status = 'paid';
+            }
+
+            $message = match ($status) {
+                'paid' => 'Payment successful. Your order is confirmed.',
+                'failed' => 'Payment failed. Please try again.',
+                'cancelled', 'expired' => 'Payment cancelled or expired.',
+                default => 'Thank you! We received your payment request. Your payment is being verified. Please do not place another order.',
+            };
+
+            return $this->successResponse([
+                'status' => $status,
+                'message' => $message,
+                'is_final' => in_array($status, ['paid', 'failed', 'cancelled', 'expired'], true),
+                'order_number' => (string) $resolvedOrder->order_number,
+            ], Response::HTTP_OK, 'Payment status fetched successfully.');
+        } catch (\Throwable $exception) {
+            Log::error('Error fetching Stripe payment status: ' . $exception->getMessage(), [
+                'exception' => $exception,
+                'shop_id' => $request->attributes->get('shop')->id ?? null,
+                'order_number' => trim((string) $order),
+            ]);
+
+            return $this->errorResponse('Unable to fetch payment status.', null, Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
     }
 
     public function cancel(Request $request)
