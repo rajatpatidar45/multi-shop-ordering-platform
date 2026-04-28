@@ -11,5 +11,6 @@ Route::post('/stripe/webhook', [PaymentController::class, 'webhook']);
 Route::middleware(['XssSanitizer','resolve.shop'])->group(function () {
     Route::get('/fetch-subcategory',[SubCategoryController::class,'indexAction']);
     Route::post('/order',[OrderController::class,'indexAction'])->middleware('throttle:order-submit');
+    Route::post('/stripe/verify-checkout-session', [PaymentController::class, 'verify'])->middleware('throttle:stripe-verify-checkout');
     Route::get('/legal-page',[LegalPageController::class,'showAction']);
 });

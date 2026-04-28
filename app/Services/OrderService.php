@@ -1290,7 +1290,8 @@ class OrderService
         $successUrl = $this->prepareStripeRedirectUrl(
             $resolvedSuccessUrl,
             'success',
-            $order->order_number
+            $order->order_number,
+            true
         );
         $cancelUrl = $this->prepareStripeRedirectUrl(
             $defaultCancelUrl,

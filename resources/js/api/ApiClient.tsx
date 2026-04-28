@@ -69,6 +69,25 @@ const APIClient = {
             throw error;
         }
     },
+
+    verifyStripeCheckoutSession: async (
+        data: { order_number: string; checkout_session_id: string },
+        signal?: AbortSignal
+    ) => {
+        try {
+            const url = `${API_BASE_URL}/stripe/verify-checkout-session`;
+            const response = await axiosInstance.post(url, data, {
+                headers: API_HEADER,
+                signal,
+            });
+            return response.data;
+        } catch (error) {
+            if (!isRequestCanceled(error)) {
+                console.error('Error verifying Stripe checkout session:', error);
+            }
+            throw error;
+        }
+    },
 }
 
 export default APIClient;

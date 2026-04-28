@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import APIClient from "../api/ApiClient";
 import { ShopHomeData } from "../helper/Constant";
 import { ArrowLeftIcon } from "../components/icons";
 
@@ -16,6 +17,53 @@ function ThankYouPage() {
   const paymentState = (queryParams.get("payment") ?? "").toLowerCase();
   const stateOrderNumber = typeof state?.orderNumber === "string" ? state.orderNumber : "";
   const orderNumber = stateOrderNumber || queryOrderNumber;
+  const [paymentVerificationStatus, setPaymentVerificationStatus] = useState<"idle" | "checking" | "paid" | "pending" | "error">("idle");
+
+  const shouldVerifyStripePayment = useMemo(() => {
+    const hasStripeHint = paymentState === "success" || queryCheckoutSessionId !== "";
+    return hasStripeHint && orderNumber !== "" && queryCheckoutSessionId !== "";
+  }, [paymentState, queryCheckoutSessionId, orderNumber]);
+
+  useEffect(() => {
+    if (!shouldVerifyStripePayment) {
+      return;
+    }
+
+    const controller = new AbortController();
+    let isMounted = true;
+
+    const verifyPayment = async () => {
+      setPaymentVerificationStatus("checking");
+      try {
+        const response = await APIClient.verifyStripeCheckoutSession(
+          {
+            order_number: orderNumber,
+            checkout_session_id: queryCheckoutSessionId,
+          },
+          controller.signal
+        );
+
+        if (!isMounted) {
+          return;
+        }
+
+        const isPaid = Boolean(response?.data?.is_paid);
+        setPaymentVerificationStatus(isPaid ? "paid" : "pending");
+      } catch {
+        if (!isMounted) {
+          return;
+        }
+        setPaymentVerificationStatus("error");
+      }
+    };
+
+    verifyPayment();
+
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
+  }, [shouldVerifyStripePayment, orderNumber, queryCheckoutSessionId]);
   const shopData = (ShopHomeData ?? {}) as {
     name?: string;
     hero_banner?: string;
@@ -33,6 +81,13 @@ function ThankYouPage() {
     typeof shopData.hero_description === "string" && shopData.hero_description.trim()
       ? shopData.hero_description
       : `Je bestelling is ontvangen bij ${shopName}.`;
+  const hasStripeReturnContext = paymentState === "success" || queryCheckoutSessionId !== "" || queryOrderNumber !== "";
+  const orderStatusTitle =
+    paymentVerificationStatus === "paid"
+      ? "Je bestelling is bevestigd"
+      : hasStripeReturnContext
+        ? "Betaling wordt verwerkt"
+        : "Je bestelling is bevestigd";
 
   return (
     <main className="min-h-screen bg-background">
@@ -64,7 +119,7 @@ function ThankYouPage() {
               </div>
 
               <div>
-                <h2 className="text-2xl font-extrabold text-foreground">Je bestelling is bevestigd</h2>
+                <h2 className="text-2xl font-extrabold text-foreground">{orderStatusTitle}</h2>
                 <p className="mt-2 text-muted-foreground">
                   Je ontvangt binnen enkele minuten een bevestiging per e-mail met alle details van je bestelling. Bewaar deze goed zodat je later eenvoudig je bestelling kunt bekijken en volgen.
                 </p>
@@ -78,9 +133,17 @@ function ThankYouPage() {
               </div>
             ) : null}
 
-            {paymentState === "success" || queryCheckoutSessionId || queryOrderNumber ? (
+            {hasStripeReturnContext ? (
               <p className="mt-4 text-sm text-muted-foreground">
-                Betalingsstatus wordt door de server verwerkt. Als je betaling net is afgerond, wordt dit automatisch bijgewerkt.
+                {paymentVerificationStatus === "checking"
+                  ? "Betaling wordt gecontroleerd..."
+                  : paymentVerificationStatus === "paid"
+                    ? "Betaling ontvangen. Je bestelling is bevestigd."
+                    : paymentVerificationStatus === "pending"
+                      ? "Betaling is nog in verwerking. Dit wordt automatisch bijgewerkt."
+                      : paymentVerificationStatus === "error"
+                        ? "We konden de betaling nu niet bevestigen. Als je net betaald hebt, wordt dit automatisch bijgewerkt."
+                        : "Betalingsstatus wordt door de server verwerkt. Als je betaling net is afgerond, wordt dit automatisch bijgewerkt."}
               </p>
             ) : null}
 
