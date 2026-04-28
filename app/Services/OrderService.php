@@ -1180,11 +1180,11 @@ class OrderService
             $isSingleSelectType = in_array($type, ['radio', 'dropdown', 'text'], true);
 
             if ((bool) $group->is_required && count($entries) === 0) {
-                throw new RuntimeException("Verplichte optiegroep '{$group->name}' ontbreekt.");
+                throw new RuntimeException("Verplichte optiegroep {$group->name} ontbreekt.");
             }
 
             if ($isSingleSelectType && count($entries) > 1) {
-                throw new RuntimeException("Optiegroep '{$group->name}' staat slechts één selectie toe.");
+                throw new RuntimeException("Optiegroep {$group->name} staat slechts één selectie toe.");
             }
 
             $seenValueIds = [];
@@ -1197,11 +1197,11 @@ class OrderService
 
                 if ($type === 'text') {
                     if ((bool) $group->is_required && $textValue === '') {
-                        throw new RuntimeException("Verplicht tekstinvoer voor optiegroep '{$group->name}' ontbreekt.");
+                        throw new RuntimeException("Verplicht tekstinvoer voor optiegroep {$group->name} ontbreekt.");
                     }
                 } else {
                     if (empty($requestedOption['option_value_id'])) {
-                        throw new RuntimeException("Optiewaarde is verplicht voor '{$group->name}'.");
+                        throw new RuntimeException("Optiewaarde is verplicht voor {$group->name}.");
                     }
 
                     $valueId = $this->decryptId($requestedOption['option_value_id'], 'Ongeldige optiewaarde-id.');
