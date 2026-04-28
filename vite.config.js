@@ -15,6 +15,17 @@ export default defineConfig({
     }),
     react(),
   ],
+  server: {
+    watch: {
+      ignored: [
+        "**/vendor/**",
+        "**/storage/**",
+        "**/bootstrap/cache/**",
+        "**/public/storage/**",
+      ],
+      followSymlinks: false,
+    },
+  },
   build: {
     sourcemap: process.env.NODE_ENV !== "production",
   },
