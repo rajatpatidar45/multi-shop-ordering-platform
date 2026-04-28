@@ -52,6 +52,7 @@ use Illuminate\Http\Request;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Support\Facades\RateLimiter;
 
+
 class AppServiceProvider extends ServiceProvider
 {
     /**
@@ -80,6 +81,11 @@ class AppServiceProvider extends ServiceProvider
         if (app()->environment('production')) {
             URL::forceScheme('https');
         }
+
+        Gate::define('viewLogViewer', function ($user) {
+            return $user->role === Constants::USER_TYPE_SUPER_ADMIN;
+        });
+
         $orderSubmitPerMinute = (int) env('ORDER_SUBMIT_RATE_LIMIT_PER_MINUTE', 3);
         $orderSubmitPerMinute = max(1, min(10000, $orderSubmitPerMinute));
 
