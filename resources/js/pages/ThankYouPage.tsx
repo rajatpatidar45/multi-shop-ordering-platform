@@ -43,6 +43,7 @@ function ThankYouPage() {
   const hasStripeReturnContext = paymentState === "success" || queryCheckoutSessionId !== "" || queryOrderNumber !== "";
   const [paymentVerificationStatus, setPaymentVerificationStatus] = useState<PaymentUiStatus>("pending");
   const [paymentStatusMessage, setPaymentStatusMessage] = useState<string>(PENDING_STATUS_MESSAGE);
+  const [isPollingStatus, setIsPollingStatus] = useState<boolean>(false);
 
   useEffect(() => {
     if (!hasStripeReturnContext || orderNumber === "") {
@@ -58,6 +59,7 @@ function ThankYouPage() {
         return;
       }
 
+      setIsPollingStatus(true);
       activeRequestController?.abort();
       activeRequestController = new AbortController();
 
@@ -94,6 +96,10 @@ function ThankYouPage() {
         if (isMounted) {
           setPaymentVerificationStatus("pending");
           setPaymentStatusMessage(PENDING_STATUS_MESSAGE);
+        }
+      } finally {
+        if (isMounted) {
+          setIsPollingStatus(false);
         }
       }
 
@@ -190,9 +196,14 @@ function ThankYouPage() {
                   {paymentStatusMessage}
                 </p>
                 {paymentVerificationStatus === "pending" ? (
-                  <div className="mt-3 inline-flex items-center gap-2 text-xs text-muted-foreground">
-                    <span className="h-2 w-2 animate-pulse rounded-full bg-primary" aria-hidden="true" />
-                    Verifying payment status...
+                  <div className="mt-3 rounded-lg border border-border bg-background px-3 py-2">
+                    <div className="inline-flex items-center gap-2 text-sm text-foreground">
+                      <svg className="h-4 w-4 animate-spin text-primary" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.2" strokeWidth="4" />
+                        <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+                      </svg>
+                      {isPollingStatus ? "Verifying payment status..." : "Waiting for payment confirmation..."}
+                    </div>
                   </div>
                 ) : null}
               </>
