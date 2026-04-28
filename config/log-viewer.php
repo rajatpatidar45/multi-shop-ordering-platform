@@ -119,12 +119,12 @@ return [
     |
     */
 
-    'api_middleware' => [
-        'web',
-        'auth',
-        '2fa',
-        AuthorizeLogViewer::class,
-    ],
+    // 'api_middleware' => [
+    //     'web',
+    //     'auth',
+    //     '2fa',
+    //     AuthorizeLogViewer::class,
+    // ],
 
     'api_stateful_domains' => env('LOG_VIEWER_API_STATEFUL_DOMAINS') ? explode(',', env('LOG_VIEWER_API_STATEFUL_DOMAINS')) : null,
 
