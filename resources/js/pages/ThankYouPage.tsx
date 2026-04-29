@@ -323,7 +323,7 @@ function ThankYouPage() {
                   <div>
                     <h2 className="text-2xl font-extrabold text-foreground">Je bestelling is bevestigd</h2>
                     <p className="mt-2 text-muted-foreground">
-                      Je ontvangt binnen enkele minuten een bevestiging per e-mail met alle details van je bestelling. Bewaar deze goed zodat je later eenvoudig je bestelling kunt bekijken en volgen.
+                      Er is een bevestigingsmail met alle details naar je verzonden—controleer je inbox (en eventueel je spammap).
                     </p>
                   </div>
                 </div>
