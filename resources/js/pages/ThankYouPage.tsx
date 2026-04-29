@@ -94,7 +94,7 @@ function ThankYouPage() {
   const paymentState = (queryParams.get("payment") ?? "").toLowerCase().trim();
   const queryShopId = (queryParams.get("shop_id") ?? "").trim();
   const cachedOrderNumber = getLastThankYouOrderNumber();
-  const orderNumber = queryOrderNumber || stateOrderNumber || cachedOrderNumber;
+  const orderNumber = queryOrderNumber || cachedOrderNumber || stateOrderNumber;
   const isPaidFromCache = isOrderMarkedPaid(orderNumber);
   const hasStripeQueryParams = paymentState === "success" && queryOrderNumber !== "" && queryCheckoutSessionId !== "";
   const hasStripeReturnContext =

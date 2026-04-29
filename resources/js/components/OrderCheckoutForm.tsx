@@ -1344,8 +1344,8 @@ const OrderCheckoutForm = ({
           ? data.order_number.trim()
           : "";
       const deepNestedOrderNumber =
-        typeof response?.data?.order_number === "string" && response.data.order_number.trim() !== ""
-          ? response.data.order_number.trim()
+        typeof response?.data?.data?.order_number === "string" && response.data.data.order_number.trim() !== ""
+          ? response.data.data.order_number.trim()
           : "";
       const orderNumber = nestedOrderNumber || topLevelOrderNumber || deepNestedOrderNumber || null;
       if (orderNumber) {
