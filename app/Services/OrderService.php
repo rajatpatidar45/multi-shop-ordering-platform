@@ -604,7 +604,7 @@ class OrderService
 
     public function syncStripeCheckoutSessionFromWebhook(array $session): bool
     {
-        Log::channel('order')->info('Processing Stripe webhook for checkout session.', [
+        Log::channel('webhook')->info('Processing Stripe webhook for checkout session.', [
             'order_number' => data_get($session, 'metadata.order_number', ''),
         ]);
         $sessionId = trim((string) data_get($session, 'id', ''));
