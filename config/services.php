@@ -58,7 +58,7 @@ return [
     ],
 
     'order' => [
-        'create_idempotency_seconds' => env('ORDER_CREATE_IDEMPOTENCY_SECONDS', 15),
+        'create_idempotency_seconds' => env('ORDER_CREATE_IDEMPOTENCY_SECONDS', 5),
     ],
 
     'abstract_email' => [
