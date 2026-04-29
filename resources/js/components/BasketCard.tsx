@@ -109,7 +109,7 @@ export default function BasketCard({
       {showContents && product.contents && (
         <ul className="space-y-1 mt-2">
           {product.contents.map((item, index) => (
-            <li key={index} className="flex gap-2 text-sm text-card-foreground items-center">
+            <li key={index} className="flex gap-2 text-sm text-card-foreground items-start">
               <span className="w-1.5 mt-[6px] h-1.5 rounded-full bg-primary shrink-0"></span>
               {item}
             </li>
