@@ -99,6 +99,9 @@ const PAYMENT_MODE_STRIPE = "stripe";
 const PAYMENT_MODE_NOT_AVAILABLE_MESSAGE = "Betaalmethode niet beschikbaar. Vernieuw de pagina en probeer opnieuw.";
 const ORDER_RATE_LIMIT_MESSAGE = "Je verstuurt te veel aanvragen. Wacht even en probeer opnieuw.";
 const STRIPE_RETURN_RESET_FLAG = "stripe_checkout_return_reset_required";
+const STRIPE_RETURN_POLL_INTERVAL_MS = 4000;
+const STRIPE_RETURN_PENDING_MESSAGE =
+  "Betalingsstatus wordt gecontroleerd. Plaats geen nieuwe bestelling.";
 
 const WEEKDAY_LABELS = ["ma", "di", "wo", "do", "vr", "za", "zo"];
 
@@ -644,6 +647,8 @@ const OrderCheckoutForm = ({
   });
   const [isTimeSelectOpen, setIsTimeSelectOpen] = useState(false);
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
+  const [isVerifyingStripeReturn, setIsVerifyingStripeReturn] = useState(false);
+  const [stripeReturnMessage, setStripeReturnMessage] = useState<string>(STRIPE_RETURN_PENDING_MESSAGE);
   const [fieldErrors, setFieldErrors] = useState<OrderFormFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const turnstileSiteKey = useMemo(() => getTurnstileSiteKey(), []);
@@ -701,6 +706,118 @@ const OrderCheckoutForm = ({
       window.removeEventListener("pageshow", handlePageShow);
     };
   }, []);
+
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const paymentState = (query.get("payment") ?? "").toLowerCase();
+    const orderNumber = (query.get("order") ?? "").trim();
+    const checkoutSessionId = (query.get("checkout_session_id") ?? "").trim();
+    const shopId = (query.get("shop_id") ?? "").trim();
+
+    const hasStripeReturnContext =
+      orderNumber !== "" && (paymentState === "success" || checkoutSessionId !== "");
+
+    if (!hasStripeReturnContext) {
+      return;
+    }
+
+    let isMounted = true;
+    let pollTimer: ReturnType<typeof setTimeout> | null = null;
+    let activeRequestController: AbortController | null = null;
+
+    const pollPaymentStatus = async () => {
+      if (!isMounted) {
+        return;
+      }
+
+      setIsVerifyingStripeReturn(true);
+      setStripeReturnMessage(STRIPE_RETURN_PENDING_MESSAGE);
+      setFormError(null);
+
+      activeRequestController?.abort();
+      activeRequestController = new AbortController();
+
+      try {
+        const response = await APIClient.getOrderPaymentStatus(
+          orderNumber,
+          checkoutSessionId || undefined,
+          activeRequestController.signal
+        );
+
+        if (!isMounted) {
+          return;
+        }
+
+        const status = String(response?.data?.status ?? "").trim().toLowerCase();
+        const message =
+          typeof response?.data?.message === "string" && response.data.message.trim() !== ""
+            ? response.data.message
+            : status === "paid"
+              ? "Payment successful. Your order is confirmed."
+              : status === "failed"
+                ? "Payment failed. Please try again."
+                : status === "cancelled" || status === "expired"
+                  ? "Payment cancelled or expired."
+                  : STRIPE_RETURN_PENDING_MESSAGE;
+
+        if (status === "paid") {
+          setIsVerifyingStripeReturn(false);
+          try {
+            window.sessionStorage.removeItem(STRIPE_RETURN_RESET_FLAG);
+          } catch {
+            // Ignore storage access issues
+          }
+
+          const thankYouQuery = new URLSearchParams();
+          thankYouQuery.set("order", orderNumber);
+          if (shopId !== "") {
+            thankYouQuery.set("shop_id", shopId);
+          }
+
+          navigate(`/thank-you?${thankYouQuery.toString()}`, {
+            replace: true,
+            state: { orderNumber },
+          });
+          return;
+        }
+
+        if (status === "failed" || status === "cancelled" || status === "expired") {
+          setIsVerifyingStripeReturn(false);
+          setFormError(message);
+          return;
+        }
+
+        if (status === "pending") {
+          try {
+            await APIClient.fallbackVerifyOrderPayment(orderNumber, activeRequestController.signal);
+          } catch {
+            // Ignore fallback errors and continue polling until webhook/fallback settles.
+          }
+        }
+
+        setStripeReturnMessage(message);
+      } catch {
+        if (!isMounted) {
+          return;
+        }
+        setStripeReturnMessage(STRIPE_RETURN_PENDING_MESSAGE);
+      }
+
+      if (isMounted) {
+        pollTimer = setTimeout(pollPaymentStatus, STRIPE_RETURN_POLL_INTERVAL_MS);
+      }
+    };
+
+    pollPaymentStatus();
+
+    return () => {
+      isMounted = false;
+      if (pollTimer) {
+        clearTimeout(pollTimer);
+      }
+      activeRequestController?.abort();
+    };
+  }, [navigate]);
 
   useEffect(() => {
     if (!selectedPickupDate) {
@@ -1921,14 +2038,29 @@ const OrderCheckoutForm = ({
           </div>
         ) : null}
 
+        {isVerifyingStripeReturn ? (
+          <div className="rounded-xl border border-border bg-background px-4 py-6 text-center">
+            <div className="inline-flex items-center justify-center gap-2 text-sm text-foreground">
+              <svg className="h-5 w-5 animate-spin text-primary" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.2" strokeWidth="4" />
+                <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+              </svg>
+              Betaling controleren...
+            </div>
+            <p className="mt-3 text-sm text-muted-foreground">{stripeReturnMessage}</p>
+          </div>
+        ) : null}
+
         <p className="text-xs text-muted-foreground text-center">Bestellingen zijn niet annuleerbaar na betaling.</p>
         {formError ? <p className="text-sm text-red-500 text-center">{formError}</p> : null}
         <button
           type="submit"
           className="w-full bg-primary hover:bg-accent font-bold py-3 rounded-lg transition disabled:opacity-60 flex items-center justify-center gap-2"
-          disabled={isPlacingOrder}
+          disabled={isPlacingOrder || isVerifyingStripeReturn}
         >
-          {isPlacingOrder
+          {isVerifyingStripeReturn
+            ? "Betaling controleren..."
+            : isPlacingOrder
             ? "Bestelling plaatsen..."
             : `${
                 selectedPaymentMode === PAYMENT_MODE_STRIPE ? "Verder naar betaling" : "Bestelling plaatsen"

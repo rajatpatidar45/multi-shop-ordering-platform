@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\ApiId;
 use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
 use App\Interfaces\OrderItemRepositoryInterface;
 use App\Interfaces\OrderRepositoryInterface;
 use App\Models\Order;
@@ -337,10 +338,10 @@ class OrderService
         $this->assertStripeSessionMatchesOrder($order, $previousSession);
         $this->assertCurrentCheckoutSessionReference($order, $sessionId);
 
-        if (strtolower((string) $order->payment_status) === 'paid') {
+        if (PaymentStatus::isPaid((string) $order->payment_status)) {
             return [
                 'order_number' => $order->order_number,
-                'payment_status' => 'paid',
+                'payment_status' => PaymentStatus::PAID->value,
                 'checkout_url' => null,
                 'checkout_session_id' => $order->payment_reference,
                 'message' => 'Order is already paid.',
@@ -348,16 +349,16 @@ class OrderService
         }
 
         $stripeSessionStatus = strtolower((string) data_get($previousSession, 'status', ''));
-        $stripePaymentStatus = strtolower((string) data_get($previousSession, 'payment_status', ''));
+        $stripePaymentStatus = PaymentStatus::normalize((string) data_get($previousSession, 'payment_status', ''));
         $existingCheckoutUrl = trim((string) data_get($previousSession, 'url', ''));
         if ($existingCheckoutUrl === '') {
             $existingCheckoutUrl = trim((string) data_get($order->payment_response, 'url', ''));
         }
 
-        if ($stripePaymentStatus !== 'paid' && $stripeSessionStatus === 'open' && $existingCheckoutUrl !== '') {
+        if ($stripePaymentStatus !== PaymentStatus::PAID->value && $stripeSessionStatus === 'open' && $existingCheckoutUrl !== '') {
             return [
                 'order_number' => $order->order_number,
-                'payment_status' => 'unpaid',
+                'payment_status' => PaymentStatus::UNPAID->value,
                 'checkout_url' => $existingCheckoutUrl,
                 'checkout_session_id' => $sessionId,
                 'message' => 'Existing checkout session is still active.',
@@ -374,7 +375,7 @@ class OrderService
 
         $order->update([
             'payment_provider' => 'stripe',
-            'payment_status' => 'unpaid',
+            'payment_status' => PaymentStatus::UNPAID->value,
             'payment_reference' => $checkoutSession['id'],
             'payment_response' => $checkoutSession['raw_response'],
             'paid_at' => null,
@@ -382,7 +383,7 @@ class OrderService
 
         return [
             'order_number' => $order->order_number,
-            'payment_status' => 'unpaid',
+            'payment_status' => PaymentStatus::UNPAID->value,
             'checkout_url' => $checkoutSession['url'],
             'checkout_session_id' => $checkoutSession['id'],
         ];
@@ -411,22 +412,22 @@ class OrderService
         $order = $this->resolveOrderFromStripeSession($shop, $session);
         $this->assertStripeSessionMatchesOrder($order, $session);
 
-        $wasPaidBefore = strtolower((string) $order->payment_status) === 'paid';
-        $stripePaymentStatus = strtolower((string) data_get($session, 'payment_status', ''));
+        $wasPaidBefore = PaymentStatus::isPaid((string) $order->payment_status);
+        $stripePaymentStatus = PaymentStatus::normalize((string) data_get($session, 'payment_status', ''));
         $stripeSessionStatus = strtolower((string) data_get($session, 'status', ''));
 
         $normalizedPaymentStatus = match (true) {
-            $stripePaymentStatus === 'paid' => 'paid',
-            $stripeSessionStatus === 'expired' => 'failed',
-            default => 'unpaid',
+            $stripePaymentStatus === PaymentStatus::PAID->value => PaymentStatus::PAID->value,
+            $stripeSessionStatus === 'expired' => PaymentStatus::EXPIRED->value,
+            default => PaymentStatus::UNPAID->value,
         };
 
         // Never downgrade an already-paid order from webhook retries or late expiry events.
-        if ($wasPaidBefore && $normalizedPaymentStatus !== 'paid') {
-            $normalizedPaymentStatus = 'paid';
+        if ($wasPaidBefore && $normalizedPaymentStatus !== PaymentStatus::PAID->value) {
+            $normalizedPaymentStatus = PaymentStatus::PAID->value;
         }
 
-        $paidAt = $normalizedPaymentStatus === 'paid'
+        $paidAt = $normalizedPaymentStatus === PaymentStatus::PAID->value
             ? ($order->paid_at ?: Carbon::now())
             : null;
 
@@ -438,14 +439,14 @@ class OrderService
             'paid_at' => $paidAt,
         ]);
 
-        if (! $wasPaidBefore && $normalizedPaymentStatus === 'paid') {
+        if (! $wasPaidBefore && $normalizedPaymentStatus === PaymentStatus::PAID->value) {
             $this->orderMailService->queueOrderPlaced((int) $order->id);
         }
 
         return [
             'order_number' => $order->order_number,
             'payment_status' => $order->payment_status,
-            'is_paid' => $order->payment_status === 'paid',
+            'is_paid' => PaymentStatus::isPaid((string) $order->payment_status),
             'stripe_payment_status' => $stripePaymentStatus,
             'stripe_session_status' => $stripeSessionStatus,
             'paid_at' => $order->paid_at?->toIso8601String(),
@@ -536,7 +537,7 @@ class OrderService
         $this->assertStripeSessionMatchesOrder($order, $session);
         $this->assertCurrentCheckoutSessionReference($order, $sessionId);
 
-        if (strtolower((string) $order->payment_status) === 'paid') {
+        if (PaymentStatus::isPaid((string) $order->payment_status)) {
             return [
                 'order_number' => $order->order_number,
                 'payment_status' => $order->payment_status,
@@ -554,13 +555,13 @@ class OrderService
         }
 
         $stripeSessionStatus = strtolower((string) data_get($session, 'status', ''));
-        $stripePaymentStatus = strtolower((string) data_get($session, 'payment_status', ''));
+        $stripePaymentStatus = PaymentStatus::normalize((string) data_get($session, 'payment_status', ''));
 
-        if ($stripePaymentStatus === 'paid') {
+        if ($stripePaymentStatus === PaymentStatus::PAID->value) {
             return [
                 'order_number' => $order->order_number,
                 'status' => $order->status,
-                'payment_status' => 'paid',
+                'payment_status' => PaymentStatus::PAID->value,
                 'is_paid' => true,
                 'stripe_session_status' => $stripeSessionStatus,
                 'message' => 'Stripe session is already paid.',
@@ -589,7 +590,7 @@ class OrderService
             'order_number' => $order->order_number,
             'status' => $order->status,
             'payment_status' => $order->payment_status,
-            'is_paid' => strtolower((string) $order->payment_status) === 'paid',
+            'is_paid' => PaymentStatus::isPaid((string) $order->payment_status),
             'stripe_session_status' => $stripeSessionStatus === '' ? 'unknown' : $stripeSessionStatus,
             'stripe_payment_status' => $stripePaymentStatus === '' ? 'unknown' : $stripePaymentStatus,
             'message' => 'Cancellation accepted. Final status will be updated by Stripe webhook.',
@@ -624,21 +625,21 @@ class OrderService
         $this->assertStripeSessionMatchesOrder($order, $session);
 
         $previousStatus = strtolower((string) $order->status);
-        $previousPaymentStatus = strtolower((string) $order->payment_status);
-        $stripePaymentStatus = strtolower((string) data_get($session, 'payment_status', ''));
+        $previousPaymentStatus = PaymentStatus::normalize((string) $order->payment_status) ?? PaymentStatus::UNPAID->value;
+        $stripePaymentStatus = PaymentStatus::normalize((string) data_get($session, 'payment_status', ''));
         $stripeSessionStatus = strtolower((string) data_get($session, 'status', ''));
 
         $normalizedPaymentStatus = match (true) {
-            $stripePaymentStatus === 'paid' => 'paid',
-            $stripeSessionStatus === 'expired' => 'failed',
-            default => 'unpaid',
+            $stripePaymentStatus === PaymentStatus::PAID->value => PaymentStatus::PAID->value,
+            $stripeSessionStatus === 'expired' => PaymentStatus::EXPIRED->value,
+            default => PaymentStatus::UNPAID->value,
         };
 
         if (
             $sessionId !== ''
             && (string) $order->payment_reference !== ''
             && (string) $order->payment_reference !== $sessionId
-            && $normalizedPaymentStatus !== 'paid'
+            && $normalizedPaymentStatus !== PaymentStatus::PAID->value
         ) {
             Log::channel('order')->info('Ignoring stale Stripe webhook event for non-paid session.', [
                 'session_id' => $sessionId,
@@ -650,12 +651,12 @@ class OrderService
             return true;
         }
 
-        if ($previousPaymentStatus === 'paid' && $normalizedPaymentStatus !== 'paid') {
+        if ($previousPaymentStatus === PaymentStatus::PAID->value && $normalizedPaymentStatus !== PaymentStatus::PAID->value) {
             return true;
         }
 
         $nextStatus = $previousStatus;
-        if ($normalizedPaymentStatus === 'failed') {
+        if (in_array($normalizedPaymentStatus, [PaymentStatus::FAILED->value, PaymentStatus::EXPIRED->value], true)) {
             $candidateStatus = OrderStatus::CANCELLED->value;
             if (OrderStatus::canTransition($previousStatus, $candidateStatus)) {
                 $nextStatus = $candidateStatus;
@@ -668,12 +669,12 @@ class OrderService
             'payment_status' => $normalizedPaymentStatus,
             'payment_reference' => $sessionId !== '' ? $sessionId : $order->payment_reference,
             'payment_response' => $session,
-            'paid_at' => $normalizedPaymentStatus === 'paid'
+            'paid_at' => $normalizedPaymentStatus === PaymentStatus::PAID->value
                 ? ($order->paid_at ?: Carbon::now())
                 : null,
         ]);
 
-        if ($previousPaymentStatus !== 'paid' && $normalizedPaymentStatus === 'paid') {
+        if ($previousPaymentStatus !== PaymentStatus::PAID->value && $normalizedPaymentStatus === PaymentStatus::PAID->value) {
             $this->orderMailService->queueOrderPlaced((int) $order->id);
         }
 
@@ -1285,7 +1286,31 @@ class OrderService
         $requestedSuccessUrl = isset($payload['success_url']) && is_string($payload['success_url']) && trim($payload['success_url']) !== ''
             ? trim($payload['success_url'])
             : null;
+        $requestedCancelUrl = isset($payload['cancel_url']) && is_string($payload['cancel_url']) && trim($payload['cancel_url']) !== ''
+            ? trim($payload['cancel_url'])
+            : null;
         $resolvedSuccessUrl = $this->resolveAllowedStripeSuccessUrl($shop, $requestedSuccessUrl, $defaultSuccessUrl);
+        $resolvedCancelUrl = $this->resolveAllowedStripeCancelUrl($shop, $requestedCancelUrl, $defaultCancelUrl);
+        $resolvedCancelParts = parse_url($resolvedCancelUrl);
+        $cancelHandlerOrigin = $baseUrl;
+        if (
+            is_array($resolvedCancelParts)
+            && isset($resolvedCancelParts['scheme'], $resolvedCancelParts['host'])
+            && is_string($resolvedCancelParts['scheme'])
+            && is_string($resolvedCancelParts['host'])
+        ) {
+            $cancelHandlerOrigin = strtolower($resolvedCancelParts['scheme']) . '://' . strtolower($resolvedCancelParts['host']);
+            if (isset($resolvedCancelParts['port']) && is_numeric($resolvedCancelParts['port'])) {
+                $cancelHandlerOrigin .= ':' . (int) $resolvedCancelParts['port'];
+            }
+        }
+
+        $cancelHandlerUrl = rtrim($cancelHandlerOrigin, '/') . '/api/payment/cancel/' . urlencode((string) $order->id);
+        $cancelHandlerQuery = [];
+        parse_str((string) (parse_url($resolvedCancelUrl, PHP_URL_QUERY) ?? ''), $cancelHandlerQuery);
+        if ($cancelHandlerQuery !== []) {
+            $cancelHandlerUrl .= '?' . http_build_query($cancelHandlerQuery);
+        }
 
         $successUrl = $this->prepareStripeRedirectUrl(
             $resolvedSuccessUrl,
@@ -1294,7 +1319,7 @@ class OrderService
             true
         );
         $cancelUrl = $this->prepareStripeRedirectUrl(
-            $defaultCancelUrl,
+            $cancelHandlerUrl,
             'cancel',
             $order->order_number
         );
@@ -1501,6 +1526,27 @@ class OrderService
         return $normalizedUrl;
     }
 
+    private function resolveAllowedStripeCancelUrl(Shop $shop, ?string $requestedCancelUrl, string $defaultCancelUrl): string
+    {
+        if (! is_string($requestedCancelUrl) || trim($requestedCancelUrl) === '') {
+            return $defaultCancelUrl;
+        }
+
+        $normalizedUrl = trim($requestedCancelUrl);
+        if (! $this->isAllowedStripeRedirectUrl($shop, $normalizedUrl)) {
+            Log::channel('order')->warning('Rejected untrusted Stripe cancel redirect URL. Falling back to default URL.', [
+                'shop_id' => $shop->id,
+                'requested_cancel_url_host' => strtolower((string) (parse_url($normalizedUrl, PHP_URL_HOST) ?? '')),
+                'requested_cancel_url_scheme' => strtolower((string) (parse_url($normalizedUrl, PHP_URL_SCHEME) ?? '')),
+                'requested_cancel_url_fingerprint' => hash('sha256', $normalizedUrl),
+            ]);
+
+            return $defaultCancelUrl;
+        }
+
+        return $normalizedUrl;
+    }
+
     private function isAllowedStripeRedirectUrl(Shop $shop, string $url): bool
     {
         $parts = parse_url($url);
@@ -1641,7 +1687,9 @@ class OrderService
                     'total_price' => 0,
                     'status' => OrderStatus::default(),
                     'payment_provider' => $paymentMode === AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE ? 'stripe' : null,
-                    'payment_status' => $paymentMode === AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE ? 'unpaid' : 'not_required',
+                    'payment_status' => $paymentMode === AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE
+                        ? PaymentStatus::UNPAID->value
+                        : PaymentStatus::NOT_REQUIRED->value,
                 ]);
             } catch (QueryException $exception) {
                 if (! $this->isDuplicateOrderNumberException($exception) || $attempt === $maxAttempts) {

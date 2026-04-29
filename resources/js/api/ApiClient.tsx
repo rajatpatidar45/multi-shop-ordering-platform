@@ -75,7 +75,7 @@ const APIClient = {
         signal?: AbortSignal
     ) => {
         try {
-            const url = `${API_BASE_URL}/stripe/verify-checkout-session`;
+            const url = `${API_BASE_URL}/stripe/checkout`;
             const response = await axiosInstance.post(url, data, {
                 headers: API_HEADER,
                 signal,
@@ -102,7 +102,7 @@ const APIClient = {
             }
 
             const query = params.toString();
-            const url = `${API_BASE_URL}/orders/${encodedOrderNumber}/payment-status${query ? `?${query}` : ""}`;
+            const url = `${API_BASE_URL}/stripe/success/${encodedOrderNumber}${query ? `?${query}` : ""}`;
 
             const response = await axiosInstance.get(url, {
                 headers: API_HEADER,
@@ -112,6 +112,26 @@ const APIClient = {
         } catch (error) {
             if (!isRequestCanceled(error)) {
                 console.error('Error fetching order payment status:', error);
+            }
+            throw error;
+        }
+    },
+
+    fallbackVerifyOrderPayment: async (
+        orderNumber: string,
+        signal?: AbortSignal
+    ) => {
+        try {
+            const encodedOrderNumber = encodeURIComponent(orderNumber);
+            const url = `${API_BASE_URL}/stripe/fallback-verify/${encodedOrderNumber}`;
+            const response = await axiosInstance.post(url, {}, {
+                headers: API_HEADER,
+                signal,
+            });
+            return response.data;
+        } catch (error) {
+            if (!isRequestCanceled(error)) {
+                console.error('Error running fallback Stripe verification:', error);
             }
             throw error;
         }

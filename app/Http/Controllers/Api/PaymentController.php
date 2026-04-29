@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\PaymentStatus;
 use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponserTrait;
@@ -13,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use RuntimeException;
@@ -263,7 +265,7 @@ class PaymentController extends Controller
 
         $responsePayload = [
             'order_number' => (string) ($data['order_number'] ?? $orderNumber),
-            'payment_status' => (string) ($data['payment_status'] ?? 'unpaid'),
+            'payment_status' => (string) ($data['payment_status'] ?? PaymentStatus::UNPAID->value),
             'is_paid' => (bool) ($data['is_paid'] ?? false),
             'paid_at' => $data['paid_at'] ?? null,
         ];
@@ -271,7 +273,102 @@ class PaymentController extends Controller
         return $this->successResponse($responsePayload, Response::HTTP_OK, 'Stripe checkout session verified successfully.');
     }
 
-    public function paymentStatus(Request $request, string $order): JsonResponse
+    public function fallbackVerifyAction(Request $request, string $order): JsonResponse
+    {
+        /** @var Shop|null $shop */
+        $shop = $request->attributes->get('shop');
+        if (! $shop) {
+            return $this->errorResponse('Order not found.', null, Response::HTTP_NOT_FOUND);
+        }
+
+        /** @var Order|null $resolvedOrder */
+        $resolvedOrder = Order::query()
+            ->where('shop_id', $shop->id)
+            ->where('order_number', trim($order))
+            ->first();
+
+        if (! $resolvedOrder) {
+            return $this->errorResponse('Order not found.', null, Response::HTTP_NOT_FOUND);
+        }
+
+        $currentPaymentStatus = PaymentStatus::normalize((string) $resolvedOrder->payment_status) ?? PaymentStatus::UNPAID->value;
+        if (PaymentStatus::isPaid($currentPaymentStatus)) {
+            return $this->successResponse([
+                'payment_status' => PaymentStatus::PAID->value,
+            ], Response::HTTP_OK, 'Payment already verified.');
+        }
+
+        if (! PaymentStatus::requiresVerification($currentPaymentStatus)) {
+            return $this->successResponse([
+                'payment_status' => $currentPaymentStatus,
+            ], Response::HTTP_OK, 'Payment status does not require fallback verification.');
+        }
+
+        $checkoutSessionId = trim((string) $resolvedOrder->payment_reference);
+        if ($checkoutSessionId === '') {
+            return $this->errorResponse('Missing Stripe checkout session reference.', null, Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $stripeSecretKey = $shop->stripeSecretKey();
+        if (! $stripeSecretKey) {
+            return $this->errorResponse('Stripe is not configured for this shop.', null, Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $response = Http::withToken($stripeSecretKey)
+            ->timeout(20)
+            ->get('https://api.stripe.com/v1/checkout/sessions/' . urlencode($checkoutSessionId));
+
+        if (! $response->successful()) {
+            $stripeMessage = (string) data_get($response->json(), 'error.message', '');
+
+            return $this->errorResponse(
+                $stripeMessage !== '' ? 'Stripe request failed: ' . $stripeMessage : 'Unable to fetch Stripe checkout session.',
+                null,
+                Response::HTTP_UNPROCESSABLE_ENTITY
+            );
+        }
+
+        $session = $response->json();
+        if (! is_array($session)) {
+            return $this->errorResponse('Invalid Stripe checkout session response.', null, Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $stripePaymentStatus = PaymentStatus::normalize((string) data_get($session, 'payment_status', ''));
+        $stripeSessionStatus = strtolower((string) data_get($session, 'status', ''));
+
+        $resolvedOrder->refresh();
+        if (PaymentStatus::isPaid((string) $resolvedOrder->payment_status)) {
+            return $this->successResponse([
+                'payment_status' => PaymentStatus::PAID->value,
+            ], Response::HTTP_OK, 'Payment already verified.');
+        }
+
+        $updates = [
+            'payment_response' => $session,
+        ];
+        Log::channel('order')->info('Fallback verifying Stripe checkout session.', [
+            'shop_id' => $shop->id,
+            'order_number' => $resolvedOrder->order_number,
+            'stripe_payment_status' => $stripePaymentStatus,
+            'stripe_session_status' => $stripeSessionStatus,
+        ]);
+        if ($stripePaymentStatus === PaymentStatus::PAID->value) {
+            $updates['payment_status'] = PaymentStatus::PAID->value;
+            $updates['status'] = OrderStatus::CONFIRMED->value;
+            $updates['paid_at'] = $resolvedOrder->paid_at ?: now();
+        } elseif ($stripeSessionStatus === 'expired') {
+            $updates['payment_status'] = PaymentStatus::EXPIRED->value;
+            $updates['status'] = OrderStatus::CANCELLED->value;
+        }
+
+        $resolvedOrder->update($updates);
+
+        return $this->successResponse([
+            'payment_status' => (string) $resolvedOrder->fresh()->payment_status,
+        ], Response::HTTP_OK, 'Fallback verification completed.');
+    }
+
+    public function successAction(Request $request, string $order): JsonResponse
     {
         $validator = Validator::make(
             array_merge($request->all(), ['order' => $order]),
@@ -319,20 +416,21 @@ class PaymentController extends Controller
                 return $this->errorResponse('Order not found.', null, Response::HTTP_NOT_FOUND);
             }
 
-            $normalizedPaymentStatus = strtolower(trim((string) $resolvedOrder->payment_status));
+            $normalizedPaymentStatus = PaymentStatus::normalize((string) $resolvedOrder->payment_status)
+                ?? PaymentStatus::UNPAID->value;
             $normalizedOrderStatus = strtolower(trim((string) $resolvedOrder->status));
             $stripeSessionStatus = strtolower(trim((string) data_get($resolvedOrder->payment_response, 'status', '')));
 
-            $status = 'pending';
-            if ($normalizedPaymentStatus === 'paid') {
+            $status = PaymentStatus::PENDING->value;
+            if ($normalizedPaymentStatus === PaymentStatus::PAID->value) {
                 $status = 'paid';
             } elseif ($stripeSessionStatus === 'expired') {
                 $status = 'expired';
-            } elseif ($normalizedOrderStatus === OrderStatus::CANCELLED->value) {
+            } elseif ($normalizedOrderStatus === OrderStatus::CANCELLED->value || $normalizedPaymentStatus === PaymentStatus::CANCELLED->value) {
                 $status = 'cancelled';
-            } elseif ($normalizedPaymentStatus === 'failed') {
+            } elseif ($normalizedPaymentStatus === PaymentStatus::FAILED->value) {
                 $status = 'failed';
-            } elseif ($normalizedPaymentStatus === 'not_required' && strtolower((string) $resolvedOrder->payment_provider) !== 'stripe') {
+            } elseif ($normalizedPaymentStatus === PaymentStatus::NOT_REQUIRED->value && strtolower((string) $resolvedOrder->payment_provider) !== 'stripe') {
                 $status = 'paid';
             }
 
@@ -360,40 +458,36 @@ class PaymentController extends Controller
         }
     }
 
-    public function cancel(Request $request)
+    public function cancelAction(Request $request, Order $order)
     {
-        $validator = Validator::make(
-            $request->all(),
-            [
-                'checkout_session_id' => 'required|string|max:255',
-            ],
-            $this->validationMessageService->getFieldRuleMessages()
-        );
-
-        if ($validator->fails()) {
-            return $this->errorResponse('Request failed', $validator->errors()->toArray(), Response::HTTP_UNPROCESSABLE_ENTITY);
+        $shop = $request->attributes->get('shop');
+        if (! $shop || (int) $order->shop_id !== (int) $shop->id) {
+            abort(404);
         }
 
-        try {
-            /** @var Shop $shop */
-            $shop = $request->attributes->get('shop');
-            $data = $this->orderService->markStripeOrderCancelled(
-                $shop,
-                (string) $validator->validated()['checkout_session_id']
-            );
-        } catch (NotFoundHttpException $exception) {
-            return $this->errorResponse($exception->getMessage(), null, Response::HTTP_NOT_FOUND);
-        } catch (RuntimeException $exception) {
-            return $this->errorResponse($exception->getMessage(), null, Response::HTTP_UNPROCESSABLE_ENTITY);
-        } catch (\Throwable $exception) {
-            Log::channel('order')->error('Failed to mark Stripe checkout as cancelled.', [
-                'shop_id' => $shop->id ?? null,
-                'checkout_session_id' => $validator->validated()['checkout_session_id'] ?? null,
-                'message' => $exception->getMessage(),
-            ]);
-            return $this->errorResponse('Unable to mark Stripe checkout as cancelled.', null, Response::HTTP_INTERNAL_SERVER_ERROR);
+        $orderNumber = (string) $order->order_number;
+        $checkoutSessionId = trim((string) $order->payment_reference);
+        $paymentStatus = PaymentStatus::normalize((string) $order->payment_status) ?? PaymentStatus::UNPAID->value;
+        $shopId = trim((string) $request->query('shop_id', ''));
+
+        if ($paymentStatus === PaymentStatus::PAID->value) {
+            $successUrl = '/thank-you?payment=success&order=' . urlencode($orderNumber);
+            if ($shopId !== '') {
+                $successUrl .= '&shop_id=' . urlencode($shopId);
+            }
+            if ($checkoutSessionId !== '') {
+                $successUrl .= '&checkout_session_id=' . urlencode($checkoutSessionId);
+            }
+
+            return redirect($successUrl);
         }
 
-        return $this->successResponse($data, Response::HTTP_OK, 'Stripe checkout cancellation request processed.');
+        $cancelRedirectUrl = '/';
+        if ($shopId !== '') {
+            $cancelRedirectUrl .= '?shop_id=' . urlencode($shopId);
+        }
+
+        return redirect($cancelRedirectUrl);
     }
+
 }

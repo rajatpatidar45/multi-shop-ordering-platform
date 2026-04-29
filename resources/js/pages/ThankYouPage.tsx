@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import APIClient from "../api/ApiClient";
 import { ShopHomeData } from "../helper/Constant";
@@ -9,11 +9,69 @@ type ThankYouLocationState = {
 };
 
 type PaymentUiStatus = "pending" | "paid" | "failed" | "cancelled" | "expired";
+type StripeReturnContext = {
+  orderNumber: string;
+  checkoutSessionId: string;
+  shopId: string;
+  hasStripeQueryParams: boolean;
+};
 
 const POLL_INTERVAL_MS = 4000;
+const LAST_THANK_YOU_ORDER_NUMBER_KEY = "stripe_last_thank_you_order_number";
 const PENDING_STATUS_MESSAGE =
-  "Thank you! We received your payment request. Your payment is being verified. Please do not place another order.";
-const STRIPE_RETURN_RESET_FLAG = "stripe_checkout_return_reset_required";
+  "Bedankt! We hebben je betalingsaanvraag ontvangen. Je betaling wordt gecontroleerd. Plaats geen nieuwe bestelling.";
+const PAID_STATUS_MESSAGE = "Betaling gelukt. Je bestelling is bevestigd.";
+
+function paidCacheKey(orderNumber: string): string {
+  return `stripe_paid_order_${orderNumber.trim().toLowerCase()}`;
+}
+
+function isOrderMarkedPaid(orderNumber: string): boolean {
+  const normalizedOrderNumber = orderNumber.trim();
+  if (normalizedOrderNumber === "") {
+    return false;
+  }
+
+  try {
+    return window.sessionStorage.getItem(paidCacheKey(normalizedOrderNumber)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markOrderAsPaid(orderNumber: string): void {
+  const normalizedOrderNumber = orderNumber.trim();
+  if (normalizedOrderNumber === "") {
+    return;
+  }
+
+  try {
+    window.sessionStorage.setItem(paidCacheKey(normalizedOrderNumber), "1");
+  } catch {
+    // Ignore storage access issues
+  }
+}
+
+function getLastThankYouOrderNumber(): string {
+  try {
+    return (window.sessionStorage.getItem(LAST_THANK_YOU_ORDER_NUMBER_KEY) ?? "").trim();
+  } catch {
+    return "";
+  }
+}
+
+function rememberLastThankYouOrderNumber(orderNumber: string): void {
+  const normalizedOrderNumber = orderNumber.trim();
+  if (normalizedOrderNumber === "") {
+    return;
+  }
+
+  try {
+    window.sessionStorage.setItem(LAST_THANK_YOU_ORDER_NUMBER_KEY, normalizedOrderNumber);
+  } catch {
+    // Ignore storage access issues
+  }
+}
 
 function normalizePaymentStatus(value: string): PaymentUiStatus {
   const status = value.trim().toLowerCase();
@@ -35,24 +93,61 @@ function normalizePaymentStatus(value: string): PaymentUiStatus {
 function ThankYouPage() {
   const location = useLocation();
   const state = (location.state as ThankYouLocationState | null) ?? null;
-  const queryParams = new URLSearchParams(location.search);
-  const queryOrderNumber = queryParams.get("order") ?? "";
-  const queryCheckoutSessionId = queryParams.get("checkout_session_id") ?? "";
-  const paymentState = (queryParams.get("payment") ?? "").toLowerCase();
   const stateOrderNumber = typeof state?.orderNumber === "string" ? state.orderNumber : "";
-  const orderNumber = stateOrderNumber || queryOrderNumber;
-  const hasStripeReturnContext = paymentState === "success" || queryCheckoutSessionId !== "" || queryOrderNumber !== "";
-  const [paymentVerificationStatus, setPaymentVerificationStatus] = useState<PaymentUiStatus>("pending");
-  const [paymentStatusMessage, setPaymentStatusMessage] = useState<string>(PENDING_STATUS_MESSAGE);
+  const stripeReturnContextRef = useRef<StripeReturnContext | null>(null);
+
+  if (stripeReturnContextRef.current === null) {
+    const queryParams = new URLSearchParams(location.search);
+    const queryOrderNumber = (queryParams.get("order") ?? "").trim();
+    const queryCheckoutSessionId = (queryParams.get("checkout_session_id") ?? "").trim();
+    const paymentState = (queryParams.get("payment") ?? "").toLowerCase().trim();
+    const queryShopId = (queryParams.get("shop_id") ?? "").trim();
+    const cachedOrderNumber = getLastThankYouOrderNumber();
+    const resolvedOrderNumber = stateOrderNumber || queryOrderNumber || cachedOrderNumber;
+
+    if (resolvedOrderNumber !== "") {
+      rememberLastThankYouOrderNumber(resolvedOrderNumber);
+    }
+
+    stripeReturnContextRef.current = {
+      orderNumber: resolvedOrderNumber,
+      checkoutSessionId: queryCheckoutSessionId,
+      shopId: queryShopId,
+      hasStripeQueryParams:
+        paymentState === "success" || queryCheckoutSessionId !== "" || queryOrderNumber !== "",
+    };
+  }
+
+  const stripeReturnContext = stripeReturnContextRef.current as StripeReturnContext;
+  const orderNumber = stripeReturnContext.orderNumber;
+  const isPaidFromCache = isOrderMarkedPaid(orderNumber);
+  const hasStripeQueryParams = stripeReturnContext.hasStripeQueryParams;
+  const hasStripeReturnContext =
+    !isPaidFromCache && hasStripeQueryParams;
+  const [paymentVerificationStatus, setPaymentVerificationStatus] = useState<PaymentUiStatus>(
+    isPaidFromCache ? "paid" : "pending"
+  );
+  const [paymentStatusMessage, setPaymentStatusMessage] = useState<string>(
+    isPaidFromCache ? PAID_STATUS_MESSAGE : PENDING_STATUS_MESSAGE
+  );
   const [isPollingStatus, setIsPollingStatus] = useState<boolean>(false);
 
   useEffect(() => {
-    try {
-      window.sessionStorage.removeItem(STRIPE_RETURN_RESET_FLAG);
-    } catch {
-      // Ignore storage access issues
+    if (!hasStripeQueryParams) {
+      return;
     }
-  }, []);
+
+    const cleanQuery = new URLSearchParams();
+    if (stripeReturnContext.shopId !== "") {
+      cleanQuery.set("shop_id", stripeReturnContext.shopId);
+    }
+
+    const cleanUrl = cleanQuery.toString() !== ""
+      ? `${location.pathname}?${cleanQuery.toString()}`
+      : location.pathname;
+
+    window.history.replaceState(window.history.state, "", cleanUrl);
+  }, [hasStripeQueryParams, stripeReturnContext.shopId, location.pathname]);
 
   useEffect(() => {
     if (!hasStripeReturnContext || orderNumber === "") {
@@ -75,7 +170,7 @@ function ThankYouPage() {
       try {
         const response = await APIClient.getOrderPaymentStatus(
           orderNumber,
-          queryCheckoutSessionId || undefined,
+          stripeReturnContext.checkoutSessionId || undefined,
           activeRequestController.signal
         );
 
@@ -85,20 +180,30 @@ function ThankYouPage() {
 
         const nextStatus = normalizePaymentStatus(String(response?.data?.status ?? ""));
         const nextMessage =
-          typeof response?.data?.message === "string" && response.data.message.trim() !== ""
-            ? response.data.message
-            : nextStatus === "paid"
-              ? "Payment successful. Your order is confirmed."
-              : nextStatus === "failed"
-                ? "Payment failed. Please try again."
-                : nextStatus === "cancelled" || nextStatus === "expired"
-                  ? "Payment cancelled or expired."
-                  : PENDING_STATUS_MESSAGE;
+          nextStatus === "paid"
+            ? PAID_STATUS_MESSAGE
+            : nextStatus === "failed"
+              ? "Betaling mislukt. Probeer opnieuw."
+              : nextStatus === "cancelled" || nextStatus === "expired"
+                ? "Betaling geannuleerd of verlopen."
+                : PENDING_STATUS_MESSAGE;
 
         setPaymentVerificationStatus(nextStatus);
         setPaymentStatusMessage(nextMessage);
 
-        if (nextStatus === "paid" || nextStatus === "failed" || nextStatus === "cancelled" || nextStatus === "expired") {
+        if (nextStatus === "pending") {
+          try {
+            await APIClient.fallbackVerifyOrderPayment(
+              orderNumber,
+              activeRequestController.signal
+            );
+          } catch {
+            // Keep polling and wait for webhook/fallback to settle.
+          }
+        } else {
+          if (nextStatus === "paid") {
+            markOrderAsPaid(orderNumber);
+          }
           return;
         }
       } catch {
@@ -126,7 +231,8 @@ function ThankYouPage() {
       }
       activeRequestController?.abort();
     };
-  }, [hasStripeReturnContext, orderNumber, queryCheckoutSessionId]);
+  }, [hasStripeReturnContext, orderNumber, stripeReturnContext.checkoutSessionId]);
+
   const shopData = (ShopHomeData ?? {}) as {
     name?: string;
     hero_banner?: string;
@@ -146,13 +252,13 @@ function ThankYouPage() {
       : `Je bestelling is ontvangen bij ${shopName}.`;
   const orderStatusTitle =
     paymentVerificationStatus === "paid"
-      ? "Payment successful"
+      ? "Betaling gelukt"
       : paymentVerificationStatus === "failed"
-        ? "Payment failed"
+        ? "Betaling mislukt"
         : paymentVerificationStatus === "cancelled" || paymentVerificationStatus === "expired"
-          ? "Payment cancelled or expired"
+          ? "Betaling geannuleerd of verlopen"
           : hasStripeReturnContext
-            ? "Payment verification in progress"
+            ? "Betaling wordt gecontroleerd"
             : "Je bestelling is bevestigd";
   const isStripeReturnFlow = hasStripeReturnContext;
   const isPendingVerification = isStripeReturnFlow && paymentVerificationStatus === "pending";
@@ -165,7 +271,7 @@ function ThankYouPage() {
 
   return (
     <main className="min-h-screen bg-background">
-       <section className="relative min-h-[35vh] flex items-center overflow-hidden">
+      <section className="relative min-h-[35vh] flex items-center overflow-hidden">
         <div className="absolute inset-0">
           <img src={heroBanner} alt={shopName} className="w-full h-full object-cover" loading="lazy" />
           <div className="absolute inset-0 bg-foreground/60" />
@@ -249,7 +355,6 @@ function ThankYouPage() {
               >
                 Verder winkelen
               </Link>
-              
             </div>
           </div>
         </div>
