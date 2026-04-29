@@ -729,7 +729,7 @@ const OrderCheckoutForm = ({
     const shopId = (query.get("shop_id") ?? "").trim();
 
     const hasStripeReturnContext =
-      orderNumber !== "" && (paymentState === "success" || checkoutSessionId !== "");
+      orderNumber !== "" && paymentState === "success" && checkoutSessionId !== "";
 
     if (!hasStripeReturnContext) {
       return;
@@ -754,7 +754,7 @@ const OrderCheckoutForm = ({
       try {
         const response = await APIClient.getOrderPaymentStatus(
           orderNumber,
-          checkoutSessionId || undefined,
+          checkoutSessionId,
           activeRequestController.signal
         );
 
@@ -784,26 +784,19 @@ const OrderCheckoutForm = ({
 
           const thankYouQuery = new URLSearchParams();
           thankYouQuery.set("order", orderNumber);
+          thankYouQuery.set("checkout_session_id", checkoutSessionId);
           if (shopId !== "") {
             thankYouQuery.set("shop_id", shopId);
           }
 
           navigate(`/thank-you?${thankYouQuery.toString()}`, {
-            // replace: true,
+            replace: true,
             state: { orderNumber },
           });
           return;
         }
 
         if (status === "failed" || status === "cancelled" || status === "expired") {
-          if (status === "cancelled" || status === "expired") {
-            try {
-              await APIClient.cancelStripePayment(orderNumber, activeRequestController.signal);
-            } catch {
-              // Best-effort cancellation sync; keep existing UI behavior if this fails.
-            }
-          }
-
           setIsVerifyingStripeReturn(false);
           setFormError(message);
           return;
@@ -811,7 +804,11 @@ const OrderCheckoutForm = ({
 
         if (status === "pending") {
           try {
-            await APIClient.fallbackVerifyOrderPayment(orderNumber, activeRequestController.signal);
+            await APIClient.fallbackVerifyOrderPayment(
+              orderNumber,
+              checkoutSessionId,
+              activeRequestController.signal
+            );
           } catch {
             // Ignore fallback errors and continue polling until webhook/fallback settles.
           }

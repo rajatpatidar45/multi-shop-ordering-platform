@@ -13,9 +13,7 @@ Route::middleware(['XssSanitizer','resolve.shop'])->group(function () {
     Route::post('/order',[OrderController::class,'indexAction'])->middleware('throttle:order-submit');
     Route::post('/stripe/checkout', [ApiPaymentController::class, 'verify'])->middleware('throttle:stripe-verify-checkout');
     Route::get('/stripe/success/{order}', [ApiPaymentController::class, 'successAction'])->middleware('throttle:stripe-verify-checkout');
-    Route::get('/stripe/cancel/{order}', [ApiPaymentController::class, 'cancelAction'])->name('stripe.payment.cancel');
-    Route::get('/stripe/cancel-status/{order}', [ApiPaymentController::class, 'cancelStatusAction'])->middleware('throttle:stripe-verify-checkout');
-    Route::get('/payment/cancel/{order}', [ApiPaymentController::class, 'cancelAction'])->name('payment.cancel');
-    Route::post('/stripe/fallback-verify/{order}', [ApiPaymentController::class, 'fallbackVerifyAction'])->middleware('throttle:stripe-verify-checkout');
+    Route::get('/stripe/cancel/{order}', [ApiPaymentController::class, 'cancelAction'])->name('stripe.payment.cancel')->middleware('signed:relative');
+    Route::post('/stripe/fallback-verify/{order}', [ApiPaymentController::class, 'fallbackVerifyAction'])->middleware('throttle:stripe-fallback-verify');
     Route::get('/legal-page',[LegalPageController::class,'showAction']);
 });

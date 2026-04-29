@@ -91,15 +91,13 @@ const APIClient = {
 
     getOrderPaymentStatus: async (
         orderNumber: string,
-        checkoutSessionId?: string,
+        checkoutSessionId: string,
         signal?: AbortSignal
     ) => {
         try {
             const encodedOrderNumber = encodeURIComponent(orderNumber);
             const params = new URLSearchParams();
-            if (checkoutSessionId) {
-                params.set("checkout_session_id", checkoutSessionId);
-            }
+            params.set("checkout_session_id", checkoutSessionId);
 
             const query = params.toString();
             const url = `${API_BASE_URL}/stripe/success/${encodedOrderNumber}${query ? `?${query}` : ""}`;
@@ -117,35 +115,17 @@ const APIClient = {
         }
     },
 
-    cancelStripePayment: async (
-        orderNumber: string,
-        signal?: AbortSignal
-    ) => {
-        try {
-            const encodedOrderNumber = encodeURIComponent(orderNumber);
-            const url = `${API_BASE_URL}/stripe/cancel-status/${encodedOrderNumber}`;
-
-            const response = await axiosInstance.get(url, {
-                headers: API_HEADER,
-                signal,
-            });
-            return response.data;
-        } catch (error) {
-            if (!isRequestCanceled(error)) {
-                console.error('Error cancelling Stripe payment:', error);
-            }
-            throw error;
-        }
-    },
-
     fallbackVerifyOrderPayment: async (
         orderNumber: string,
+        checkoutSessionId: string,
         signal?: AbortSignal
     ) => {
         try {
             const encodedOrderNumber = encodeURIComponent(orderNumber);
             const url = `${API_BASE_URL}/stripe/fallback-verify/${encodedOrderNumber}`;
-            const response = await axiosInstance.post(url, {}, {
+            const response = await axiosInstance.post(url, {
+                checkout_session_id: checkoutSessionId,
+            }, {
                 headers: API_HEADER,
                 signal,
             });

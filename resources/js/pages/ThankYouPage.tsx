@@ -114,7 +114,7 @@ function ThankYouPage() {
       checkoutSessionId: queryCheckoutSessionId,
       shopId: queryShopId,
       hasStripeQueryParams:
-        paymentState === "success" || queryCheckoutSessionId !== "" || queryOrderNumber !== "",
+        paymentState === "success" && queryOrderNumber !== "" && queryCheckoutSessionId !== "",
     };
   }
 
@@ -170,7 +170,7 @@ function ThankYouPage() {
       try {
         const response = await APIClient.getOrderPaymentStatus(
           orderNumber,
-          stripeReturnContext.checkoutSessionId || undefined,
+          stripeReturnContext.checkoutSessionId,
           activeRequestController.signal
         );
 
@@ -195,6 +195,7 @@ function ThankYouPage() {
           try {
             await APIClient.fallbackVerifyOrderPayment(
               orderNumber,
+              stripeReturnContext.checkoutSessionId,
               activeRequestController.signal
             );
           } catch {

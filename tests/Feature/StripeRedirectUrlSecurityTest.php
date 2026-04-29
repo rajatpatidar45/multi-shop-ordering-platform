@@ -27,7 +27,7 @@ class StripeRedirectUrlSecurityTest extends TestCase
         config(['app.url' => 'https://platform.example']);
     }
 
-    public function test_untrusted_success_url_falls_back_to_default_and_cancel_url_ignores_client_input(): void
+    public function test_untrusted_success_url_falls_back_to_default_and_cancel_url_uses_signed_cancel_handler(): void
     {
         [$shop, $product] = $this->createStripeCatalog('secure-shop-a.example');
 
@@ -60,18 +60,29 @@ class StripeRedirectUrlSecurityTest extends TestCase
         $orderNumber = (string) ($response['order_number'] ?? '');
         $this->assertNotSame('', $orderNumber);
 
-        $expectedSuccessUrl = 'https://platform.example/?payment=success&order=' . urlencode($orderNumber);
-        $expectedCancelUrl = 'https://platform.example/?payment=cancel&order=' . urlencode($orderNumber);
+        $expectedSuccessUrl = 'https://platform.example/?payment=success&order=' . urlencode($orderNumber) . '&checkout_session_id={CHECKOUT_SESSION_ID}';
 
-        Http::assertSent(function (Request $request) use ($expectedSuccessUrl, $expectedCancelUrl): bool {
+        Http::assertSent(function (Request $request) use ($expectedSuccessUrl, $orderNumber): bool {
             if ($request->url() !== 'https://api.stripe.com/v1/checkout/sessions') {
                 return false;
             }
 
             $payload = $request->data();
+            $cancelUrl = (string) ($payload['cancel_url'] ?? '');
+            $cancelParts = parse_url($cancelUrl);
+            if ($cancelParts === false) {
+                return false;
+            }
+
+            parse_str((string) ($cancelParts['query'] ?? ''), $cancelQuery);
 
             return ($payload['success_url'] ?? null) === $expectedSuccessUrl
-                && ($payload['cancel_url'] ?? null) === $expectedCancelUrl;
+                && strtolower((string) ($cancelParts['host'] ?? '')) === 'platform.example'
+                && (string) ($cancelParts['path'] ?? '') === '/api/stripe/cancel/' . urlencode($orderNumber)
+                && ($cancelQuery['payment'] ?? null) === 'cancel'
+                && isset($cancelQuery['expires'], $cancelQuery['signature'])
+                && (string) $cancelQuery['expires'] !== ''
+                && (string) $cancelQuery['signature'] !== '';
         });
     }
 
@@ -128,7 +139,8 @@ class StripeRedirectUrlSecurityTest extends TestCase
                 && ($successQuery['source'] ?? null) === 'checkout'
                 && ($successQuery['payment'] ?? null) === 'success'
                 && ($successQuery['order'] ?? null) === $orderNumber
-                && str_starts_with($cancelUrl, 'https://platform.example/?payment=cancel&order=');
+                && ($successQuery['checkout_session_id'] ?? null) === '{CHECKOUT_SESSION_ID}'
+                && str_starts_with($cancelUrl, 'https://platform.example/api/stripe/cancel/' . urlencode($orderNumber));
         });
     }
 

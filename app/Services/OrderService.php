@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -1301,6 +1302,7 @@ class OrderService
         }
 
         $baseUrl = rtrim((string) config('app.url'), '/');
+        $checkoutExpiresAt = $this->stripeCheckoutExpiresAt($shop);
         $defaultSuccessUrl = $baseUrl . '/?payment=success&order=' . urlencode((string) $order->order_number);
         $defaultCancelUrl = $baseUrl . '/?payment=cancel&order=' . urlencode((string) $order->order_number);
 
@@ -1326,12 +1328,18 @@ class OrderService
             }
         }
 
-        $cancelHandlerUrl = rtrim($cancelHandlerOrigin, '/') . '/api/stripe/cancel/' . urlencode((string) $order->id);
         $cancelHandlerQuery = [];
         parse_str((string) (parse_url($resolvedCancelUrl, PHP_URL_QUERY) ?? ''), $cancelHandlerQuery);
-        if ($cancelHandlerQuery !== []) {
-            $cancelHandlerUrl .= '?' . http_build_query($cancelHandlerQuery);
+        if (! isset($cancelHandlerQuery['payment']) || trim((string) $cancelHandlerQuery['payment']) === '') {
+            $cancelHandlerQuery['payment'] = 'cancel';
         }
+        $cancelHandlerPath = URL::temporarySignedRoute(
+            'stripe.payment.cancel',
+            Carbon::createFromTimestamp($checkoutExpiresAt),
+            array_merge(['order' => (string) $order->order_number], $cancelHandlerQuery),
+            false
+        );
+        $cancelUrl = rtrim($cancelHandlerOrigin, '/') . $cancelHandlerPath;
 
         $successUrl = $this->prepareStripeRedirectUrl(
             $resolvedSuccessUrl,
@@ -1339,17 +1347,12 @@ class OrderService
             $order->order_number,
             true
         );
-        $cancelUrl = $this->prepareStripeRedirectUrl(
-            $cancelHandlerUrl,
-            'cancel',
-            $order->order_number
-        );
 
         $checkoutPayload = [
             'mode' => 'payment',
             'success_url' => $successUrl,
             'cancel_url' => $cancelUrl,
-            'expires_at' => $this->stripeCheckoutExpiresAt($shop),
+            'expires_at' => $checkoutExpiresAt,
             'customer_email' => (string) $order->customer_email,
             'line_items[0][price_data][currency]' => 'eur',
             'line_items[0][price_data][product_data][name]' => 'Order ' . $order->order_number,
