@@ -782,6 +782,14 @@ const OrderCheckoutForm = ({
         }
 
         if (status === "failed" || status === "cancelled" || status === "expired") {
+          if (status === "cancelled" || status === "expired") {
+            try {
+              await APIClient.cancelStripePayment(orderNumber, activeRequestController.signal);
+            } catch {
+              // Best-effort cancellation sync; keep existing UI behavior if this fails.
+            }
+          }
+
           setIsVerifyingStripeReturn(false);
           setFormError(message);
           return;

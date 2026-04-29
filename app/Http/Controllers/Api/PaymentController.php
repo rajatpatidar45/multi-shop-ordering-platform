@@ -14,7 +14,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use RuntimeException;
@@ -314,54 +313,25 @@ class PaymentController extends Controller
             return $this->errorResponse('Stripe is not configured for this shop.', null, Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        $response = Http::withToken($stripeSecretKey)
-            ->timeout(20)
-            ->get('https://api.stripe.com/v1/checkout/sessions/' . urlencode($checkoutSessionId));
-
-        if (! $response->successful()) {
-            $stripeMessage = (string) data_get($response->json(), 'error.message', '');
-
-            return $this->errorResponse(
-                $stripeMessage !== '' ? 'Stripe request failed: ' . $stripeMessage : 'Unable to fetch Stripe checkout session.',
-                null,
-                Response::HTTP_UNPROCESSABLE_ENTITY
+        try {
+            $this->orderService->verifyStripeCheckoutSessionByOrderNumber(
+                $shop,
+                (string) $resolvedOrder->order_number,
+                $checkoutSessionId
             );
+        } catch (NotFoundHttpException $exception) {
+            return $this->errorResponse($exception->getMessage(), null, Response::HTTP_NOT_FOUND);
+        } catch (RuntimeException $exception) {
+            return $this->errorResponse($exception->getMessage(), null, Response::HTTP_UNPROCESSABLE_ENTITY);
+        } catch (\Throwable $exception) {
+            Log::error('Fallback Stripe verification failed.', [
+                'shop_id' => $shop->id,
+                'order_number' => $resolvedOrder->order_number,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return $this->errorResponse('Unable to verify Stripe checkout session.', null, Response::HTTP_INTERNAL_SERVER_ERROR);
         }
-
-        $session = $response->json();
-        if (! is_array($session)) {
-            return $this->errorResponse('Invalid Stripe checkout session response.', null, Response::HTTP_UNPROCESSABLE_ENTITY);
-        }
-
-        $stripePaymentStatus = PaymentStatus::normalize((string) data_get($session, 'payment_status', ''));
-        $stripeSessionStatus = strtolower((string) data_get($session, 'status', ''));
-
-        $resolvedOrder->refresh();
-        if (PaymentStatus::isPaid((string) $resolvedOrder->payment_status)) {
-            return $this->successResponse([
-                'payment_status' => PaymentStatus::PAID->value,
-            ], Response::HTTP_OK, 'Payment already verified.');
-        }
-
-        $updates = [
-            'payment_response' => $session,
-        ];
-        Log::channel('order')->info('Fallback verifying Stripe checkout session.', [
-            'shop_id' => $shop->id,
-            'order_number' => $resolvedOrder->order_number,
-            'stripe_payment_status' => $stripePaymentStatus,
-            'stripe_session_status' => $stripeSessionStatus,
-        ]);
-        if ($stripePaymentStatus === PaymentStatus::PAID->value) {
-            $updates['payment_status'] = PaymentStatus::PAID->value;
-            $updates['status'] = OrderStatus::CONFIRMED->value;
-            $updates['paid_at'] = $resolvedOrder->paid_at ?: now();
-        } elseif ($stripeSessionStatus === 'expired') {
-            $updates['payment_status'] = PaymentStatus::EXPIRED->value;
-            $updates['status'] = OrderStatus::CANCELLED->value;
-        }
-
-        $resolvedOrder->update($updates);
 
         return $this->successResponse([
             'payment_status' => (string) $resolvedOrder->fresh()->payment_status,
@@ -458,6 +428,41 @@ class PaymentController extends Controller
         }
     }
 
+    public function cancelStatusAction(Request $request, string $order): JsonResponse
+    {
+        /** @var Shop|null $shop */
+        $shop = $request->attributes->get('shop');
+        if (! $shop) {
+            return $this->errorResponse('Order not found.', null, Response::HTTP_NOT_FOUND);
+        }
+
+        $resolvedOrder = $this->resolveOrderInShop($shop, $order);
+        if (! $resolvedOrder) {
+            return $this->errorResponse('Order not found.', null, Response::HTTP_NOT_FOUND);
+        }
+
+        $checkoutSessionId = trim((string) $resolvedOrder->payment_reference);
+        if ($checkoutSessionId === '') {
+            return $this->errorResponse('Missing Stripe checkout session reference.', null, Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        try {
+            $data = $this->orderService->markStripeOrderCancelled($shop, $checkoutSessionId);
+        } catch (RuntimeException $exception) {
+            return $this->errorResponse($exception->getMessage(), null, Response::HTTP_UNPROCESSABLE_ENTITY);
+        } catch (\Throwable $exception) {
+            Log::error('Error cancelling Stripe payment: ' . $exception->getMessage(), [
+                'exception' => $exception,
+                'shop_id' => $shop->id,
+                'order_number' => (string) $resolvedOrder->order_number,
+            ]);
+
+            return $this->errorResponse('Unable to cancel Stripe payment.', null, Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+
+        return $this->successResponse($data, Response::HTTP_OK, 'Stripe payment cancellation processed.');
+    }
+
     public function cancelAction(Request $request, Order $order)
     {
         $shop = $request->attributes->get('shop');
@@ -488,6 +493,25 @@ class PaymentController extends Controller
         }
 
         return redirect($cancelRedirectUrl);
+    }
+
+    private function resolveOrderInShop(Shop $shop, string $order): ?Order
+    {
+        $normalizedOrder = trim($order);
+        if ($normalizedOrder === '') {
+            return null;
+        }
+
+        return Order::query()
+            ->where('shop_id', $shop->id)
+            ->where(function ($query) use ($normalizedOrder) {
+                $query->where('order_number', $normalizedOrder);
+
+                if (ctype_digit($normalizedOrder)) {
+                    $query->orWhere('id', (int) $normalizedOrder);
+                }
+            })
+            ->first();
     }
 
 }

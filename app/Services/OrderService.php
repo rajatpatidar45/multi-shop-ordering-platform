@@ -412,6 +412,7 @@ class OrderService
         $order = $this->resolveOrderFromStripeSession($shop, $session);
         $this->assertStripeSessionMatchesOrder($order, $session);
 
+        $previousStatus = strtolower((string) $order->status);
         $wasPaidBefore = PaymentStatus::isPaid((string) $order->payment_status);
         $stripePaymentStatus = PaymentStatus::normalize((string) data_get($session, 'payment_status', ''));
         $stripeSessionStatus = strtolower((string) data_get($session, 'status', ''));
@@ -427,11 +428,14 @@ class OrderService
             $normalizedPaymentStatus = PaymentStatus::PAID->value;
         }
 
+        $nextStatus = $this->resolveNextOrderStatusForStripePayment($previousStatus, $normalizedPaymentStatus);
+
         $paidAt = $normalizedPaymentStatus === PaymentStatus::PAID->value
             ? ($order->paid_at ?: Carbon::now())
             : null;
 
         $order->update([
+            'status' => $nextStatus,
             'payment_provider' => 'stripe',
             'payment_status' => $normalizedPaymentStatus,
             'payment_reference' => $checkoutSessionId,
@@ -655,13 +659,7 @@ class OrderService
             return true;
         }
 
-        $nextStatus = $previousStatus;
-        if (in_array($normalizedPaymentStatus, [PaymentStatus::FAILED->value, PaymentStatus::EXPIRED->value], true)) {
-            $candidateStatus = OrderStatus::CANCELLED->value;
-            if (OrderStatus::canTransition($previousStatus, $candidateStatus)) {
-                $nextStatus = $candidateStatus;
-            }
-        }
+        $nextStatus = $this->resolveNextOrderStatusForStripePayment($previousStatus, $normalizedPaymentStatus);
 
         $order->update([
             'status' => $nextStatus,
@@ -839,6 +837,29 @@ class OrderService
             ]);
             throw new RuntimeException('Er is een serverfout opgetreden. Probeer het later opnieuw.');
         }
+    }
+
+    private function resolveNextOrderStatusForStripePayment(string $currentOrderStatus, string $normalizedPaymentStatus): string
+    {
+        $currentStatus = strtolower(trim($currentOrderStatus));
+
+        if ($normalizedPaymentStatus === PaymentStatus::PAID->value) {
+            $candidateStatus = OrderStatus::CONFIRMED->value;
+
+            return OrderStatus::canTransition($currentStatus, $candidateStatus)
+                ? $candidateStatus
+                : $currentStatus;
+        }
+
+        if (in_array($normalizedPaymentStatus, [PaymentStatus::FAILED->value, PaymentStatus::EXPIRED->value], true)) {
+            $candidateStatus = OrderStatus::CANCELLED->value;
+
+            return OrderStatus::canTransition($currentStatus, $candidateStatus)
+                ? $candidateStatus
+                : $currentStatus;
+        }
+
+        return $currentStatus;
     }
 
     private function resolveProduct(int $shopId, string|int $encryptedProductId): Product
@@ -1305,7 +1326,7 @@ class OrderService
             }
         }
 
-        $cancelHandlerUrl = rtrim($cancelHandlerOrigin, '/') . '/api/payment/cancel/' . urlencode((string) $order->id);
+        $cancelHandlerUrl = rtrim($cancelHandlerOrigin, '/') . '/api/stripe/cancel/' . urlencode((string) $order->id);
         $cancelHandlerQuery = [];
         parse_str((string) (parse_url($resolvedCancelUrl, PHP_URL_QUERY) ?? ''), $cancelHandlerQuery);
         if ($cancelHandlerQuery !== []) {

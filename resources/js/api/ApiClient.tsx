@@ -117,6 +117,27 @@ const APIClient = {
         }
     },
 
+    cancelStripePayment: async (
+        orderNumber: string,
+        signal?: AbortSignal
+    ) => {
+        try {
+            const encodedOrderNumber = encodeURIComponent(orderNumber);
+            const url = `${API_BASE_URL}/stripe/cancel-status/${encodedOrderNumber}`;
+
+            const response = await axiosInstance.get(url, {
+                headers: API_HEADER,
+                signal,
+            });
+            return response.data;
+        } catch (error) {
+            if (!isRequestCanceled(error)) {
+                console.error('Error cancelling Stripe payment:', error);
+            }
+            throw error;
+        }
+    },
+
     fallbackVerifyOrderPayment: async (
         orderNumber: string,
         signal?: AbortSignal
