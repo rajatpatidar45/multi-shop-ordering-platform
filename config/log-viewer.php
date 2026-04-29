@@ -120,9 +120,6 @@ return [
     */
 
     'api_middleware' => [
-        'web',
-        'auth',
-        '2fa',
         AuthorizeLogViewer::class,
     ],
 
