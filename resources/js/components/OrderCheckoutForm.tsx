@@ -99,6 +99,7 @@ const PAYMENT_MODE_STRIPE = "stripe";
 const PAYMENT_MODE_NOT_AVAILABLE_MESSAGE = "Betaalmethode niet beschikbaar. Vernieuw de pagina en probeer opnieuw.";
 const ORDER_RATE_LIMIT_MESSAGE = "Je verstuurt te veel aanvragen. Wacht even en probeer opnieuw.";
 const STRIPE_RETURN_RESET_FLAG = "stripe_checkout_return_reset_required";
+const LAST_THANK_YOU_ORDER_NUMBER_KEY = "stripe_last_thank_you_order_number";
 const STRIPE_RETURN_POLL_INTERVAL_MS = 4000;
 const STRIPE_RETURN_PENDING_MESSAGE =
   "Betalingsstatus wordt gecontroleerd. Plaats geen nieuwe bestelling.";
@@ -278,6 +279,19 @@ function consumeStripeReturnResetFlag() {
     return shouldReset;
   } catch {
     return false;
+  }
+}
+
+function rememberLastThankYouOrderNumber(orderNumber: string) {
+  const normalizedOrderNumber = orderNumber.trim();
+  if (normalizedOrderNumber === "") {
+    return;
+  }
+
+  try {
+    window.sessionStorage.setItem(LAST_THANK_YOU_ORDER_NUMBER_KEY, normalizedOrderNumber);
+  } catch {
+    // Ignore storage access issues (privacy mode / storage blocked)
   }
 }
 
@@ -1328,6 +1342,9 @@ const OrderCheckoutForm = ({
         typeof data?.order_number === "string" && data.order_number.trim() !== ""
           ? data.order_number
           : null;
+      if (orderNumber) {
+        rememberLastThankYouOrderNumber(orderNumber);
+      }
       const paymentRequired = Boolean(data?.payment_required);
       const checkoutUrl =
         typeof data?.checkout_url === "string" && data.checkout_url.trim() !== ""
