@@ -116,9 +116,8 @@ class AppServiceProvider extends ServiceProvider
             $shopId = (string) data_get($request->attributes->get('shop'), 'id', 'unknown');
             $ip = (string) $request->ip();
             $orderNumber = strtolower(trim((string) $request->route('order', 'unknown')));
-            $checkoutSessionId = strtolower(trim((string) $request->input('checkout_session_id', 'unknown')));
 
-            return Limit::perMinute(6)->by('stripe:fallback:verify:' . $shopId . '|' . $ip . '|' . $orderNumber . '|' . $checkoutSessionId);
+            return Limit::perMinute(6)->by('stripe:fallback:verify:' . $shopId . '|' . $ip . '|' . $orderNumber);
         });
 
         RateLimiter::for('shop-access-verify', function (Request $request) {
