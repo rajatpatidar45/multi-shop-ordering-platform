@@ -275,6 +275,10 @@ function buildCalendarCells(monthDate: Date) {
   });
 }
 
+function getMonthStartDate(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
 type OrderCartItemCardProps = {
   item: CartItem;
   itemIndex: number;
@@ -603,24 +607,15 @@ const OrderCheckoutForm = ({
   const navigate = useNavigate();
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [calendarPlacement, setCalendarPlacement] = useState<"top" | "bottom">("bottom");
-  const [calendarMonth, setCalendarMonth] = useState(() => {
-    const startDate = selectedPickupDate ?? minimumPickupDate;
-    return new Date(startDate.getFullYear(), startDate.getMonth(), 1);
-  });
+  const [calendarMonth, setCalendarMonth] = useState(() => getMonthStartDate(todayDate));
 
   // Rent date calendar states
   const [isRentStartDatePickerOpen, setIsRentStartDatePickerOpen] = useState(false);
   const [isRentEndDatePickerOpen, setIsRentEndDatePickerOpen] = useState(false);
   const [rentStartCalendarPlacement, setRentStartCalendarPlacement] = useState<"top" | "bottom">("bottom");
   const [rentEndCalendarPlacement, setRentEndCalendarPlacement] = useState<"top" | "bottom">("bottom");
-  const [rentStartCalendarMonth, setRentStartCalendarMonth] = useState(() => {
-    const startDate = orderFormData.rentStartDate ? new Date(orderFormData.rentStartDate) : minimumRentDate;
-    return new Date(startDate.getFullYear(), startDate.getMonth(), 1);
-  });
-  const [rentEndCalendarMonth, setRentEndCalendarMonth] = useState(() => {
-    const startDate = orderFormData.rentEndDate ? new Date(orderFormData.rentEndDate) : minimumRentDate;
-    return new Date(startDate.getFullYear(), startDate.getMonth(), 1);
-  });
+  const [rentStartCalendarMonth, setRentStartCalendarMonth] = useState(() => getMonthStartDate(todayDate));
+  const [rentEndCalendarMonth, setRentEndCalendarMonth] = useState(() => getMonthStartDate(todayDate));
   const [isTimeSelectOpen, setIsTimeSelectOpen] = useState(false);
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<OrderFormFieldErrors>({});
@@ -661,7 +656,7 @@ const OrderCheckoutForm = ({
       return;
     }
 
-    setCalendarMonth(new Date(selectedPickupDate.getFullYear(), selectedPickupDate.getMonth(), 1));
+    setCalendarMonth(getMonthStartDate(selectedPickupDate));
   }, [selectedPickupDate]);
 
   useEffect(() => {
@@ -941,6 +936,9 @@ const OrderCheckoutForm = ({
       return;
     }
 
+    // Always start from the current month when reopening.
+    setCalendarMonth(getMonthStartDate(todayDate));
+
     const containerRect = datePickerRef.current?.getBoundingClientRect();
     if (!containerRect) {
       setCalendarPlacement("bottom");
@@ -964,6 +962,8 @@ const OrderCheckoutForm = ({
       setIsRentStartDatePickerOpen(false);
       return;
     }
+
+    setRentStartCalendarMonth(getMonthStartDate(todayDate));
 
     const containerRect = rentStartDatePickerRef.current?.getBoundingClientRect();
     if (!containerRect) {
@@ -991,6 +991,8 @@ const OrderCheckoutForm = ({
       return;
     }
 
+    setRentEndCalendarMonth(getMonthStartDate(todayDate));
+
     const containerRect = rentEndDatePickerRef.current?.getBoundingClientRect();
     if (!containerRect) {
       setRentEndCalendarPlacement("bottom");
@@ -1017,7 +1019,7 @@ const OrderCheckoutForm = ({
     }
 
     handleFormFieldChange("pickupDate", toYmd(date));
-    setCalendarMonth(new Date(date.getFullYear(), date.getMonth(), 1));
+    setCalendarMonth(getMonthStartDate(date));
     setIsDatePickerOpen(false);
   };
 
