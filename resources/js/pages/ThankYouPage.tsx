@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import APIClient from "../api/ApiClient";
 import { ShopHomeData } from "../helper/Constant";
@@ -9,12 +9,6 @@ type ThankYouLocationState = {
 };
 
 type PaymentUiStatus = "pending" | "paid" | "failed" | "cancelled" | "expired";
-type StripeReturnContext = {
-  orderNumber: string;
-  checkoutSessionId: string;
-  shopId: string;
-  hasStripeQueryParams: boolean;
-};
 
 const POLL_INTERVAL_MS = 4000;
 const LAST_THANK_YOU_ORDER_NUMBER_KEY = "stripe_last_thank_you_order_number";
@@ -93,35 +87,16 @@ function normalizePaymentStatus(value: string): PaymentUiStatus {
 function ThankYouPage() {
   const location = useLocation();
   const state = (location.state as ThankYouLocationState | null) ?? null;
-  const stateOrderNumber = typeof state?.orderNumber === "string" ? state.orderNumber : "";
-  const stripeReturnContextRef = useRef<StripeReturnContext | null>(null);
-
-  if (stripeReturnContextRef.current === null) {
-    const queryParams = new URLSearchParams(location.search);
-    const queryOrderNumber = (queryParams.get("order") ?? "").trim();
-    const queryCheckoutSessionId = (queryParams.get("checkout_session_id") ?? "").trim();
-    const paymentState = (queryParams.get("payment") ?? "").toLowerCase().trim();
-    const queryShopId = (queryParams.get("shop_id") ?? "").trim();
-    const cachedOrderNumber = getLastThankYouOrderNumber();
-    const resolvedOrderNumber = stateOrderNumber || queryOrderNumber || cachedOrderNumber;
-
-    if (resolvedOrderNumber !== "") {
-      rememberLastThankYouOrderNumber(resolvedOrderNumber);
-    }
-
-    stripeReturnContextRef.current = {
-      orderNumber: resolvedOrderNumber,
-      checkoutSessionId: queryCheckoutSessionId,
-      shopId: queryShopId,
-      hasStripeQueryParams:
-        paymentState === "success" && queryOrderNumber !== "" && queryCheckoutSessionId !== "",
-    };
-  }
-
-  const stripeReturnContext = stripeReturnContextRef.current as StripeReturnContext;
-  const orderNumber = stripeReturnContext.orderNumber;
+  const stateOrderNumber = typeof state?.orderNumber === "string" ? state.orderNumber.trim() : "";
+  const queryParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const queryOrderNumber = (queryParams.get("order") ?? "").trim();
+  const queryCheckoutSessionId = (queryParams.get("checkout_session_id") ?? "").trim();
+  const paymentState = (queryParams.get("payment") ?? "").toLowerCase().trim();
+  const queryShopId = (queryParams.get("shop_id") ?? "").trim();
+  const cachedOrderNumber = getLastThankYouOrderNumber();
+  const orderNumber = queryOrderNumber || stateOrderNumber || cachedOrderNumber;
   const isPaidFromCache = isOrderMarkedPaid(orderNumber);
-  const hasStripeQueryParams = stripeReturnContext.hasStripeQueryParams;
+  const hasStripeQueryParams = paymentState === "success" && queryOrderNumber !== "" && queryCheckoutSessionId !== "";
   const hasStripeReturnContext =
     !isPaidFromCache && hasStripeQueryParams;
   const [paymentVerificationStatus, setPaymentVerificationStatus] = useState<PaymentUiStatus>(
@@ -133,13 +108,19 @@ function ThankYouPage() {
   const [isPollingStatus, setIsPollingStatus] = useState<boolean>(false);
 
   useEffect(() => {
+    if (orderNumber !== "") {
+      rememberLastThankYouOrderNumber(orderNumber);
+    }
+  }, [orderNumber]);
+
+  useEffect(() => {
     if (!hasStripeQueryParams) {
       return;
     }
 
     const cleanQuery = new URLSearchParams();
-    if (stripeReturnContext.shopId !== "") {
-      cleanQuery.set("shop_id", stripeReturnContext.shopId);
+    if (queryShopId !== "") {
+      cleanQuery.set("shop_id", queryShopId);
     }
 
     const cleanUrl = cleanQuery.toString() !== ""
@@ -147,7 +128,7 @@ function ThankYouPage() {
       : location.pathname;
 
     window.history.replaceState(window.history.state, "", cleanUrl);
-  }, [hasStripeQueryParams, stripeReturnContext.shopId, location.pathname]);
+  }, [hasStripeQueryParams, queryShopId, location.pathname]);
 
   useEffect(() => {
     if (!hasStripeReturnContext || orderNumber === "") {
@@ -170,7 +151,7 @@ function ThankYouPage() {
       try {
         const response = await APIClient.getOrderPaymentStatus(
           orderNumber,
-          stripeReturnContext.checkoutSessionId,
+          queryCheckoutSessionId,
           activeRequestController.signal
         );
 
@@ -195,7 +176,7 @@ function ThankYouPage() {
           try {
             await APIClient.fallbackVerifyOrderPayment(
               orderNumber,
-              stripeReturnContext.checkoutSessionId,
+              queryCheckoutSessionId,
               activeRequestController.signal
             );
           } catch {
@@ -232,7 +213,7 @@ function ThankYouPage() {
       }
       activeRequestController?.abort();
     };
-  }, [hasStripeReturnContext, orderNumber, stripeReturnContext.checkoutSessionId]);
+  }, [hasStripeReturnContext, orderNumber, queryCheckoutSessionId]);
 
   const shopData = (ShopHomeData ?? {}) as {
     name?: string;

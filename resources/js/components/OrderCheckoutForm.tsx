@@ -1335,10 +1335,19 @@ const OrderCheckoutForm = ({
       // console.log("Plaats bestelling met data:", payload);
       const response = await APIClient.orderApi(payload);
       const data = response?.data ?? {};
-      const orderNumber =
+      const topLevelOrderNumber =
+        typeof response?.order_number === "string" && response.order_number.trim() !== ""
+          ? response.order_number.trim()
+          : "";
+      const nestedOrderNumber =
         typeof data?.order_number === "string" && data.order_number.trim() !== ""
-          ? data.order_number
-          : null;
+          ? data.order_number.trim()
+          : "";
+      const deepNestedOrderNumber =
+        typeof response?.data?.order_number === "string" && response.data.order_number.trim() !== ""
+          ? response.data.order_number.trim()
+          : "";
+      const orderNumber = nestedOrderNumber || topLevelOrderNumber || deepNestedOrderNumber || null;
       if (orderNumber) {
         rememberLastThankYouOrderNumber(orderNumber);
       }
@@ -1361,7 +1370,10 @@ const OrderCheckoutForm = ({
       }
 
       keepButtonDisabled = true;
-      navigate("/thank-you", {
+      const thankYouPath = orderNumber
+        ? `/thank-you?order=${encodeURIComponent(orderNumber)}`
+        : "/thank-you";
+      navigate(thankYouPath, {
         state: {
           orderNumber,
         },
