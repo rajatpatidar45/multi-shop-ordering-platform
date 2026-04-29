@@ -69,6 +69,74 @@ const APIClient = {
             throw error;
         }
     },
+
+    verifyStripeCheckoutSession: async (
+        data: { order_number: string; checkout_session_id: string },
+        signal?: AbortSignal
+    ) => {
+        try {
+            const url = `${API_BASE_URL}/stripe/checkout`;
+            const response = await axiosInstance.post(url, data, {
+                headers: API_HEADER,
+                signal,
+            });
+            return response.data;
+        } catch (error) {
+            if (!isRequestCanceled(error)) {
+                console.error('Error verifying Stripe checkout session:', error);
+            }
+            throw error;
+        }
+    },
+
+    getOrderPaymentStatus: async (
+        orderNumber: string,
+        checkoutSessionId: string,
+        signal?: AbortSignal
+    ) => {
+        try {
+            const encodedOrderNumber = encodeURIComponent(orderNumber);
+            const params = new URLSearchParams();
+            params.set("checkout_session_id", checkoutSessionId);
+
+            const query = params.toString();
+            const url = `${API_BASE_URL}/stripe/success/${encodedOrderNumber}${query ? `?${query}` : ""}`;
+
+            const response = await axiosInstance.get(url, {
+                headers: API_HEADER,
+                signal,
+            });
+            return response.data;
+        } catch (error) {
+            if (!isRequestCanceled(error)) {
+                console.error('Error fetching order payment status:', error);
+            }
+            throw error;
+        }
+    },
+
+    fallbackVerifyOrderPayment: async (
+        orderNumber: string,
+        checkoutSessionId: string,
+        signal?: AbortSignal
+    ) => {
+        try {
+            const encodedOrderNumber = encodeURIComponent(orderNumber);
+            const url = `${API_BASE_URL}/stripe/fallback-verify/${encodedOrderNumber}`;
+            const response = await axiosInstance.post(url, {
+                checkout_session_id: checkoutSessionId,
+            }, {
+                headers: API_HEADER,
+                signal,
+            });
+            return response.data;
+        } catch (error) {
+            if (!isRequestCanceled(error)) {
+                console.error('Error running fallback Stripe verification:', error);
+            }
+            throw error;
+        }
+    },
 }
 
 export default APIClient;

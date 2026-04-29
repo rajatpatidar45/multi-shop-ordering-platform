@@ -135,10 +135,10 @@ class OrderController extends Controller
                     'email_domain' => $validated['customer_email'] ?? null,
                 ],
             ]);
-            return $this->errorResponse('Kan bestelling niet aanmaken.', null, Response::HTTP_INTERNAL_SERVER_ERROR);
+            return $this->errorResponse('Unable to create order. Please try again later.', null, Response::HTTP_INTERNAL_SERVER_ERROR);
         }
 
-        return $this->successResponse($order, Response::HTTP_CREATED, 'Bestelling succesvol aangemaakt.');
+        return $this->successResponse($order, Response::HTTP_CREATED, 'Order created successfully.');
     }
 
     /**

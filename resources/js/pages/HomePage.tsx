@@ -441,6 +441,18 @@ const HomePage = () => {
     pickupDate: "",
     note: "",
   });
+  const isStripeReturnFlowActive = useMemo(() => {
+    if (typeof window === "undefined") {
+      return false;
+    }
+
+    const query = new URLSearchParams(window.location.search);
+    const paymentState = (query.get("payment") ?? "").toLowerCase().trim();
+    const orderNumber = (query.get("order") ?? "").trim();
+    const checkoutSessionId = (query.get("checkout_session_id") ?? "").trim();
+
+    return orderNumber !== "" && (paymentState === "success" || checkoutSessionId !== "");
+  }, []);
   const pickupLeadDays = 2;
   const todayDate = useMemo(() => startOfLocalDay(new Date()), []);
   const minimumPickupDate = useMemo(() => addDays(todayDate, pickupLeadDays), [todayDate, pickupLeadDays]);
@@ -879,6 +891,48 @@ const HomePage = () => {
     // });
   };
 
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const currentUrl = new URL(window.location.href);
+    const hasStripeReturnParams =
+      currentUrl.searchParams.has("payment") ||
+      currentUrl.searchParams.has("order") ||
+      currentUrl.searchParams.has("checkout_session_id");
+
+    if (!hasStripeReturnParams) {
+      return;
+    }
+
+    currentUrl.searchParams.delete("payment");
+    currentUrl.searchParams.delete("order");
+    currentUrl.searchParams.delete("checkout_session_id");
+
+    const cleanedUrl = `${currentUrl.pathname}${currentUrl.search ? currentUrl.search : ""}${currentUrl.hash}`;
+    window.history.replaceState(window.history.state, "", cleanedUrl);
+  }, []);
+
+  useEffect(() => {
+    if (!isStripeReturnFlowActive) {
+      return;
+    }
+
+    setShowOrderSection(true);
+  }, [isStripeReturnFlowActive]);
+
+  useEffect(() => {
+    if (!isStripeReturnFlowActive || isBasketTabActive) {
+      return;
+    }
+
+    const basketTab = orderTabs.find((tab) => tab.type === "basket");
+    if (basketTab) {
+      setActiveTab(basketTab.key);
+    }
+  }, [isStripeReturnFlowActive, isBasketTabActive, orderTabs]);
+
   return (
     <main className="bg-background">
       <section className="relative min-h-[35vh] flex items-center overflow-hidden">
@@ -954,7 +1008,7 @@ const HomePage = () => {
           </div>
         )}
 
-        {isBasketTabActive && showOrderSection && cartItems.length > 0 && (
+        {isBasketTabActive && ((showOrderSection && cartItems.length > 0) || isStripeReturnFlowActive) && (
           <div id="order-section" className="bg-background">
             <div className="container mx-auto px-6 pb-12">
               <div className="max-w-md mx-auto">

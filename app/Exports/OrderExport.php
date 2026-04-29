@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Enums\PaymentStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithColumnFormatting;
@@ -48,12 +49,12 @@ class OrderExport implements FromQuery, WithHeadings, WithMapping, WithStyles, W
         $this->sequence++;
 
         $paymentProvider = strtolower(trim((string) $order->payment_provider));
-        $paymentStatus = strtolower(trim((string) $order->payment_status));
+        $paymentStatus = PaymentStatus::normalize((string) $order->payment_status) ?? PaymentStatus::UNPAID->value;
         $paymentStatusLabel = match ($paymentStatus) {
-            'paid' => 'Paid',
-            'unpaid' => 'Unpaid',
-            'failed' => 'Failed',
-            'not_required', '' => 'Not required',
+            PaymentStatus::PAID->value => 'Paid',
+            PaymentStatus::UNPAID->value => 'Unpaid',
+            PaymentStatus::FAILED->value => 'Failed',
+            PaymentStatus::NOT_REQUIRED->value, '' => 'Not required',
             default => ucfirst($paymentStatus),
         };
 

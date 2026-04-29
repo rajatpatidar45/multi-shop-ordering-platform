@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\AdminShopRouteId;
 use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
 use App\Jobs\ExportOrderExcel;
 use App\Models\Order;
 use App\Models\Shop;
@@ -363,12 +364,12 @@ class OrderController extends Controller
 
             $paymentProvider = strtolower(trim((string) $order->payment_provider));
             $isStripePayment = $paymentProvider === 'stripe';
-            $paymentStatus = strtolower(trim((string) $order->payment_status));
+            $paymentStatus = PaymentStatus::normalize((string) $order->payment_status) ?? PaymentStatus::UNPAID->value;
             $paymentStatusLabel = match ($paymentStatus) {
-                'paid' => 'Paid',
-                'unpaid' => 'Unpaid',
-                'failed' => 'Failed',
-                'not_required', '' => 'Not required',
+                PaymentStatus::PAID->value => 'Paid',
+                PaymentStatus::UNPAID->value => 'Unpaid',
+                PaymentStatus::FAILED->value => 'Failed',
+                PaymentStatus::NOT_REQUIRED->value, '' => 'Not required',
                 default => ucfirst($paymentStatus),
             };
 
@@ -517,7 +518,7 @@ class OrderController extends Controller
         $normalizedStatus = strtolower(trim($nextStatus));
         $previousStatus = strtolower((string) $order->status);
 
-        if($order->payment_status =='paid' && $normalizedStatus === OrderStatus::CANCELLED->value){
+        if (PaymentStatus::isPaid((string) $order->payment_status) && $normalizedStatus === OrderStatus::CANCELLED->value) {
             return redirect()
                 ->back()
                 ->with('error', 'Cannot cancel an order that has been paid');
