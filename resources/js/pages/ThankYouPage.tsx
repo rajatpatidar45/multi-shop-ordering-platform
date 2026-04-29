@@ -97,6 +97,8 @@ function ThankYouPage() {
   const orderNumber = queryOrderNumber || cachedOrderNumber || stateOrderNumber;
   const isPaidFromCache = isOrderMarkedPaid(orderNumber);
   const hasStripeQueryParams = paymentState === "success" && queryOrderNumber !== "" && queryCheckoutSessionId !== "";
+  const hasSensitiveThankYouQueryParams =
+    queryOrderNumber !== "" || queryCheckoutSessionId !== "" || paymentState !== "";
   const hasStripeReturnContext =
     !isPaidFromCache && hasStripeQueryParams;
   const [paymentVerificationStatus, setPaymentVerificationStatus] = useState<PaymentUiStatus>(
@@ -114,7 +116,7 @@ function ThankYouPage() {
   }, [orderNumber]);
 
   useEffect(() => {
-    if (!hasStripeQueryParams) {
+    if (!hasSensitiveThankYouQueryParams) {
       return;
     }
 
@@ -128,7 +130,7 @@ function ThankYouPage() {
       : location.pathname;
 
     window.history.replaceState(window.history.state, "", cleanUrl);
-  }, [hasStripeQueryParams, queryShopId, location.pathname]);
+  }, [hasSensitiveThankYouQueryParams, queryShopId, location.pathname]);
 
   useEffect(() => {
     if (!hasStripeReturnContext || orderNumber === "") {
