@@ -789,7 +789,7 @@ const OrderCheckoutForm = ({
           }
 
           navigate(`/thank-you?${thankYouQuery.toString()}`, {
-            replace: true,
+            // replace: true,
             state: { orderNumber },
           });
           return;
