@@ -3,7 +3,7 @@
 namespace App\Jobs;
 
 use App\Enums\OrderStatus;
-use App\Exports\OrderExport;
+use App\Enums\PaymentStatus;
 use App\Mail\ExportOrderExcelMail;
 use App\Models\Order;
 use App\Models\User;
@@ -15,8 +15,9 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
-use Maatwebsite\Excel\Excel as ExcelFormat;
-use Maatwebsite\Excel\Facades\Excel;
+use OpenSpout\Common\Entity\Style\Style;
+use Rap2hpoutre\FastExcel\FastExcel;
+use Throwable;
 
 class ExportOrderExcel implements ShouldQueue
 {
@@ -43,15 +44,29 @@ class ExportOrderExcel implements ShouldQueue
     public function handle(): void
     {
         $query = Order::query()
-            ->with('shop')
+            ->select([
+                'orders.id',
+                'orders.order_number',
+                'orders.shop_id',
+                'shops.name as shop_name',
+                'orders.customer_name',
+                'orders.customer_email',
+                'orders.customer_phone',
+                'orders.total_price',
+                'orders.status',
+                'orders.payment_provider',
+                'orders.payment_status',
+                'orders.created_at',
+            ])
+            ->leftJoin('shops', 'shops.id', '=', 'orders.shop_id')
             ->withCount('items');
 
         if ($this->shopId) {
-            $query->where('shop_id', $this->shopId);
+            $query->where('orders.shop_id', $this->shopId);
         }
 
         if ($this->status) {
-            $query->where('status', $this->status);
+            $query->where('orders.status', $this->status);
         }
 
         if ($this->dashboardFilter) {
@@ -63,11 +78,11 @@ class ExportOrderExcel implements ShouldQueue
         }
 
         if ($this->fromDate) {
-            $query->whereDate('created_at', '>=', $this->fromDate);
+            $query->whereDate('orders.created_at', '>=', $this->fromDate);
         }
 
         if ($this->toDate) {
-            $query->whereDate('created_at', '<=', $this->toDate);
+            $query->whereDate('orders.created_at', '<=', $this->toDate);
         }
 
         if ((clone $query)->count() === 0) {
@@ -81,9 +96,7 @@ class ExportOrderExcel implements ShouldQueue
             return;
         }
 
-        $query
-            ->orderBy('created_at', 'desc')
-            ->orderBy('id', 'desc');
+        $query->orderBy('orders.id');
 
         $fileName = 'Order-report-' . now()->format('Y-m-d_H-i-s') . '-' . Str::lower(Str::random(8)) . '.xlsx';
         $filePath = 'exports/' . $fileName;
@@ -91,8 +104,15 @@ class ExportOrderExcel implements ShouldQueue
         $publicDisk->makeDirectory('exports');
 
         try {
-            Excel::store(new OrderExport($query), $filePath, 'public', ExcelFormat::XLSX);
-        } catch (\Throwable $exception) {
+            $rows = $this->rowGenerator($query);
+            $headerStyle = (new Style())
+                ->setFontBold()
+                ->setShouldWrapText();
+
+            (new FastExcel($rows))
+                ->headerStyle($headerStyle)
+                ->export($publicDisk->path($filePath));
+        } catch (Throwable $exception) {
             Log::error('Order export file creation failed', [
                 'file_name' => $fileName,
                 'requested_by' => $this->requestedByUserId,
@@ -140,13 +160,13 @@ class ExportOrderExcel implements ShouldQueue
     private function applyDashboardFilter($query, string $dashboardFilter): void
     {
         if ($dashboardFilter === 'orders_today') {
-            $query->whereDate('created_at', Carbon::today());
+            $query->whereDate('orders.created_at', Carbon::today());
 
             return;
         }
 
         if ($dashboardFilter === 'pending_pickup') {
-            $query->whereIn('status', [
+            $query->whereIn('orders.status', [
                 OrderStatus::PENDING->value,
                 OrderStatus::CONFIRMED->value,
                 OrderStatus::PROCESSING->value,
@@ -156,19 +176,52 @@ class ExportOrderExcel implements ShouldQueue
         }
 
         if ($dashboardFilter === 'orders_with_notes') {
-            $query->whereDate('created_at', Carbon::today())
-                ->whereNotNull('notes')
-                ->where('notes', '!=', '');
+            $query->whereDate('orders.created_at', Carbon::today())
+                ->whereNotNull('orders.notes')
+                ->where('orders.notes', '!=', '');
         }
     }
 
     private function applySearchFilter($query, string $searchValue): void
     {
         $query->where(function ($builder) use ($searchValue): void {
-            $builder->where('order_number', 'like', '%' . $searchValue . '%')
-                ->orWhere('customer_name', 'like', '%' . $searchValue . '%')
-                ->orWhere('customer_email', 'like', '%' . $searchValue . '%')
-                ->orWhere('customer_phone', 'like', '%' . $searchValue . '%');
+            $builder->where('orders.order_number', 'like', '%' . $searchValue . '%')
+                ->orWhere('orders.customer_name', 'like', '%' . $searchValue . '%')
+                ->orWhere('orders.customer_email', 'like', '%' . $searchValue . '%')
+                ->orWhere('orders.customer_phone', 'like', '%' . $searchValue . '%');
         });
+    }
+
+    private function rowGenerator($query): \Generator
+    {
+        $sequence = 0;
+
+        foreach ($query->lazyById(5000, 'orders.id') as $order) {
+            $sequence++;
+            $paymentProvider = strtolower(trim((string) $order->payment_provider));
+            $paymentStatus = PaymentStatus::normalize((string) $order->payment_status) ?? PaymentStatus::UNPAID->value;
+            $paymentStatusLabel = match ($paymentStatus) {
+                PaymentStatus::PAID->value => 'Paid',
+                PaymentStatus::UNPAID->value => 'Unpaid',
+                PaymentStatus::FAILED->value => 'Failed',
+                PaymentStatus::NOT_REQUIRED->value, '' => 'Not required',
+                default => ucfirst($paymentStatus),
+            };
+
+            yield [
+                '#' => (string) $sequence,
+                'Order Number' => (string) $order->order_number,
+                'Shop' => (string) ($order->shop_name ?? '-'),
+                'Customer Name' => (string) $order->customer_name,
+                'Customer Email' => (string) $order->customer_email,
+                'Customer Phone' => (string) ($order->customer_phone ?? ''),
+                'Quantity' => (string) ((int) $order->items_count),
+                'Total' => (string) number_format((float) $order->total_price, 2, '.', ''),
+                'Order Type' => $paymentProvider === 'stripe' ? 'Online' : 'Offline',
+                'Payment Status' => (string) $paymentStatusLabel,
+                'Order Status' => (string) ucfirst((string) $order->status),
+                'Ordered At' => (string) ($order->created_at?->format('Y-m-d H:i:s') ?? ''),
+            ];
+        }
     }
 }
