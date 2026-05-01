@@ -118,7 +118,7 @@ class DashboardController extends Controller
         $pendingStatuses = [
             OrderStatus::PENDING->value,
             OrderStatus::CONFIRMED->value,
-            OrderStatus::PROCESSING->value,
+            OrderStatus::READY->value,
         ];
         $ordersTodayCount = (int) Order::query()
             ->where('shop_id', $shopId)
@@ -244,7 +244,7 @@ class DashboardController extends Controller
             'status_summary' => [
                 'pending' => (int) ($statusSummary['pending'] ?? 0),
                 'confirmed' => (int) ($statusSummary['confirmed'] ?? 0),
-                'processing' => (int) ($statusSummary['processing'] ?? 0),
+                'ready' => (int) ($statusSummary['ready'] ?? 0),
                 'completed' => (int) ($statusSummary['completed'] ?? 0),
                 'cancelled' => (int) ($statusSummary['cancelled'] ?? 0),
             ],

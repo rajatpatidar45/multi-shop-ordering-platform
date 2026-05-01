@@ -228,7 +228,7 @@
                             statusClass = 'bg-success';
                         } else if (status === 'cancelled') {
                             statusClass = 'bg-danger';
-                        } else if (status === 'confirmed' || status === 'processing') {
+                        } else if (status === 'confirmed' || status === 'ready') {
                             statusClass = 'bg-warning';
                         }
 

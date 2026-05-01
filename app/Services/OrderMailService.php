@@ -7,6 +7,8 @@ use App\Mail\OrderDynamicTemplateMail;
 use App\Models\Order;
 use App\Models\Shop;
 use App\Models\ShopMailTemplate;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 class OrderMailService
@@ -18,11 +20,21 @@ class OrderMailService
 
     public function queueOrderPlaced(int $orderId): void
     {
+        Log::info('Queueing order placed mail', [
+            'order_id' => $orderId,
+            'event_type' => self::EVENT_ORDER_PLACED,
+        ]);
         SendOrderNotificationMailJob::dispatch($orderId, self::EVENT_ORDER_PLACED);
     }
 
     public function queueOrderStatusUpdated(int $orderId, string $oldStatus, string $newStatus): void
     {
+        Log::info('Queueing order status updated mail', [
+            'order_id' => $orderId,
+            'event_type' => self::EVENT_ORDER_STATUS_UPDATED,
+            'old_status' => $oldStatus,
+            'new_status' => $newStatus,
+        ]);
         SendOrderNotificationMailJob::dispatch(
             $orderId,
             self::EVENT_ORDER_STATUS_UPDATED,
@@ -48,6 +60,20 @@ class OrderMailService
         }
 
         [$subject, $html] = $this->buildMessage($order, $eventType, $oldStatus, $newStatus);
+        $resolvedTemplate = $this->resolveTemplate($order->shop, $eventType, $newStatus);
+
+        Log::info('Order mail template resolved', [
+            'order_id' => (int) $order->id,
+            'order_number' => (string) $order->order_number,
+            'shop_id' => (int) $order->shop_id,
+            'recipient' => $recipient,
+            'event_type' => $eventType,
+            'old_status' => $oldStatus,
+            'new_status' => $newStatus,
+            'resolved_template_id' => $resolvedTemplate?->id,
+            'resolved_template_type' => $resolvedTemplate?->type,
+            'subject_preview' => mb_substr((string) $subject, 0, 120),
+        ]);
 
         Mail::to($recipient)->send(new OrderDynamicTemplateMail($subject, $html));
     }
@@ -83,6 +109,7 @@ class OrderMailService
 
         if ($eventType === self::EVENT_ORDER_PLACED) {
             $candidateTypes[] = self::EVENT_ORDER_PLACED;
+            $candidateTypes[] = 'order_status_' . \App\Enums\OrderStatus::PENDING->value;
         }
 
         if ($eventType === self::EVENT_ORDER_STATUS_UPDATED) {
@@ -423,3 +450,5 @@ HTML;
         return trim($date . ' ' . $time);
     }
 }
+
+

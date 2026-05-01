@@ -333,7 +333,7 @@ class OrderController extends Controller
             $query->whereIn('status', [
                 OrderStatus::PENDING->value,
                 OrderStatus::CONFIRMED->value,
-                OrderStatus::PROCESSING->value,
+                OrderStatus::READY->value,
             ]);
             return;
         }
