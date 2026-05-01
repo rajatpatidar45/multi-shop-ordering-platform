@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -143,8 +144,9 @@ class OrderController extends Controller
         abort_unless((bool) preg_match('/^[A-Za-z0-9._-]+$/', $fileName), 404);
 
         $filePath = 'exports/' . $fileName;
+        $publicDisk = Storage::disk('public');
 
-        foreach (Storage::disk('public')->files('exports') as $file) {
+        foreach ($publicDisk->files('exports') as $file) {
             if (! preg_match('/(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})/', $file, $matches)) {
                 continue;
             }
@@ -152,15 +154,63 @@ class OrderController extends Controller
             try {
                 $fileDate = Carbon::createFromFormat('Y-m-d_H-i-s', $matches[1]);
                 if ($fileDate->diffInDays(now()) > 7) {
-                    Storage::disk('public')->delete($file);
+                    $publicDisk->delete($file);
                 }
             } catch (\Throwable) {
                 continue;
             }
         }
 
-        if (Storage::disk('public')->exists($filePath)) {
-            $fullPath = Storage::disk('public')->path($filePath);
+        $lock = Cache::lock('order-export-download:' . sha1($filePath), 10);
+        if (! $lock->get()) {
+            return $this->downloadStatusResponse(
+                429,
+                'Please wait',
+                'This file is currently being downloaded. Please try again in a few seconds.'
+            );
+        }
+
+        try {
+            if (! $publicDisk->exists($filePath)) {
+                if (empty($parameter)) {
+                    return $this->downloadStatusResponse(
+                        410,
+                        'Already downloaded',
+                        'This export link has already been used.'
+                    );
+                }
+
+                return $this->downloadStatusResponse(
+                    404,
+                    'File not found',
+                    'The requested export file could not be found.'
+                );
+            }
+
+            $publicDisk->makeDirectory('exports/.consumed');
+            $consumedFilePath = 'exports/.consumed/' . uniqid('downloaded-', true) . '-' . basename($filePath);
+
+            if (! $publicDisk->move($filePath, $consumedFilePath)) {
+                if (empty($parameter)) {
+                    return $this->downloadStatusResponse(
+                        410,
+                        'Already downloaded',
+                        'This export link has already been used.'
+                    );
+                }
+
+                return $this->downloadStatusResponse(
+                    404,
+                    'File not found',
+                    'The requested export file could not be found.'
+                );
+            }
+        } finally {
+            optional($lock)->release();
+        }
+
+        if ($publicDisk->exists($consumedFilePath)) {
+            $fullPath = $publicDisk->path($consumedFilePath);
             $extension = strtolower((string) pathinfo($filePath, PATHINFO_EXTENSION));
             $contentType = $extension === 'csv'
                 ? 'text/csv; charset=UTF-8'
@@ -170,14 +220,22 @@ class OrderController extends Controller
                 $fullPath,
                 basename($filePath),
                 ['Content-Type' => $contentType]
-            )->deleteFileAfterSend(empty($parameter));
+            )->deleteFileAfterSend(true);
         }
 
         if (empty($parameter)) {
-            return response()->json(['message' => 'The file has already been downloaded.'], 410);
+            return $this->downloadStatusResponse(
+                410,
+                'Already downloaded',
+                'This export link has already been used.'
+            );
         }
 
-        return response()->json(['message' => 'Requested file not found.'], 404);
+        return $this->downloadStatusResponse(
+            404,
+            'File not found',
+            'The requested export file could not be found.'
+        );
     }
 
     public function show(Order $order): View
@@ -578,5 +636,18 @@ class OrderController extends Controller
         return redirect()
             ->route('order.show', $order)
             ->with('success', 'Order status updated successfully.');
+    }
+
+    private function downloadStatusResponse(int $statusCode, string $title, string $message): Response
+    {
+        return response()->view(
+            'download-status',
+            [
+                'statusCode' => $statusCode,
+                'title' => $title,
+                'message' => $message,
+            ],
+            $statusCode
+        );
     }
 }

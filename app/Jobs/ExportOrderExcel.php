@@ -196,7 +196,7 @@ class ExportOrderExcel implements ShouldQueue
     {
         $sequence = 0;
 
-        foreach ($query->lazyById(5000, 'orders.id') as $order) {
+        foreach ($query->lazyById(5000, 'orders.id', 'id') as $order) {
             $sequence++;
             $paymentProvider = strtolower(trim((string) $order->payment_provider));
             $paymentStatus = PaymentStatus::normalize((string) $order->payment_status) ?? PaymentStatus::UNPAID->value;
