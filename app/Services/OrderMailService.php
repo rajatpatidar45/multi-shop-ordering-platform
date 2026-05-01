@@ -126,26 +126,38 @@ class OrderMailService
         }
         $pickupDate = (string) ($order->pickup_date ?? '');
         $pickupTime = (string) ($order->pickup_time ?? '');
+        $pickupDateTime = $this->formatPickupDateTime($pickupDate, $pickupTime);
         $pickupInfo = (string) ($order->pickup_info ?? '');
         $currency = $this->formatCurrency((float) $order->total_price);
         $createdAt = $order->created_at?->format('d M Y H:i') ?? '';
+        $shopPhone = (string) ($order->shop?->phone ?? '');
+        $shopEmail = (string) ($order->shop?->email ?? '');
+        $shopAddress = (string) ($order->shop?->address ?? '');
+        $detailedItemsHtml = $this->buildOrderItemsDetailedHtml($order);
+        $detailedItemsText = $this->buildOrderItemsDetailedText($order);
 
         $baseMap = [
             '{{shop_name}}' => $forHtml ? e($shopName) : $shopName,
+            '{{shop_phone}}' => $forHtml ? e($shopPhone) : $shopPhone,
+            '{{shop_email}}' => $forHtml ? e($shopEmail) : $shopEmail,
+            '{{shop_address}}' => $forHtml ? e($shopAddress) : $shopAddress,
             '{{customer_name}}' => $forHtml ? e($customerName) : $customerName,
             '{{customer_email}}' => $forHtml ? e((string) $order->customer_email) : (string) $order->customer_email,
             '{{customer_phone}}' => $forHtml ? e((string) $order->customer_phone) : (string) $order->customer_phone,
-            '{{order_number}}' => $forHtml ? e((string) $order->order_number) : (string) $order->order_number,
+            '{{order_number}}' => $forHtml ? e('# ' . (string) $order->order_number) : '# ' . (string) $order->order_number,
             '{{order_status}}' => $forHtml ? e($statusLabel) : $statusLabel,
             '{{previous_order_status}}' => $forHtml ? e($previousStatusLabel) : $previousStatusLabel,
             '{{pickup_date}}' => $forHtml ? e($pickupDate) : $pickupDate,
             '{{pickup_time}}' => $forHtml ? e($pickupTime) : $pickupTime,
+            '{{pickup_datetime}}' => $forHtml ? e($pickupDateTime) : $pickupDateTime,
             '{{pickup_info}}' => $forHtml ? e($pickupInfo) : $pickupInfo,
             '{{order_total}}' => $forHtml ? e($currency) : $currency,
             '{{order_created_at}}' => $forHtml ? e($createdAt) : $createdAt,
             '{{payment_status}}' => $forHtml ? e((string) $order->payment_status) : (string) $order->payment_status,
             '{{order_items_text}}' => $forHtml ? nl2br(e($itemsText)) : $itemsText,
             '{{order_items_html}}' => $forHtml ? $itemsHtml : strip_tags($itemsHtml),
+            '{{order_items_detailed_text}}' => $forHtml ? nl2br(e($detailedItemsText)) : $detailedItemsText,
+            '{{order_items_detailed_html}}' => $forHtml ? $detailedItemsHtml : strip_tags($detailedItemsHtml),
             '{{current_year}}' => (string) now()->year,
         ];
 
@@ -294,8 +306,120 @@ HTML;
         return implode("\n", $lines);
     }
 
+    private function buildOrderItemsDetailedHtml(Order $order): string
+    {
+        if ($order->items->isEmpty()) {
+            return '<p style="margin:0;">No order items found.</p>';
+        }
+
+        $blocks = '';
+        foreach ($order->items as $item) {
+            $itemName = e((string) $item->product_name_snapshot);
+            $qty = max(1, (int) $item->quantity);
+            $qtyLabel = str_pad((string) $qty, 2, '0', STR_PAD_LEFT);
+            $basePrice = (float) $item->base_price;
+            $baseTotal = $basePrice * $qty;
+            $itemTotal = (float) $item->line_total;
+            $extrasPerItem = (float) $item->options->sum('price_impact');
+            $extrasTotal = $extrasPerItem * $qty;
+            $productType = strtolower((string) $item->product_type_snapshot) === 'rent' ? 'Rent' : 'Sale';
+            $scheduleLabel = $productType === 'Rent'
+                ? trim((string) optional($item->rent_start_date)->format('Y-m-d') . ' - ' . (string) optional($item->rent_end_date)->format('Y-m-d'), ' -')
+                : $this->formatPickupDateTime((string) ($order->pickup_date ?? ''), (string) ($order->pickup_time ?? ''));
+
+            $optionLines = '';
+            foreach ($item->options as $option) {
+                $optionLabel = (string) ($option->option_value_name_snapshot ?: $option->text_value ?: '-');
+                $optionLines .= '
+                    <tr>
+                        <td style="padding:0 16px 8px;color:#111827;font-size:12px;line-height:1.45;">
+                            <strong>+ ' . e($optionLabel) . ' : </strong> ' . e($this->formatCurrency((float) $option->price_impact)) . '
+                        </td>
+                    </tr>
+                ';
+            }
+
+            $blocks .= '
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 0px;background:#ffffff;">
+                    <tbody>
+                        <tr><td style="padding:14px 16px 8px;font-weight:700;color:#111827;font-size:16px;font-family:Arial,Helvetica,sans-serif;">' . $itemName . '</td></tr>
+                        <tr><td style="padding:0 16px 8px;color:#111827;font-size:12px;line-height:1.45;"><strong>Qty : </strong> ' . $qtyLabel . '</td></tr>
+                        <tr><td style="padding:0 16px 8px;color:#111827;font-size:12px;line-height:1.45;"><strong>Type : </strong> ' . e($productType) . '</td></tr>
+                        <tr><td style="padding:0 16px 8px;color:#111827;font-size:12px;line-height:1.45;"><strong>Base price : </strong> ' . e($this->formatCurrency($basePrice)) . '</td></tr>
+                        <tr><td style="padding:0 16px 8px;color:#111827;font-size:12px;line-height:1.45;"><strong>' . ($productType === 'Rent' ? 'Rental period' : 'Pickup') . ' : </strong> ' . e($scheduleLabel !== '' ? $scheduleLabel : '-') . '</td></tr>
+                        ' . $optionLines . '
+                        <tr><td style="padding:0 16px 10px;color:#111827;font-size:12px;line-height:1.45;"><strong>Extras per item : </strong> ' . e($this->formatCurrency($extrasPerItem)) . '</td></tr>
+                        <tr><td style="border-top:1px dashed #b8c0cc;padding:10px 16px 8px;color:#111827;font-size:12px;line-height:1.45;"><strong>Base total (' . $qty . ' x ' . e($this->formatCurrency($basePrice)) . ') : </strong> ' . e($this->formatCurrency($baseTotal)) . '</td></tr>
+                        <tr><td style="padding:0 16px 10px;color:#111827;font-size:12px;line-height:1.45;"><strong>Extras total (' . $qty . ' x ' . e($this->formatCurrency($extrasPerItem)) . ') : </strong> ' . e($this->formatCurrency($extrasTotal)) . '</td></tr>
+                        <tr><td style="background:#5f7fbd;color:#ffffff;padding:9px 16px;font-size:11px;line-height:1.4;">item total : ' . e($this->formatCurrency($itemTotal)) . '</td></tr>
+                    </tbody>
+                </table>
+            ';
+        }
+
+        return $blocks;
+    }
+
+    private function buildOrderItemsDetailedText(Order $order): string
+    {
+        if ($order->items->isEmpty()) {
+            return 'No order items found.';
+        }
+
+        $lines = [];
+        foreach ($order->items as $item) {
+            $qty = max(1, (int) $item->quantity);
+            $basePrice = (float) $item->base_price;
+            $baseTotal = $basePrice * $qty;
+            $itemTotal = (float) $item->line_total;
+            $extrasPerItem = (float) $item->options->sum('price_impact');
+            $extrasTotal = $extrasPerItem * $qty;
+            $productType = strtolower((string) $item->product_type_snapshot) === 'rent' ? 'Rent' : 'Sale';
+            $scheduleLabel = $productType === 'Rent'
+                ? trim((string) optional($item->rent_start_date)->format('Y-m-d') . ' - ' . (string) optional($item->rent_end_date)->format('Y-m-d'), ' -')
+                : $this->formatPickupDateTime((string) ($order->pickup_date ?? ''), (string) ($order->pickup_time ?? ''));
+
+            $lines[] = (string) $item->product_name_snapshot;
+            $lines[] = 'Qty: ' . $qty;
+            $lines[] = 'Type: ' . $productType;
+            $lines[] = 'Base price: ' . $this->formatCurrency($basePrice);
+            $lines[] = ($productType === 'Rent' ? 'Rental period: ' : 'Pickup: ') . ($scheduleLabel !== '' ? $scheduleLabel : '-');
+
+            foreach ($item->options as $option) {
+                $optionLabel = (string) ($option->option_value_name_snapshot ?: $option->text_value ?: '-');
+                $lines[] = '+ ' . $optionLabel . ': ' . $this->formatCurrency((float) $option->price_impact);
+            }
+
+            $lines[] = 'Base total: ' . $this->formatCurrency($baseTotal);
+            $lines[] = 'Extras total: ' . $this->formatCurrency($extrasTotal);
+            $lines[] = 'Item total: ' . $this->formatCurrency($itemTotal);
+            $lines[] = '';
+        }
+
+        return trim(implode("\n", $lines));
+    }
+
     private function formatCurrency(float $amount): string
     {
-        return 'EUR ' . number_format($amount, 2);
+        return '€ ' . number_format($amount, 2, '.', '');
+    }
+
+    private function formatPickupDateTime(?string $date, ?string $time): string
+    {
+        $date = trim((string) $date);
+        $time = trim((string) $time);
+
+        if ($date === '' && $time === '') {
+            return '';
+        }
+
+        if ($time !== '') {
+            try {
+                $time = Carbon::createFromFormat('H:i', $time)->format('H:i');
+            } catch (\Throwable) {
+            }
+        }
+
+        return trim($date . ' ' . $time);
     }
 }

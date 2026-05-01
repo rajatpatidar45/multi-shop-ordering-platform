@@ -418,6 +418,9 @@
             const placeholders = opts.placeholders || [
                 { value: "[first_name]", label: "First Name" },
                 { value: "[shop_name]", label: "Shop Name" },
+                { value: "[shop_phone]", label: "Shop Phone" },
+                { value: "[shop_email]", label: "Shop Email" },
+                { value: "[shop_address]", label: "Shop Address" },
                 { value: "[customer_name]", label: "Customer Name" },
                 { value: "[user_name]", label: "User Name" },
                 { value: "[customer_email]", label: "Customer Email" },
@@ -427,12 +430,15 @@
                 { value: "[previous_order_status]", label: "Previous Order Status" },
                 { value: "[pickup_date]", label: "Pickup Date" },
                 { value: "[pickup_time]", label: "Pickup Time" },
+                { value: "[pickup_datetime]", label: "Pickup Date Time" },
                 { value: "[pickup_info]", label: "Pickup Info" },
                 { value: "[order_total]", label: "Order Total" },
                 { value: "[order_created_at]", label: "Order Created At" },
                 { value: "[payment_status]", label: "Payment Status" },
                 { value: "[order_items_text]", label: "Order Items Text" },
                 { value: "[order_items_html]", label: "Order Items HTML" },
+                { value: "[order_items_detailed_text]", label: "Order Items Detailed Text" },
+                { value: "[order_items_detailed_html]", label: "Order Items Detailed HTML" },
                 { value: "[current_year]", label: "Current Year" },
             ];
 
