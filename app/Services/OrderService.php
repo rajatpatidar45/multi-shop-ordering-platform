@@ -672,11 +672,14 @@ class OrderService
                 : null,
         ]);
 
-        if ($previousPaymentStatus !== PaymentStatus::PAID->value && $normalizedPaymentStatus === PaymentStatus::PAID->value) {
+        $becamePaidNow = $previousPaymentStatus !== PaymentStatus::PAID->value
+            && $normalizedPaymentStatus === PaymentStatus::PAID->value;
+
+        if ($becamePaidNow) {
             $this->orderMailService->queueOrderPlaced((int) $order->id);
         }
 
-        if ($previousStatus !== $nextStatus) {
+        if (! $becamePaidNow && $previousStatus !== $nextStatus) {
             $this->orderMailService->queueOrderStatusUpdated(
                 (int) $order->id,
                 $previousStatus,
