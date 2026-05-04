@@ -6,7 +6,7 @@ enum OrderStatus: string
 {
     case PENDING = 'pending';
     case CONFIRMED = 'confirmed';
-    case PROCESSING = 'processing';
+    case READY = 'ready';
     case COMPLETED = 'completed';
     case CANCELLED = 'cancelled';
 
@@ -28,7 +28,7 @@ enum OrderStatus: string
         return [
             self::PENDING->value => 'Pending',
             self::CONFIRMED->value => 'Confirmed',
-            self::PROCESSING->value => 'Processing',
+            self::READY->value => 'Ready',
             self::COMPLETED->value => 'Completed',
             self::CANCELLED->value => 'Cancelled',
         ];
@@ -54,8 +54,8 @@ enum OrderStatus: string
 
         $transitions = [
             self::PENDING->value => [self::CONFIRMED->value, self::CANCELLED->value],
-            self::CONFIRMED->value => [self::PROCESSING->value, self::CANCELLED->value],
-            self::PROCESSING->value => [self::COMPLETED->value],
+            self::CONFIRMED->value => [self::READY->value, self::CANCELLED->value],
+            self::READY->value => [self::COMPLETED->value, self::CANCELLED->value],
             self::COMPLETED->value => [],
             self::CANCELLED->value => [],
         ];
@@ -77,8 +77,8 @@ enum OrderStatus: string
 
         return match ($from) {
             self::PENDING->value => [self::CONFIRMED->value, self::CANCELLED->value],
-            self::CONFIRMED->value => [self::PROCESSING->value, self::CANCELLED->value],
-            self::PROCESSING->value => [self::COMPLETED->value],
+            self::CONFIRMED->value => [self::READY->value, self::CANCELLED->value],
+            self::READY->value => [self::COMPLETED->value, self::CANCELLED->value],
             default => [],
         };
     }
@@ -93,7 +93,7 @@ enum OrderStatus: string
 
         return match ($normalizedStatus) {
             'new' => self::PENDING->value,
-            'preparing', 'ready' => self::PROCESSING->value,
+            'preparing', 'processing' => self::READY->value,
             default => null,
         };
     }

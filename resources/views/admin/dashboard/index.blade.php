@@ -204,7 +204,7 @@
                                 $revenueTodayRoute = $ordersTodayRoute;
                                 $pendingOrdersRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'status' => 'pending']);
                                 $confirmedOrdersRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'status' => 'confirmed']);
-                                $processingOrdersRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'status' => 'processing']);
+                                $readyOrdersRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'status' => 'ready']);
                                 $completedOrdersRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'status' => 'completed']);
                                 $cancelledOrdersRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'status' => 'cancelled']);
                                 $productsWithoutImageRoute = route('admin.shop.product.index', ['shop' => $selectedShopRouteValue, 'dashboard_filter' => 'without_image']);
@@ -327,12 +327,12 @@
                                                         @forelse(data_get($shopDashboardData, 'recent_orders', collect()) as $order)
                                                             @php
                                                                 $status = strtolower((string) $order->status);
-                                                                $badgeClass = match ($status) {
-                                                                    'completed' => 'badge-success',
-                                                                    'processing', 'confirmed' => 'badge-warning',
-                                                                    'cancelled' => 'badge-danger',
-                                                                    default => 'badge-primary',
-                                                                };
+                                                        $badgeClass = match ($status) {
+                                                            'completed' => 'badge-success',
+                                                            'ready', 'confirmed' => 'badge-warning',
+                                                            'cancelled' => 'badge-danger',
+                                                            default => 'badge-primary',
+                                                        };
                                                             @endphp
                                                             <tr>
                                                                 <td class="font-weight-bold">{{ $order->order_number }}</td>
@@ -405,7 +405,7 @@
                                                 $statusItems = [
                                                     ['label' => 'Pending', 'count' => (int) ($statusSummary['pending'] ?? 0), 'badge' => 'badge-primary', 'route' => $pendingOrdersRoute],
                                                     ['label' => 'Confirmed', 'count' => (int) ($statusSummary['confirmed'] ?? 0), 'badge' => 'badge-info', 'route' => $confirmedOrdersRoute],
-                                                    ['label' => 'Processing', 'count' => (int) ($statusSummary['processing'] ?? 0), 'badge' => 'badge-warning', 'route' => $processingOrdersRoute],
+                                                    ['label' => 'Ready', 'count' => (int) ($statusSummary['ready'] ?? 0), 'badge' => 'badge-warning', 'route' => $readyOrdersRoute],
                                                     ['label' => 'Completed', 'count' => (int) ($statusSummary['completed'] ?? 0), 'badge' => 'badge-secondary', 'route' => $completedOrdersRoute],
                                                     ['label' => 'Cancelled', 'count' => (int) ($statusSummary['cancelled'] ?? 0), 'badge' => 'badge-danger', 'route' => $cancelledOrdersRoute],
                                                 ];

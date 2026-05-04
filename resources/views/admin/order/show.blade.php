@@ -7,7 +7,7 @@
         $formatCurrency = static fn ($amount) => '€ ' . number_format((float) $amount, 2, ',', '.');
         $status = strtolower((string) $order->status);
         $statusTone = match ($status) {
-            'pending', 'confirmed', 'processing' => 'warning',
+            'pending', 'confirmed', 'ready' => 'warning',
             'completed' => 'success',
             'cancelled' => 'danger',
             default => 'primary',

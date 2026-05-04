@@ -138,10 +138,15 @@ class OrderService
             $pickupDate = $pickupDate === '' ? null : $pickupDate;
             $pickupTime = $pickupTime === '' ? null : $pickupTime;
             $pickupInfo = $pickupInfo === '' ? null : $pickupInfo;
-            $normalizedPickupDate = $this->normalizePickupDate($pickupDate);
             $rentStartDate = $rentStartDate === '' ? null : $rentStartDate;
             $rentEndDate = $rentEndDate === '' ? null : $rentEndDate;
             $normalizedRentPeriod = $this->normalizeRentalPeriod($rentStartDate, $rentEndDate);
+
+            if ($pickupDate === null && $normalizedRentPeriod['start'] instanceof Carbon) {
+                $pickupDate = $normalizedRentPeriod['start']->toDateString();
+            }
+
+            $normalizedPickupDate = $this->normalizePickupDate($pickupDate);
 
             if (! $pickupInfo) {
                 $pickupInfoParts = array_values(array_filter([$pickupDate, $pickupTime], fn ($value) => $value !== null && $value !== ''));
@@ -436,7 +441,7 @@ class OrderService
             : null;
 
         $order->update([
-            'status' => $nextStatus,
+            // 'status' => $nextStatus,
             'payment_provider' => 'stripe',
             'payment_status' => $normalizedPaymentStatus,
             'payment_reference' => $checkoutSessionId,
@@ -662,7 +667,7 @@ class OrderService
         $nextStatus = $this->resolveNextOrderStatusForStripePayment($previousStatus, $normalizedPaymentStatus);
 
         $order->update([
-            'status' => $nextStatus,
+            // 'status' => $nextStatus,
             'payment_provider' => 'stripe',
             'payment_status' => $normalizedPaymentStatus,
             'payment_reference' => $sessionId !== '' ? $sessionId : $order->payment_reference,

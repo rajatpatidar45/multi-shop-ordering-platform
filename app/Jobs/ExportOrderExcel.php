@@ -169,7 +169,7 @@ class ExportOrderExcel implements ShouldQueue
             $query->whereIn('orders.status', [
                 OrderStatus::PENDING->value,
                 OrderStatus::CONFIRMED->value,
-                OrderStatus::PROCESSING->value,
+                OrderStatus::READY->value,
             ]);
 
             return;
