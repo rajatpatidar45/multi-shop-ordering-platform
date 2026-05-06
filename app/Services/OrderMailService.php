@@ -24,7 +24,8 @@ class OrderMailService
             'order_id' => $orderId,
             'event_type' => self::EVENT_ORDER_PLACED,
         ]);
-        SendOrderNotificationMailJob::dispatch($orderId, self::EVENT_ORDER_PLACED);
+        SendOrderNotificationMailJob::dispatch($orderId, self::EVENT_ORDER_PLACED)
+            ->onQueue('mail');
     }
 
     public function queueOrderStatusUpdated(int $orderId, string $oldStatus, string $newStatus): void
@@ -40,7 +41,7 @@ class OrderMailService
             self::EVENT_ORDER_STATUS_UPDATED,
             $oldStatus,
             $newStatus
-        );
+        )->onQueue('mail');
     }
 
     public function send(int $orderId, string $eventType, ?string $oldStatus = null, ?string $newStatus = null): void
@@ -450,5 +451,4 @@ HTML;
         return trim($date . ' ' . $time);
     }
 }
-
 
