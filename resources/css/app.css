@@ -95,3 +95,13 @@ html, body {
 .Toastify__toast-container .rounded-lg {
   border-radius: 10px !important;
 }
+@media (max-width: 490px) {
+  .ordernumber{
+    font-size: 13px !important;
+  }
+}
+@media (max-width: 390px) {
+  .ordernumber{
+    font-size: 11px !important;
+  }
+}

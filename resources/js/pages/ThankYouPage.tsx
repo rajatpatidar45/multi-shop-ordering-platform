@@ -315,7 +315,7 @@ function ThankYouPage() {
                 {orderNumber ? (
                   <div className="mt-6 rounded-xl border border-border bg-background px-4 py-3">
                     <p className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">Bestelnummer</p>
-                    <p className="mt-1 text-lg font-bold text-foreground">{orderNumber}</p>
+                    <p className="mt-1 text-lg font-bold text-foreground ordernumber">{orderNumber}</p>
                   </div>
                 ) : null}
               </>
