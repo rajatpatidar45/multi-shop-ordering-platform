@@ -5,11 +5,21 @@
 
         $currentRouteName = request()->route()?->getName() ?? '';
         $currentUser = auth()->user();
-        $isShopContextRoute = str_starts_with($currentRouteName, 'admin.shop.');
-        $routeShop = $isShopContextRoute ? request()->route('shop') : null;
+        $currentUserRole = strtolower(trim((string) ($currentUser?->role ?? '')));
+        $isSuperAdmin = $currentUserRole === Constants::USER_TYPE_SUPER_ADMIN;
+        $isShopAdmin = $currentUserRole === Constants::USER_TYPE_SHOP_ADMIN;
+        $routeShop = request()->route('shop');
+        $routeShopId = $routeShop instanceof \App\Models\Shop
+            ? (int) $routeShop->id
+            : (is_numeric($routeShop) ? (int) $routeShop : null);
+        $assignedShopId = is_numeric($currentUser?->shop_id) ? (int) $currentUser->shop_id : null;
         $currentShop = $routeShop instanceof \App\Models\Shop
             ? $routeShop
-            : ($currentUser?->role === Constants::USER_TYPE_SHOP_ADMIN ? $currentUser?->shop : null);
+            : ($routeShopId
+                ? \App\Models\Shop::query()->find($routeShopId)
+                : ($isShopAdmin
+                    ? ($currentUser?->shop ?? ($assignedShopId ? \App\Models\Shop::query()->find($assignedShopId) : null))
+                    : null));
         $selectedShopId = $currentShop?->id;
         $shopRouteValue = $currentShop ? AdminShopRouteId::encode($currentShop, $currentUser) : null;
         $dashboardRoute = $currentShop
@@ -43,7 +53,7 @@
             ? route('admin.mail-template.index', $shopRouteValue)
             : '#';
         $spamMailSettingRoute = '#';
-        if ($currentUser?->role === Constants::USER_TYPE_SUPER_ADMIN) {
+        if ($isSuperAdmin) {
             $spamSettingsShop = $currentShop;
 
             if (! $spamSettingsShop) {
@@ -80,7 +90,7 @@
 
     <nav class="mt-2">
         <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
-            @if($currentUser?->role === Constants::USER_TYPE_SUPER_ADMIN)
+            @if($isSuperAdmin)
                 @include('admin.layout.sidebars.super-admin', [
                         'currentRouteName' => $currentRouteName,
                         'dashboardRoute' => $dashboardRoute,
@@ -96,7 +106,7 @@
                         'spamMailSettingRoute' => $spamMailSettingRoute,
                         'selectedShopId' => $selectedShopId,
                     ])
-                @elseif($currentUser?->role === Constants::USER_TYPE_SHOP_ADMIN)
+                @elseif($isShopAdmin)
                 @include('admin.layout.sidebars.shop-admin', [
                         'currentRouteName' => $currentRouteName,
                         'dashboardRoute' => $dashboardRoute,

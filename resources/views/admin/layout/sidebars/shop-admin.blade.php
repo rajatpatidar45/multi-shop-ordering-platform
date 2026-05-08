@@ -35,13 +35,13 @@
     </a>
 </li>
 
-<li class="nav-item">
+<!-- <li class="nav-item">
     <a href="{{ $mailTemplateRoute }}"
         class="nav-link nav-tab {{ str_contains($currentRouteName, 'admin.mail-template') ? 'active' : '' }}">
         <i class="nav-icon fa fa-envelope" style="font-size: 0.8rem;"></i>
         <p class="brand-text font-weight-light">Mail Templates</p>
     </a>
-</li>
+</li> -->
 
 <!-- <li class="nav-item">
     <a href="{{ $abuseUserEmailRoute }}"
@@ -49,9 +49,10 @@
         <i class="nav-icon fa fa-shield" style="font-size: 0.8rem;"></i>
         <p class="brand-text font-weight-light">Abuse User Email</p>
     </a>
+
 </li> -->
 
-<li class="nav-item">
+<!-- <li class="nav-item">
     <a href="{{ $settingsRoute }}"
         class="nav-link nav-tab {{ str_contains($currentRouteName, 'admin.shop.settings') ? 'active' : '' }}">
         <i class="nav-icon fa fa-cog" style="font-size: 0.8rem;"></i>
@@ -65,7 +66,7 @@
         <i class="nav-icon fa fa-history" style="font-size: 0.8rem;"></i>
         <p class="brand-text font-weight-light">Logbook</p>
     </a>
-</li>
+</li> -->
 
 <li class="nav-item">
     <a href="{{ $legalPageRoute }}"
