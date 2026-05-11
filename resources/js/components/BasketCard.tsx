@@ -60,7 +60,7 @@ export default function BasketCard({
   
   return (
     <div
-      className={`relative text-left h-full rounded-xl border-2 p-5 transition-all duration-200 border-primary-40 flex flex-col ${
+      className={`relative text-left overflow-hidden md:flex-shrink-0 rounded-xl border-2 p-5 transition-all duration-200 border-primary-40 flex flex-col min-h-[500px] ${
         isSelected ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card hover:border-primary/40"
       }`}
     >
