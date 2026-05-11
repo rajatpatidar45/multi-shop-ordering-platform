@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 use App\Utils\Constants;
+use RuntimeException;
 
 class CategoryController extends Controller
 {
@@ -118,7 +119,11 @@ class CategoryController extends Controller
     {
         $this->authorize('delete', $category);
 
-        $this->categoryService->delete($category);
+        try {
+            $this->categoryService->delete($category);
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->with('error', $exception->getMessage());
+        }
 
         return redirect()->route('category.index')->with('success', 'Category deleted successfully.');
     }
@@ -162,7 +167,11 @@ class CategoryController extends Controller
         $this->ensureShopContextAccess($shop);
         $this->ensureCategoryBelongsToShop($shop, $category);
 
-        $this->categoryService->delete($category);
+        try {
+            $this->categoryService->delete($category);
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->with('error', $exception->getMessage());
+        }
 
         return redirect()->route('admin.shop.category.index', AdminShopRouteId::encode($shop, Auth::user()))->with('success', 'Category deleted successfully.');
     }
