@@ -102,8 +102,9 @@ class ShopController extends Controller
         $seoMetaKeywords = $shop->seoMetaKeywords();
         $seoFaviconUrl = $shop->seoFaviconUrl();
         $seoOgImageUrl = $shop->seoOgImageUrl();
+        $productPlaceholderImageUrl = $shop->productPlaceholderImageUrl();
 
-        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor', 'buttonFontColor', 'defaultAccentColor', 'defaultButtonFontColor', 'shopAccessType', 'shopAccessPassValue', 'hasShopAccessPass', 'shopAccessPassNeedsReset', 'paymentModes', 'stripePublishableKey', 'hasStripeSecretKey', 'stripeSecretKeyMasked', 'stripeBackgroundColor', 'stripeButtonColor', 'stripeDisplayName', 'stripeIconUrl', 'stripeLogoUrl', 'stripePreferLogoOverIcon', 'stripeCheckoutExpiresMinutes', 'hasStripeWebhookSecret', 'stripeWebhookSecretMasked', 'defaultStripeBackgroundColor', 'seoMetaTitle', 'seoMetaDescription', 'seoMetaKeywords', 'seoFaviconUrl', 'seoOgImageUrl'));
+        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor', 'buttonFontColor', 'defaultAccentColor', 'defaultButtonFontColor', 'shopAccessType', 'shopAccessPassValue', 'hasShopAccessPass', 'shopAccessPassNeedsReset', 'paymentModes', 'stripePublishableKey', 'hasStripeSecretKey', 'stripeSecretKeyMasked', 'stripeBackgroundColor', 'stripeButtonColor', 'stripeDisplayName', 'stripeIconUrl', 'stripeLogoUrl', 'stripePreferLogoOverIcon', 'stripeCheckoutExpiresMinutes', 'hasStripeWebhookSecret', 'stripeWebhookSecretMasked', 'defaultStripeBackgroundColor', 'seoMetaTitle', 'seoMetaDescription', 'seoMetaKeywords', 'seoFaviconUrl', 'seoOgImageUrl', 'productPlaceholderImageUrl'));
     }
 
     public function update(UpdateShopRequest $request, Shop $shop): RedirectResponse
@@ -166,6 +167,9 @@ class ShopController extends Controller
         $seoOgImagePath = isset($data['seo_og_image']) && $data['seo_og_image'] instanceof UploadedFile
             ? $this->storeSeoImage($shop, $data['seo_og_image'], AppSettingKeys::SHOP_SEO_OG_IMAGE_PATH)
             : $shop->seoOgImagePath();
+        $productPlaceholderImagePath = isset($data['product_placeholder_image']) && $data['product_placeholder_image'] instanceof UploadedFile
+            ? $this->storeSeoImage($shop, $data['product_placeholder_image'], AppSettingKeys::SHOP_PRODUCT_PLACEHOLDER_IMAGE_PATH)
+            : $shop->productPlaceholderImagePath();
 
         if (! preg_match('/^#[0-9A-F]{6}$/', $stripeBackgroundColor)) {
             $stripeBackgroundColor = AppSettingKeys::DEFAULT_STRIPE_BACKGROUND_COLOR;
@@ -203,7 +207,8 @@ class ShopController extends Controller
             $data['seo_meta_description'],
             $data['seo_meta_keywords'],
             $data['seo_favicon'],
-            $data['seo_og_image']
+            $data['seo_og_image'],
+            $data['product_placeholder_image']
         );
 
         if ($shopAccessType === AppSettingKeys::SHOP_ACCESS_RESTRICTED && $shopAccessPass === '' && ! $shop->accessPass()) {
@@ -477,6 +482,18 @@ class ShopController extends Controller
                 ],
                 [
                     'value' => $seoOgImagePath,
+                ]
+            );
+        }
+
+        if ($productPlaceholderImagePath) {
+            AppSetting::query()->updateOrCreate(
+                [
+                    'shop_id' => $shop->id,
+                    'key' => AppSettingKeys::SHOP_PRODUCT_PLACEHOLDER_IMAGE_PATH,
+                ],
+                [
+                    'value' => $productPlaceholderImagePath,
                 ]
             );
         }

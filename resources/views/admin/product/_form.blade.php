@@ -3,14 +3,14 @@
     $stockQuantity = old('stock_quantity', $product->stock_quantity ?? '');
     $editing = isset($product) && $product;
     $optionGroups = old('option_groups');
-    $placeholderImageUrl = "data:image/svg+xml;base64," . base64_encode(
+    $placeholderImageUrl = $productPlaceholderImageUrl ?? ("data:image/svg+xml;base64," . base64_encode(
         '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" viewBox="0 0 320 220">'
         . '<rect width="320" height="220" fill="#f3f4f6"/>'
         . '<path d="M105 145l32-38 24 28 22-18 32 28H105z" fill="#cbd5e1"/>'
         . '<circle cx="132" cy="86" r="14" fill="#d1d5db"/>'
         . '<text x="160" y="185" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" fill="#6b7280">No Image</text>'
         . '</svg>'
-    );
+    ));
     $currentImagePath = $product->image ?? null;
     $currentImageUrl = null;
 
@@ -349,7 +349,7 @@
 
                 const label = document.createElement('span');
                 label.className = 'product-image-preview-name';
-                label.textContent = labelText;
+                // label.textContent = labelText;
 
                 previewCard.appendChild(image);
                 previewCard.appendChild(label);
@@ -587,7 +587,7 @@
 
         .product-image-preview-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
             gap: 12px;
         }
 
@@ -606,8 +606,8 @@
 
         .product-image-preview {
             width: 100%;
-            height: 110px;
-            object-fit: cover;
+            /* height: 110px; */
+            /* object-fit: cover; */
             border-radius: 8px;
             display: block;
             margin-bottom: 8px;

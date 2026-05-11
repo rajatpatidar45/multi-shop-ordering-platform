@@ -68,6 +68,7 @@ class UpdateShopBannerSettingsRequest extends FormRequest
             'seo_meta_keywords' => 'nullable|string|max:1000',
             'seo_favicon' => 'nullable|file|mimes:jpg,jpeg,png,webp,svg,ico|max:5120',
             'seo_og_image' => 'nullable|file|mimes:jpg,jpeg,png,webp,svg|max:10240',
+            'product_placeholder_image' => 'nullable|file|mimes:jpg,jpeg,png,webp,svg|max:10240',
         ];
     }
 
