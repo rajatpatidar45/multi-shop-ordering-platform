@@ -31,6 +31,8 @@ class ValidationMessageSeeder extends Seeder
             ['field' => 'pickup_date', 'rule' => 'string', 'message' => 'Ophaaldatum moet een geldige tekstwaarde zijn.', 'original_message' => 'Pickup date must be a valid text value.', 'pages' => 'checkout'],
             ['field' => 'pickup_time', 'rule' => 'required', 'message' => 'Kies een afhaaltijdstip.', 'original_message' => 'Pickup time is required.', 'pages' => 'checkout'],
             ['field' => 'pickup_time', 'rule' => 'string', 'message' => 'Afhaaltijdstip moet een geldige tekstwaarde zijn.', 'original_message' => 'Pickup time must be a valid text value.', 'pages' => 'checkout'],
+            ['field' => 'rent_start_date', 'rule' => 'required', 'message' => 'Kies een startdatum voor de huurperiode.', 'original_message' => 'The rent start date field is required.', 'pages' => 'checkout'],
+            ['field' => 'rent_end_date', 'rule' => 'required', 'message' => 'Kies een einddatum voor de huurperiode.', 'original_message' => 'The rent end date field is required.', 'pages' => 'checkout'],
             ['field' => 'turnstile_token', 'rule' => 'required', 'message' => 'Bevestig dat je geen robot bent.', 'original_message' => 'Please verify that you are not a robot.', 'pages' => 'checkout'],
             ['field' => 'turnstile_token', 'rule' => 'string', 'message' => 'Ongeldige bot verificatie token.', 'original_message' => 'Invalid bot verification token.', 'pages' => 'checkout'],
             ['field' => 'turnstile_token', 'rule' => 'turnstile', 'message' => 'Bot verificatie is mislukt. Probeer opnieuw.', 'original_message' => 'Turnstile verification failed. Please try again.', 'pages' => 'checkout'],
