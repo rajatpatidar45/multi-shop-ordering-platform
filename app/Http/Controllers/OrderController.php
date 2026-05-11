@@ -298,6 +298,84 @@ class OrderController extends Controller
         );
     }
 
+    public function destroy(Order $order): RedirectResponse
+    {
+        $this->authorize('delete', $order);
+
+        $order->delete();
+
+        return redirect()->route('order.index')->with('success', 'Order deleted successfully.');
+    }
+
+    public function destroyForShop(Shop $shop, Order $order): RedirectResponse
+    {
+        $this->authorize('delete', $order);
+        $this->ensureShopContextAccess($shop);
+        abort_if((int) $order->shop_id !== (int) $shop->id, 404);
+
+        $order->delete();
+
+        return redirect()
+            ->route('admin.shop.order.index', AdminShopRouteId::encode($shop, Auth::user()))
+            ->with('success', 'Order deleted successfully.');
+    }
+
+    public function bulkDestroy(Request $request): RedirectResponse
+    {
+        $this->authorize('viewAny', Order::class);
+
+        $data = $request->validate([
+            'order_ids' => ['required', 'array', 'min:1'],
+            'order_ids.*' => ['required', 'integer', 'exists:orders,id'],
+        ]);
+
+        $user = Auth::user();
+        $query = Order::query()->whereIn('id', $data['order_ids']);
+
+        if ($user->role === Constants::USER_TYPE_SHOP_ADMIN) {
+            $query->where('shop_id', (int) $user->shop_id);
+        }
+
+        $orders = $query->get();
+        if ($orders->isEmpty()) {
+            return redirect()->back()->with('error', 'No eligible orders found for deletion.');
+        }
+
+        foreach ($orders as $order) {
+            $this->authorize('delete', $order);
+            $order->delete();
+        }
+
+        return redirect()->back()->with('success', $orders->count() . ' order(s) deleted successfully.');
+    }
+
+    public function bulkDestroyForShop(Request $request, Shop $shop): RedirectResponse
+    {
+        $this->authorize('viewAny', Order::class);
+        $this->ensureShopContextAccess($shop);
+
+        $data = $request->validate([
+            'order_ids' => ['required', 'array', 'min:1'],
+            'order_ids.*' => ['required', 'integer', 'exists:orders,id'],
+        ]);
+
+        $orders = Order::query()
+            ->where('shop_id', (int) $shop->id)
+            ->whereIn('id', $data['order_ids'])
+            ->get();
+
+        if ($orders->isEmpty()) {
+            return redirect()->back()->with('error', 'No eligible orders found for deletion.');
+        }
+
+        foreach ($orders as $order) {
+            $this->authorize('delete', $order);
+            $order->delete();
+        }
+
+        return redirect()->back()->with('success', $orders->count() . ' order(s) deleted successfully.');
+    }
+
     private function buildOrderQuery($user, ?int $shopId = null, ?string $status = null, ?string $dashboardFilter = null)
     {
         $query = Order::query()
@@ -420,6 +498,10 @@ class OrderController extends Controller
                 ? route('admin.shop.order.status.update', [$shopRouteValue, $order])
                 : route('order.status.update', $order);
 
+            $deleteUrl = $shopRouteValue
+                ? route('admin.shop.order.destroy', [$shopRouteValue, $order])
+                : route('order.destroy', $order);
+
             $paymentProvider = strtolower(trim((string) $order->payment_provider));
             $isStripePayment = $paymentProvider === 'stripe';
             $paymentStatus = PaymentStatus::normalize((string) $order->payment_status) ?? PaymentStatus::UNPAID->value;
@@ -432,6 +514,7 @@ class OrderController extends Controller
             };
 
             return [
+                'id' => (int) $order->id,
                 'order_number' => $order->order_number,
                 'shop_name' => $order->shop?->name ?: '-',
                 'customer_name' => $order->customer_name,
@@ -448,6 +531,7 @@ class OrderController extends Controller
                 'created_at' => $order->created_at?->format('d M Y h:i A') ?? '-',
                 'show_url' => $showUrl,
                 'status_update_url' => $statusUpdateUrl,
+                'delete_url' => $deleteUrl,
             ];
         })->values();
 

@@ -5,11 +5,13 @@ namespace App\Models;
 use App\Enums\OrderStatus;
 use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Activitylog\LogOptions;
 
 class Order extends Model
 {
     use LogsActivity;
+    use SoftDeletes;
     protected static $recordEvents = ['updated'];
     protected $table = "orders";
     protected $fillable = [
