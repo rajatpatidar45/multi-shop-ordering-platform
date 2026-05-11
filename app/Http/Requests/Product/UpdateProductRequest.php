@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\Shop;
 use App\Utils\Constants;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class UpdateProductRequest extends FormRequest
@@ -34,8 +35,17 @@ class UpdateProductRequest extends FormRequest
             'short_description' => 'nullable|string',
             'content' => 'nullable|string',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|dimensions:ratio=1/1|max:20480',
-            'pickup_start_date' => 'nullable|date',
-            'pickup_end_date' => 'nullable|date|after_or_equal:pickup_start_date',
+            'pickup_start_date' => [
+                Rule::requiredIf(fn () => strtolower((string) $this->input('product_type', Product::TYPE_SALE)) === Product::TYPE_RENT),
+                'nullable',
+                'date',
+            ],
+            'pickup_end_date' => [
+                Rule::requiredIf(fn () => strtolower((string) $this->input('product_type', Product::TYPE_SALE)) === Product::TYPE_RENT),
+                'nullable',
+                'date',
+                'after_or_equal:pickup_start_date',
+            ],
             'is_active' => 'required|boolean',
             'option_groups' => 'nullable|array',
             'option_groups.*.name' => 'nullable|string|max:255',

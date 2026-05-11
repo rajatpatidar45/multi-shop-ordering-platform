@@ -38,10 +38,12 @@ class HomeController extends Controller
                 'appSettings',
                 'categories' => fn ($query) => $query
                     ->where('is_active', 1)
+                    ->whereHas('subcategories.products', fn ($productQuery) => $productQuery->where('is_active', 1))
                     ->orderBy('sort_order')
                     ->with([
                         'subcategories' => fn ($subCategoryQuery) => $subCategoryQuery
                             ->where('is_active', 1)
+                            ->whereHas('products', fn ($productQuery) => $productQuery->where('is_active', 1))
                             ->orderBy('sort_order')
                             ->with([
                                 'products' => fn ($productQuery) => $productQuery

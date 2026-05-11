@@ -134,7 +134,7 @@
                             </div>
                         </div>
 
-                        <div class="col-sm-12 col-lg-6 col-xl-4">
+                        <div class="col-sm-12 col-lg-6 col-xl-4" id="pickupStartDateField">
                             <div class="form-group">
                                 <label for="pickup_start_date" class="form-label">Pickup Start Date</label>
                                 <input type="date" class="form-control @error('pickup_start_date') is-invalid @enderror" id="pickup_start_date" name="pickup_start_date"
@@ -143,7 +143,7 @@
                             </div>
                         </div>
 
-                        <div class="col-sm-12 col-lg-6 col-xl-4">
+                        <div class="col-sm-12 col-lg-6 col-xl-4" id="pickupEndDateField">
                             <div class="form-group">
                                 <label for="pickup_end_date" class="form-label">Pickup End Date</label>
                                 <input type="date" class="form-control @error('pickup_end_date') is-invalid @enderror" id="pickup_end_date" name="pickup_end_date"
@@ -172,7 +172,7 @@
 
                         <div class="col-sm-12 col-lg-12 col-md-12">
                             <div class="form-group">
-                                <label for="image" class="form-label"><b>Image</b>&nbsp;<small>(Accepts JPG, PNG, JPEG, WEBP. Max 20 MB. Required ratio: 1:1 – e.g. 200×200)</small></label>
+                                <label for="image" class="form-label"><b>Image</b>&nbsp;<small>(Accepts JPG, PNG, JPEG, WEBP. Max 20 MB. Required ratio: 1:1 – e.g. 500×500)</small></label>
                                 <div id="image-preview-grid" class="product-image-preview-grid mt-3"
                                     data-placeholder-image="{{ $placeholderImageUrl }}"
                                     data-current-image="{{ $currentImageUrl ?? '' }}"></div>
@@ -327,6 +327,10 @@
             const productTypeSelect = document.getElementById('product_type');
             const stockQuantityField = document.getElementById('stockQuantityField');
             const stockQuantityInput = document.getElementById('stock_quantity');
+            const pickupStartDateField = document.getElementById('pickupStartDateField');
+            const pickupEndDateField = document.getElementById('pickupEndDateField');
+            const pickupStartDateInput = document.getElementById('pickup_start_date');
+            const pickupEndDateInput = document.getElementById('pickup_end_date');
 
             function createImageCard(src, labelText, isPlaceholder = false) {
                 const previewCard = document.createElement('div');
@@ -401,6 +405,27 @@
 
                 if (!isRentProduct) {
                     stockQuantityInput.value = '';
+                }
+            }
+
+            function togglePickupDateFields() {
+                if (!productTypeSelect || !pickupStartDateField || !pickupEndDateField || !pickupStartDateInput || !pickupEndDateInput) {
+                    return;
+                }
+
+                const isRentProduct = productTypeSelect.value === '{{ \App\Models\Product::TYPE_RENT }}';
+
+                pickupStartDateField.style.display = isRentProduct ? '' : 'none';
+                pickupEndDateField.style.display = isRentProduct ? '' : 'none';
+
+                pickupStartDateInput.disabled = !isRentProduct;
+                pickupEndDateInput.disabled = !isRentProduct;
+                pickupStartDateInput.required = isRentProduct;
+                pickupEndDateInput.required = isRentProduct;
+
+                if (!isRentProduct) {
+                    pickupStartDateInput.value = '';
+                    pickupEndDateInput.value = '';
                 }
             }
 
@@ -505,9 +530,11 @@
 
             renderInitialImageState();
             toggleStockQuantityField();
+            togglePickupDateFields();
 
             if (productTypeSelect) {
                 productTypeSelect.addEventListener('change', toggleStockQuantityField);
+                productTypeSelect.addEventListener('change', togglePickupDateFields);
             }
 
             if (addGroupButton) {

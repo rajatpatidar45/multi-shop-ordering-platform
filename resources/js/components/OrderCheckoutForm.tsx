@@ -2097,9 +2097,9 @@ const OrderCheckoutForm = ({
           {isVerifyingStripeReturn
             ? "Betaling controleren..."
             : isPlacingOrder
-            ? "Bestelling plaatsen..."
+            ? "Aanvraag plaatsen..."
             : `${
-                selectedPaymentMode === PAYMENT_MODE_STRIPE ? "Verder naar betaling" : "Bestelling plaatsen"
+                selectedPaymentMode === PAYMENT_MODE_STRIPE ? "Verder naar betaling" : "Aanvraag plaatsen"
               } - ${formatCurrency(cartTotal)}`}
         </button>
       </form>
