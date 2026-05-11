@@ -60,7 +60,6 @@ class Order extends Model
                 'payment_provider',
                 'payment_status',
                 'payment_reference',
-                'payment_response',
             ])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()
