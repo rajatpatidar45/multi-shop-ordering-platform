@@ -10,6 +10,7 @@
         $indexRoute = $currentShop ? route('admin.shop.order.index', $shopRouteValue) : route('order.index');
         $dataRoute = $currentShop ? route('admin.shop.order.data', $shopRouteValue) : route('order.data');
         $exportRoute = $currentShop ? route('admin.shop.order.export', $shopRouteValue) : route('order.export');
+        $bulkDeleteRoute = $currentShop ? route('admin.shop.order.bulk-destroy', $shopRouteValue) : route('order.bulk-destroy');
         $dashboardFilter = $dashboardFilter ?? '';
         $selectedStatus = $selectedStatus ?? '';
         $search = $search ?? '';
@@ -23,7 +24,13 @@
             <div class="card">
                 <div class="card-header">
                     <h3 class="card-title">Orders</h3>
-                    <form method="POST" action="{{ $exportRoute }}" id="orderExportForm" class="mb-0 card-tools d-flex align-items-center" style="gap:8px;">
+                    <div class="card-tools d-flex align-items-center" style="gap:8px;">
+                    <form method="POST" action="{{ $bulkDeleteRoute }}" id="bulkDeleteOrdersForm" class="mb-0 d-flex align-items-center">
+                        @csrf
+                        <input type="hidden" name="order_ids" id="bulk_delete_order_ids">
+                        <button type="button" id="bulkDeleteOrdersBtn" class="btn btn-sm btn-danger" disabled>Delete Selected</button>
+                    </form>
+                    <form method="POST" action="{{ $exportRoute }}" id="orderExportForm" class="mb-0 d-flex align-items-center" style="gap:8px;">
                         @csrf
                         <input type="hidden" name="shop_id" id="export_shop_id" value="{{ $selectedShopId ?: '' }}">
                         <input type="hidden" name="status" id="export_status" value="{{ $selectedStatus }}">
@@ -33,6 +40,7 @@
                         <input type="date" name="to_date" id="export_to_date" value="{{ $selectedToDate }}" class="form-control form-control-sm" title="To date">
                         <button type="submit" class="btn btn-sm btn-primary w-100">Export Excel</button>
                     </form>
+                    </div>
                 </div>
                 <div class="card-body">
                     @if($dashboardFilter === 'orders_today')
@@ -49,6 +57,9 @@
                                     <table id="registerUsersTable" class="table table-striped table-bordered">
                                         <thead>
                                             <tr>
+                                                <th style="width: 35px;">
+                                                    <input type="checkbox" id="selectAllOrders">
+                                                </th>
                                                 <th>#</th>
                                                 <th>Order No.</th>
                                                 @if($showShopColumn)
@@ -115,9 +126,11 @@
 @endsection
 
 @section('scripts')
+    <script src="{{ asset('assets/admin/js/action.js') }}"></script>
     <script>
         $(document).ready(function () {
             const dataRoute = @json($dataRoute);
+            const csrfToken = @json(csrf_token());
             const showShopColumn = {{ $showShopColumn ? 'true' : 'false' }};
             const selectedStatus = @json($selectedStatus);
             const selectedSearch = @json($search);
@@ -128,7 +141,23 @@
             const isDashboardFiltered = dashboardFilter !== '';
             const escapeHtml = (value) => $('<div>').text(String(value ?? '')).html();
 
+            deleteActionHandler('.delete-order', {
+                confirmTitle: 'Delete Order',
+                confirmText: 'Are you sure you want to delete this order?',
+                adminuserText: 'You are not allowed to delete this order.',
+                confirmButtonText: 'Yes, delete order!'
+            });
+
             const columns = [
+                {
+                    data: null,
+                    name: 'select',
+                    orderable: false,
+                    searchable: false,
+                    render: function (data, type, row) {
+                        return `<input type="checkbox" class="order-row-checkbox" value="${row.id}">`;
+                    }
+                },
                 {
                     data: null,
                     name: 'row_number',
@@ -264,13 +293,20 @@
                                         Update Status
                                     </button>
                                 ` : ''}
+                                <form action="${row.delete_url}" method="POST" class="d-inline-block m-0 p-0">
+                                    <input type="hidden" name="_token" value="${csrfToken}">
+                                    <input type="hidden" name="_method" value="DELETE">
+                                    <button type="button" class="btn btn-danger btn-sm delete-order" title="Delete">
+                                        <i class="fa fa-trash"></i>
+                                    </button>
+                                </form>
                             </div>
                         `;
                     }
                 }
             );
 
-            const createdAtColumnIndex = showShopColumn ? 11 : 10;
+            const createdAtColumnIndex = showShopColumn ? 12 : 11;
 
             const table = $('#registerUsersTable').DataTable({
                 processing: true,
@@ -297,6 +333,69 @@
                 language: {
                     emptyTable: 'No Data Found'
                 }
+            });
+
+            function updateBulkDeleteState() {
+                const checked = $('.order-row-checkbox:checked').length;
+                $('#bulkDeleteOrdersBtn').prop('disabled', checked === 0);
+            }
+
+            $(document).on('change', '#selectAllOrders', function () {
+                const checked = $(this).is(':checked');
+                $('.order-row-checkbox').prop('checked', checked);
+                updateBulkDeleteState();
+            });
+
+            $(document).on('change', '.order-row-checkbox', function () {
+                const total = $('.order-row-checkbox').length;
+                const checked = $('.order-row-checkbox:checked').length;
+                $('#selectAllOrders').prop('checked', total > 0 && checked === total);
+                updateBulkDeleteState();
+            });
+
+            table.on('draw', function () {
+                $('#selectAllOrders').prop('checked', false);
+                updateBulkDeleteState();
+            });
+
+            $('#bulkDeleteOrdersBtn').on('click', function () {
+                if (window.current_user_type != window.is_super_admin) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Permission Denied',
+                        text: 'You are not allowed to delete orders.'
+                    });
+                    return;
+                }
+
+                const selectedIds = $('.order-row-checkbox:checked').map(function () {
+                    return Number($(this).val());
+                }).get();
+
+                if (selectedIds.length === 0) {
+                    return;
+                }
+
+                Swal.fire({
+                    title: 'Delete Selected Orders',
+                    text: `Are you sure you want to delete ${selectedIds.length} selected order(s)?`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#3085d6',
+                    cancelButtonColor: '#d33',
+                    confirmButtonText: 'Yes, delete selected orders!'
+                }).then((result) => {
+                    if (!result.isConfirmed) {
+                        return;
+                    }
+
+                    const form = $('#bulkDeleteOrdersForm');
+                    form.find('input[name="order_ids[]"]').remove();
+                    selectedIds.forEach((id) => {
+                        form.append(`<input type="hidden" name="order_ids[]" value="${id}">`);
+                    });
+                    form.submit();
+                });
             });
 
             $('#filter-form').on('submit', function (e) {

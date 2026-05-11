@@ -17,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
+use RuntimeException;
 
 class SubCategoryController extends Controller
 {
@@ -161,7 +162,11 @@ class SubCategoryController extends Controller
     {
         $this->authorize('delete', $subcategory);
 
-        $this->subCategoryService->delete($subcategory);
+        try {
+            $this->subCategoryService->delete($subcategory);
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->with('error', $exception->getMessage());
+        }
 
         return redirect()->route('subcategory.index')->with('success', 'Subcategory deleted successfully.');
     }
@@ -185,7 +190,11 @@ class SubCategoryController extends Controller
         $this->ensureShopContextAccess($shop);
         $this->ensureSubCategoryBelongsToShop($shop, $subcategory);
 
-        $this->subCategoryService->delete($subcategory);
+        try {
+            $this->subCategoryService->delete($subcategory);
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->with('error', $exception->getMessage());
+        }
 
         return redirect()->route('admin.shop.subcategory.index', AdminShopRouteId::encode($shop, Auth::user()))->with('success', 'Subcategory deleted successfully.');
     }

@@ -125,15 +125,20 @@ class ProductController extends Controller
     {
         $this->authorize('create', Product::class);
 
+        $user = Auth::user();
         $shops = $this->shopRepository->active();
-        $subcategories = $this->subcategoriesForUser(Auth::user());
+        $subcategories = $this->subcategoriesForUser($user);
         $currentShop = null;
         $isContextShop = false;
         $isPreviewOnly = true;
         $product = null;
         $formAction = route('product.store');
+        $placeholderShop = $user && $user->role === Constants::USER_TYPE_SHOP_ADMIN && $user->shop_id
+            ? Shop::query()->with('appSettings')->find((int) $user->shop_id)
+            : null;
+        $productPlaceholderImageUrl = $this->resolveProductPlaceholderImageUrl($placeholderShop);
 
-        return view('admin.product.create', compact('shops', 'subcategories', 'currentShop', 'isContextShop', 'isPreviewOnly', 'product', 'formAction'));
+        return view('admin.product.create', compact('shops', 'subcategories', 'currentShop', 'isContextShop', 'isPreviewOnly', 'product', 'formAction', 'productPlaceholderImageUrl'));
     }
 
     public function createForShop(Shop $shop): View
@@ -148,8 +153,9 @@ class ProductController extends Controller
         $isPreviewOnly = true;
         $product = null;
         $formAction = route('admin.shop.product.store', AdminShopRouteId::encode($shop, Auth::user()));
+        $productPlaceholderImageUrl = $this->resolveProductPlaceholderImageUrl($shop);
 
-        return view('admin.product.create', compact('shops', 'subcategories', 'currentShop', 'isContextShop', 'isPreviewOnly', 'product', 'formAction'));
+        return view('admin.product.create', compact('shops', 'subcategories', 'currentShop', 'isContextShop', 'isPreviewOnly', 'product', 'formAction', 'productPlaceholderImageUrl'));
     }
 
     public function edit(Product $product): View
@@ -163,8 +169,9 @@ class ProductController extends Controller
         $isContextShop = false;
         $isPreviewOnly = true;
         $formAction = route('product.update', $product);
+        $productPlaceholderImageUrl = $this->resolveProductPlaceholderImageUrl($product->shop);
 
-        return view('admin.product.edit', compact('shops', 'subcategories', 'currentShop', 'isContextShop', 'isPreviewOnly', 'product', 'formAction'));
+        return view('admin.product.edit', compact('shops', 'subcategories', 'currentShop', 'isContextShop', 'isPreviewOnly', 'product', 'formAction', 'productPlaceholderImageUrl'));
     }
 
     public function show(Product $product): View
@@ -191,8 +198,29 @@ class ProductController extends Controller
         $isContextShop = true;
         $isPreviewOnly = true;
         $formAction = route('admin.shop.product.update', [AdminShopRouteId::encode($shop, Auth::user()), $product]);
+        $productPlaceholderImageUrl = $this->resolveProductPlaceholderImageUrl($shop);
 
-        return view('admin.product.edit', compact('shops', 'subcategories', 'currentShop', 'isContextShop', 'isPreviewOnly', 'product', 'formAction'));
+        return view('admin.product.edit', compact('shops', 'subcategories', 'currentShop', 'isContextShop', 'isPreviewOnly', 'product', 'formAction', 'productPlaceholderImageUrl'));
+    }
+
+    private function resolveProductPlaceholderImageUrl(?Shop $shop): string
+    {
+        $dynamicPlaceholder = $shop?->productPlaceholderImageUrl()
+            ?? $shop?->seoOgImageUrl()
+            ?? $shop?->hero_banner_url;
+
+        if (filled($dynamicPlaceholder)) {
+            return (string) $dynamicPlaceholder;
+        }
+
+        return "data:image/svg+xml;base64," . base64_encode(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" viewBox="0 0 320 220">'
+            . '<rect width="320" height="220" fill="#f3f4f6"/>'
+            . '<path d="M105 145l32-38 24 28 22-18 32 28H105z" fill="#cbd5e1"/>'
+            . '<circle cx="132" cy="86" r="14" fill="#d1d5db"/>'
+            . '<text x="160" y="185" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" fill="#6b7280">No Image</text>'
+            . '</svg>'
+        );
     }
 
     public function showForShop(Shop $shop, Product $product): View

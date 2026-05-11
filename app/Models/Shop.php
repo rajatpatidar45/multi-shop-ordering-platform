@@ -349,6 +349,20 @@ class Shop extends Model
         return $path ? asset('storage/' . $path) : null;
     }
 
+    public function productPlaceholderImagePath(): ?string
+    {
+        $value = trim((string) $this->appSettingValue(AppSettingKeys::SHOP_PRODUCT_PLACEHOLDER_IMAGE_PATH, ''));
+
+        return $value !== '' ? ltrim($value, '/') : null;
+    }
+
+    public function productPlaceholderImageUrl(): ?string
+    {
+        $path = $this->productPlaceholderImagePath();
+
+        return $path ? asset('storage/' . $path) : null;
+    }
+
     protected function heroBannerUrl(): Attribute
     {
         return Attribute::make(

@@ -42,6 +42,10 @@ class SubCategoryService
     public function delete(SubCategory $subCategory): void
     {
         DB::transaction(function () use ($subCategory) {
+            if ($subCategory->products()->exists()) {
+                throw new RuntimeException('Subcategory cannot be deleted while products are linked to it. Remove those products first.');
+            }
+
             $this->subCategoryRepository->delete($subCategory);
         });
     }

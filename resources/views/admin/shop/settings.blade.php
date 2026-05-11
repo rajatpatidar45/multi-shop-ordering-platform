@@ -250,6 +250,31 @@
                                                                 @error('button_font_color')<span class="error">{{ $message }}</span>@enderror
                                                             </div>
                                                         </div>
+
+                                                        <div class="col-sm-12 col-lg-6 col-md-6">
+                                                            <div class="form-group mb-0">
+                                                                <label for="product_placeholder_image" class="form-label">
+                                                                    <b>Product Placeholder Image</b>&nbsp;<small>(JPG, PNG, JPEG, WEBP, SVG. Max 10 MB)</small>
+                                                                </label>
+                                                                <div class="img_box mb-2">
+                                                                    <img
+                                                                        id="product_placeholder_image_preview"
+                                                                        src="{{ old('product_placeholder_image') ? $placeholderImageUrl : ($productPlaceholderImageUrl ?: $placeholderImageUrl) }}"
+                                                                        data-placeholder-image="{{ $placeholderImageUrl }}"
+                                                                        onerror="this.onerror=null;this.src=this.dataset.placeholderImage || '{{ $placeholderImageUrl }}';"
+                                                                        alt="Product placeholder preview"
+                                                                        style="height:100px">
+                                                                </div>
+                                                                <input
+                                                                    type="file"
+                                                                    class="file_bor_none mt-1"
+                                                                    id="product_placeholder_image"
+                                                                    name="product_placeholder_image"
+                                                                    accept=".png,.jpg,.jpeg,.webp,.svg,image/*"
+                                                                    onchange="previewImage('product_placeholder_image','product_placeholder_image_preview')">
+                                                                @error('product_placeholder_image')<div class="error">{{ $message }}</div>@enderror
+                                                            </div>
+                                                        </div>
                                                          @php
                                                                 $selectedPaymentModes = old('payment_modes', $paymentModes ?? ['normal']);
                                                                 $selectedPaymentModes = is_array($selectedPaymentModes) ? $selectedPaymentModes : ['normal'];
@@ -653,6 +678,7 @@
                                                                                     @error('seo_og_image')<div class="error">{{ $message }}</div>@enderror
                                                                                 </div>
                                                                             </div>
+
                                                                         </div>
                                                                     </div>
                                                                 </div>

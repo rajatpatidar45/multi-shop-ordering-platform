@@ -59,6 +59,7 @@ class ExportOrderExcel implements ShouldQueue
                 'orders.created_at',
             ])
             ->leftJoin('shops', 'shops.id', '=', 'orders.shop_id')
+            ->whereNull('orders.deleted_at')
             ->withCount('items');
 
         if ($this->shopId) {

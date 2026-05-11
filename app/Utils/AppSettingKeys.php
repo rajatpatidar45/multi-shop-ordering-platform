@@ -25,6 +25,7 @@ class AppSettingKeys
     public const SHOP_SEO_META_KEYWORDS = 'shop_seo_meta_keywords';
     public const SHOP_SEO_FAVICON_PATH = 'shop_seo_favicon_path';
     public const SHOP_SEO_OG_IMAGE_PATH = 'shop_seo_og_image_path';
+    public const SHOP_PRODUCT_PLACEHOLDER_IMAGE_PATH = 'shop_product_placeholder_image_path';
     public const EMAIL_VERIFICATION_DISPOSABLE_MESSAGE = 'email_verification_disposable_message';
     public const EMAIL_VERIFICATION_INVALID_FORMAT_MESSAGE = 'email_verification_invalid_format_message';
     public const EMAIL_VERIFICATION_RISKY_MESSAGE = 'email_verification_risky_message';
