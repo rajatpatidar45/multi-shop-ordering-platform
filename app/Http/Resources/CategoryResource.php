@@ -18,6 +18,7 @@ class CategoryResource extends JsonResource
         return [
             'id' => ApiId::encode($this->id),
             'name' => $this->name,
+            'description' => $this->description,
             'sort_order' => $this->sort_order,
             'subcategories' => SubCategoryResource::collection($this->whenLoaded('subcategories')),
         ];
