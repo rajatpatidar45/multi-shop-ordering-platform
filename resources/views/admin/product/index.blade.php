@@ -256,19 +256,12 @@
         </div>
     </div>
 
-    <div class="modal fade" id="productImagePreviewModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
-            <div class="modal-content border-0">
-                <div class="modal-header">
-                    <h5 class="modal-title">Product Image</h5>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-                <div class="modal-body text-center p-3">
-                    <img src="" alt="Product preview" id="productImagePreviewModalImage" class="img-fluid product-preview-modal-image">
-                </div>
-            </div>
+    <div id="productImageLightbox" class="product-image-lightbox" aria-hidden="true">
+        <button type="button" class="product-image-lightbox-close" id="productImageLightboxClose" aria-label="Close preview">
+            &times;
+        </button>
+        <div class="product-image-lightbox-inner">
+            <img src="" alt="Product preview" id="productImageLightboxImage" class="product-preview-modal-image">
         </div>
     </div>
 @endsection
@@ -293,6 +286,31 @@
             const canReorder =
                 selectedSubCategoryId > 0 &&
                 !hasSearch;
+            const productImageLightbox = document.getElementById('productImageLightbox');
+            const productImageLightboxImage = document.getElementById('productImageLightboxImage');
+            const productImageLightboxClose = document.getElementById('productImageLightboxClose');
+
+            function openImageLightbox(imageUrl) {
+                if (!productImageLightbox || !productImageLightboxImage || !imageUrl) {
+                    return;
+                }
+
+                productImageLightboxImage.src = imageUrl;
+                productImageLightbox.classList.add('is-open');
+                productImageLightbox.setAttribute('aria-hidden', 'false');
+                document.body.classList.add('product-lightbox-open');
+            }
+
+            function closeImageLightbox() {
+                if (!productImageLightbox || !productImageLightboxImage) {
+                    return;
+                }
+
+                productImageLightbox.classList.remove('is-open');
+                productImageLightbox.setAttribute('aria-hidden', 'true');
+                productImageLightboxImage.src = '';
+                document.body.classList.remove('product-lightbox-open');
+            }
 
             function fixHelperWidths(e, tr) {
                 const $originals = tr.children();
@@ -368,12 +386,25 @@
                     return;
                 }
 
-                $('#productImagePreviewModalImage').attr('src', imageUrl);
-                $('#productImagePreviewModal').modal('show');
+                openImageLightbox(imageUrl);
             });
 
-            $('#productImagePreviewModal').on('hidden.bs.modal', function() {
-                $('#productImagePreviewModalImage').attr('src', '');
+            if (productImageLightboxClose) {
+                productImageLightboxClose.addEventListener('click', closeImageLightbox);
+            }
+
+            if (productImageLightbox) {
+                productImageLightbox.addEventListener('click', function(event) {
+                    if (event.target === productImageLightbox) {
+                        closeImageLightbox();
+                    }
+                });
+            }
+
+            document.addEventListener('keydown', function(event) {
+                if (event.key === 'Escape') {
+                    closeImageLightbox();
+                }
             });
 
             $(document).on('change', '.js-status-toggle', function() {
@@ -524,6 +555,56 @@
             border-radius: 14px;
         }
 
+        .product-image-lightbox {
+            position: fixed;
+            inset: 0;
+            background: rgba(17, 24, 39, 0.82);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            padding: 24px;
+        }
+
+        .product-image-lightbox.is-open {
+            display: flex;
+        }
+
+        .product-image-lightbox-inner {
+            max-width: min(92vw, 1080px);
+            max-height: 88vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .product-image-lightbox .product-preview-modal-image {
+            max-width: 100%;
+            max-height: 88vh;
+            object-fit: contain;
+            border-radius: 12px;
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.35);
+            background: #fff;
+        }
+
+        .product-image-lightbox-close {
+            position: absolute;
+            top: 16px;
+            right: 20px;
+            border: 0;
+            background: rgba(255, 255, 255, 0.2);
+            color: #fff;
+            width: 40px;
+            height: 40px;
+            border-radius: 999px;
+            font-size: 30px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        body.product-lightbox-open {
+            overflow: hidden;
+        }
+
     </style>
 @endsection
-
