@@ -4,6 +4,7 @@
     @php
         $templateTypeOptions = [
             'general' => 'General',
+            'admin_new_order_mail' => 'Admin - New Order',
             'order_placed' => 'Order Placed',
             'order_status_pending' => 'Order Status Pending',
             'order_status_confirmed' => 'Order Status Confirmed',

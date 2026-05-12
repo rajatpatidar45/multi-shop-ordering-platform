@@ -48,41 +48,76 @@ class OrderMailService
     {
         /** @var Order|null $order */
         $order = Order::query()
-            ->with(['shop', 'items.options'])
+            ->with(['shop.shopAdmin', 'items.options'])
             ->find($orderId);
 
         if (! $order) {
             return;
         }
 
-        $recipient = trim((string) $order->customer_email);
-        if ($recipient === '') {
+        $customerRecipient = trim((string) $order->customer_email);
+        if ($customerRecipient !== '') {
+            [$subject, $html] = $this->buildMessage($order, $eventType, $oldStatus, $newStatus);
+            $resolvedTemplate = $this->resolveTemplate($order->shop, $eventType, $newStatus);
+
+            Log::info('Order mail template resolved', [
+                'order_id' => (int) $order->id,
+                'order_number' => (string) $order->order_number,
+                'shop_id' => (int) $order->shop_id,
+                'recipient' => $customerRecipient,
+                'event_type' => $eventType,
+                'old_status' => $oldStatus,
+                'new_status' => $newStatus,
+                'resolved_template_id' => $resolvedTemplate?->id,
+                'resolved_template_type' => $resolvedTemplate?->type,
+                'subject_preview' => mb_substr((string) $subject, 0, 120),
+            ]);
+
+            Mail::to($customerRecipient)->send(new OrderDynamicTemplateMail($subject, $html));
+        }
+
+        if ($eventType !== self::EVENT_ORDER_PLACED || ! $order->shop) {
             return;
         }
 
-        [$subject, $html] = $this->buildMessage($order, $eventType, $oldStatus, $newStatus);
-        $resolvedTemplate = $this->resolveTemplate($order->shop, $eventType, $newStatus);
+        $adminRecipient = $this->shopAdminRecipientForShop($order->shop);
+        if (! $adminRecipient) {
+            return;
+        }
 
-        Log::info('Order mail template resolved', [
+        [$adminSubject, $adminHtml] = $this->buildMessage(
+            $order,
+            $eventType,
+            $oldStatus,
+            $newStatus,
+            'admin_new_order_mail'
+        );
+        $adminTemplate = $this->resolveTemplate($order->shop, $eventType, $newStatus, 'admin_new_order_mail');
+
+        Log::info('Admin order mail template resolved', [
             'order_id' => (int) $order->id,
             'order_number' => (string) $order->order_number,
             'shop_id' => (int) $order->shop_id,
-            'recipient' => $recipient,
+            'recipient' => $adminRecipient,
             'event_type' => $eventType,
-            'old_status' => $oldStatus,
-            'new_status' => $newStatus,
-            'resolved_template_id' => $resolvedTemplate?->id,
-            'resolved_template_type' => $resolvedTemplate?->type,
-            'subject_preview' => mb_substr((string) $subject, 0, 120),
+            'resolved_template_id' => $adminTemplate?->id,
+            'resolved_template_type' => $adminTemplate?->type,
+            'subject_preview' => mb_substr((string) $adminSubject, 0, 120),
         ]);
 
-        Mail::to($recipient)->send(new OrderDynamicTemplateMail($subject, $html));
+        Mail::to($adminRecipient)->send(new OrderDynamicTemplateMail($adminSubject, $adminHtml));
     }
 
-    private function buildMessage(Order $order, string $eventType, ?string $oldStatus, ?string $newStatus): array
+    private function buildMessage(
+        Order $order,
+        string $eventType,
+        ?string $oldStatus,
+        ?string $newStatus,
+        ?string $forcedTemplateType = null
+    ): array
     {
         $shop = $order->shop;
-        $template = $shop ? $this->resolveTemplate($shop, $eventType, $newStatus) : null;
+        $template = $shop ? $this->resolveTemplate($shop, $eventType, $newStatus, $forcedTemplateType) : null;
         $fallbackSubject = $this->fallbackSubject($order, $eventType, $newStatus);
         $fallbackHtml = $this->fallbackHtml($order, $eventType, $oldStatus, $newStatus);
 
@@ -104,9 +139,19 @@ class OrderMailService
         ];
     }
 
-    private function resolveTemplate(Shop $shop, string $eventType, ?string $newStatus): ?ShopMailTemplate
+    private function resolveTemplate(
+        Shop $shop,
+        string $eventType,
+        ?string $newStatus,
+        ?string $forcedTemplateType = null
+    ): ?ShopMailTemplate
     {
         $candidateTypes = [];
+
+        $forcedTemplateType = strtolower(trim((string) $forcedTemplateType));
+        if ($forcedTemplateType !== '') {
+            $candidateTypes[] = $forcedTemplateType;
+        }
 
         if ($eventType === self::EVENT_ORDER_PLACED) {
             $candidateTypes[] = self::EVENT_ORDER_PLACED;
@@ -135,6 +180,22 @@ class OrderMailService
             if ($template) {
                 return $template;
             }
+        }
+
+        return null;
+    }
+
+    private function shopAdminRecipientForShop(Shop $shop): ?string
+    {
+        $shop->loadMissing('shopAdmin');
+        $shopAdminEmail = trim((string) data_get($shop, 'shopAdmin.email', ''));
+        if ($shopAdminEmail !== '' && filter_var($shopAdminEmail, FILTER_VALIDATE_EMAIL)) {
+            return strtolower($shopAdminEmail);
+        }
+
+        $shopEmail = trim((string) data_get($shop, 'email', ''));
+        if ($shopEmail !== '' && filter_var($shopEmail, FILTER_VALIDATE_EMAIL)) {
+            return strtolower($shopEmail);
         }
 
         return null;
@@ -451,4 +512,3 @@ HTML;
         return trim($date . ' ' . $time);
     }
 }
-
