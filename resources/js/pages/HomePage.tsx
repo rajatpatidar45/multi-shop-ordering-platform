@@ -411,6 +411,7 @@ const HomePage = () => {
         label,
         type: getTabTypeFromName(label),
         categoryId: category?.id ?? null,
+        description: typeof category?.description === "string" ? category.description : "",
       };
     });
   }, [shopData?.categories]);
@@ -420,6 +421,17 @@ const HomePage = () => {
   const [isSubcategoryLoading, setIsSubcategoryLoading] = useState(false);
 
   const [showOrderSection, setShowOrderSection] = useState(false);
+  const [categoryTooltip, setCategoryTooltip] = useState<{
+    html: string;
+    left: number;
+    top: number;
+    visible: boolean;
+  }>({
+    html: "",
+    left: 0,
+    top: 0,
+    visible: false,
+  });
   const [cartItems, setCartItems] = useState([]);
   const [orderFormData, setOrderFormData] = useState({
     name: "",
@@ -960,20 +972,56 @@ const HomePage = () => {
           <div className="max-w-fit mx-auto">
             <div className="flex flex-nowrap overflow-x-auto gap-1 rounded-lg border border-border mb-6">
               {orderTabs.map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setActiveTab(tab.key)}
-                  className={`flex-shrink-0 px-4 py-3 text-sm font-bold transition bg-card text-muted-foreground hover:text-foreground ${
-                    activeTab === tab.key
-                      ? "bg-primary text-black"
-                      : "bg-card text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {tab.label}
-                </button>
+                <div key={tab.key} className="relative flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab(tab.key)}
+                    onMouseEnter={(event) => {
+                      const description = tab.description?.trim();
+                      if (!description) return;
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      setCategoryTooltip({
+                        html: description,
+                        left: rect.left + rect.width / 2,
+                        top: rect.bottom + 8,
+                        visible: true,
+                      });
+                    }}
+                    onMouseLeave={() =>
+                      setCategoryTooltip((prev) => ({ ...prev, visible: false }))
+                    }
+                    onFocus={(event) => {
+                      const description = tab.description?.trim();
+                      if (!description) return;
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      setCategoryTooltip({
+                        html: description,
+                        left: rect.left + rect.width / 2,
+                        top: rect.bottom + 8,
+                        visible: true,
+                      });
+                    }}
+                    onBlur={() =>
+                      setCategoryTooltip((prev) => ({ ...prev, visible: false }))
+                    }
+                    className={`px-4 py-3 text-sm font-bold transition bg-card text-muted-foreground hover:text-foreground ${
+                      activeTab === tab.key
+                        ? "bg-primary text-black"
+                        : "bg-card text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                </div>
               ))}
             </div>
+            {categoryTooltip.visible && categoryTooltip.html.trim() !== "" ? (
+              <div
+                className="category-tab-tooltip pointer-events-none fixed z-[2000] w-80 max-w-[90vw] -translate-x-1/2 rounded-lg border border-border bg-white p-3 text-left text-xs leading-5 text-foreground shadow-lg"
+                style={{ left: `${categoryTooltip.left}px`, top: `${categoryTooltip.top}px` }}
+                dangerouslySetInnerHTML={{ __html: categoryTooltip.html }}
+              />
+            ) : null}
           </div>
         </div>
       </section>

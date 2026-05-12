@@ -301,6 +301,15 @@
     </div>
 </form>
 
+<div id="productFormImageLightbox" class="product-image-lightbox" aria-hidden="true">
+    <button type="button" class="product-image-lightbox-close" id="productFormImageLightboxClose" aria-label="Close preview">
+        &times;
+    </button>
+    <div class="product-image-lightbox-inner">
+        <img src="" alt="Product preview" id="productFormImageLightboxImage" class="product-preview-modal-image">
+    </div>
+</div>
+
 @push('page-scripts')
     <script src="https://cdn.ckeditor.com/ckeditor5/41.4.2/classic/ckeditor.js"></script>
     <script>
@@ -340,10 +349,17 @@
                 image.className = 'product-image-preview';
                 image.alt = labelText;
                 image.src = src;
+                image.dataset.fullImage = isPlaceholder ? '' : src;
+
+                if (!isPlaceholder) {
+                    image.classList.add('product-image-preview-trigger');
+                }
 
                 if (!isPlaceholder) {
                     image.onerror = function () {
                         image.src = imagePreviewGrid.dataset.placeholderImage;
+                        image.dataset.fullImage = '';
+                        image.classList.remove('product-image-preview-trigger');
                     };
                 }
 
@@ -386,12 +402,20 @@
                     return;
                 }
 
-                const image = createImageCard(URL.createObjectURL(file), file.name);
-                const imageTag = image.querySelector('.product-image-preview');
-                imageTag.onload = function () {
-                    URL.revokeObjectURL(imageTag.src);
+                const reader = new FileReader();
+                reader.onload = function (event) {
+                    const previewSrc = typeof event.target?.result === 'string' ? event.target.result : '';
+                    if (!previewSrc) {
+                        renderInitialImageState();
+                        return;
+                    }
+                    const image = createImageCard(previewSrc, file.name);
+                    imagePreviewGrid.appendChild(image);
                 };
-                imagePreviewGrid.appendChild(image);
+                reader.onerror = function () {
+                    renderInitialImageState();
+                };
+                reader.readAsDataURL(file);
             }
 
             function toggleStockQuantityField() {
@@ -565,6 +589,55 @@
                 }
             });
 
+            const productFormImageLightbox = document.getElementById('productFormImageLightbox');
+            const productFormImageLightboxImage = document.getElementById('productFormImageLightboxImage');
+            const productFormImageLightboxClose = document.getElementById('productFormImageLightboxClose');
+
+            function openImageLightbox(imageUrl) {
+                if (!productFormImageLightbox || !productFormImageLightboxImage || !imageUrl) {
+                    return;
+                }
+
+                productFormImageLightboxImage.src = imageUrl;
+                productFormImageLightbox.classList.add('is-open');
+                productFormImageLightbox.setAttribute('aria-hidden', 'false');
+                document.body.classList.add('product-lightbox-open');
+            }
+
+            function closeImageLightbox() {
+                if (!productFormImageLightbox || !productFormImageLightboxImage) {
+                    return;
+                }
+
+                productFormImageLightbox.classList.remove('is-open');
+                productFormImageLightbox.setAttribute('aria-hidden', 'true');
+                productFormImageLightboxImage.src = '';
+                document.body.classList.remove('product-lightbox-open');
+            }
+
+            $(document).on('click', '.product-image-preview-trigger', function() {
+                const imageUrl = this.dataset.fullImage || this.src;
+                openImageLightbox(imageUrl);
+            });
+
+            if (productFormImageLightboxClose) {
+                productFormImageLightboxClose.addEventListener('click', closeImageLightbox);
+            }
+
+            if (productFormImageLightbox) {
+                productFormImageLightbox.addEventListener('click', function(event) {
+                    if (event.target === productFormImageLightbox) {
+                        closeImageLightbox();
+                    }
+                });
+            }
+
+            document.addEventListener('keydown', function(event) {
+                if (event.key === 'Escape') {
+                    closeImageLightbox();
+                }
+            });
+
             if (productForm) {
                 productForm.addEventListener('submit', function () {
                     editors.forEach(function (editor) {
@@ -613,6 +686,10 @@
             margin-bottom: 8px;
         }
 
+        .product-image-preview-trigger {
+            cursor: zoom-in;
+        }
+
         .product-image-preview-name {
             display: block;
             font-size: 0.85rem;
@@ -642,6 +719,62 @@
 
         .card.option-group-card .card-body {
             background: #fff;
+        }
+
+        .product-preview-modal-image {
+            max-height: 70vh;
+            border-radius: 14px;
+        }
+
+        .product-image-lightbox {
+            position: fixed;
+            inset: 0;
+            background: rgba(17, 24, 39, 0.82);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            padding: 24px;
+        }
+
+        .product-image-lightbox.is-open {
+            display: flex;
+        }
+
+        .product-image-lightbox-inner {
+            max-width: min(92vw, 1080px);
+            max-height: 88vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .product-image-lightbox .product-preview-modal-image {
+            max-width: 100%;
+            max-height: 88vh;
+            object-fit: contain;
+            border-radius: 12px;
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.35);
+            background: #fff;
+        }
+
+        .product-image-lightbox-close {
+            position: absolute;
+            top: 16px;
+            right: 20px;
+            border: 0;
+            background: rgba(255, 255, 255, 0.2);
+            color: #fff;
+            width: 40px;
+            height: 40px;
+            border-radius: 999px;
+            font-size: 30px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        body.product-lightbox-open {
+            overflow: hidden;
         }
     </style>
 @endpush
