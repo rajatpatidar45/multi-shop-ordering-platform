@@ -83,8 +83,8 @@ export default function BasketCard({
           />
         </button>
       </div>
-      <h3 className="text-lg font-bold text-card-foreground mb-0.5">{product.name}</h3>
-      <p className="text-xl font-extrabold text-secondary mb-2">vanaf {product.priceLabel}</p>
+      <h3 className="text-lg font-bold text-card-foreground mb-0.5 break-words">{product.name}</h3>
+      <p className="text-xl font-extrabold text-secondary mb-2 break-words">vanaf {product.priceLabel}</p>
       {isRentProduct ? (
         <span className="inline-block text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full mb-2">
           {/* Verhuur product{stockQuantity > 0 ? ` - Stock: ${stockQuantity}` : ""} */}
@@ -96,7 +96,7 @@ export default function BasketCard({
           {product.pickupWindow}
         </span>
       ) : null}
-      <p className="text-muted-foreground text-sm mb-3">{product.description}</p>
+      <p className="text-muted-foreground text-sm mb-3 break-words">{product.description}</p>
       {product.contents && product.contents.length > 0 && (
         <>
           <button
