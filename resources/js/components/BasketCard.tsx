@@ -60,7 +60,7 @@ export default function BasketCard({
 
   return (
     <div
-      className={`relative text-left overflow-hidden md:flex-shrink-0 rounded-xl border-2 p-5 transition-all duration-200 border-primary-40 flex flex-col h-full ${isSelected ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card hover:border-primary/40"
+      className={`relative text-left overflow-hidden md:flex-shrink-0 rounded-xl border-2 p-5 transition-all duration-200 border-primary-40 flex flex-col h-full  ${isSelected ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card hover:border-primary/40"
         }`}
     >
       {isSelected && selectionNumber && (
@@ -97,23 +97,27 @@ export default function BasketCard({
         </span>
       ) : null}
       <p className="text-muted-foreground text-sm mb-3">{product.description}</p>
-      <button
-        type="button"
-        onClick={() => setShowContents(!showContents)}
-        className="flex items-center gap-1 text-sm font-semibold text-primary cursor-pointer hover:underline"
-      >
-        Inhoud
-        <ChevronDownIcon className={`w-4 h-4 transition-transform duration-300 ${showContents ? "rotate-180" : ""}`} />
-      </button>
-      {showContents && product.contents && (
-        <ul className="space-y-1 mt-2">
-          {product.contents.map((item, index) => (
-            <li key={index} className="flex gap-2 text-sm text-card-foreground items-start">
-              <span className="w-1.5 mt-[6px] h-1.5 rounded-full bg-primary shrink-0"></span>
-              {item}
-            </li>
-          ))}
-        </ul>
+      {product.contents && product.contents.length > 0 && (
+        <>
+          <button
+            type="button"
+            onClick={() => setShowContents(!showContents)}
+            className="flex items-center gap-1 text-sm font-semibold text-primary cursor-pointer hover:underline"
+          >
+            Inhoud
+            <ChevronDownIcon className={`w-4 h-4 transition-transform duration-300 ${showContents ? "rotate-180" : ""}`} />
+          </button>
+          {showContents && (
+            <ul className="space-y-1 mt-2">
+              {product.contents.map((item, index) => (
+                <li key={index} className="flex gap-2 text-sm text-card-foreground items-start">
+                  <span className="w-1.5 mt-[6px] h-1.5 rounded-full bg-primary shrink-0"></span>
+                  {item}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
       <p className="text-xs text-muted-foreground mt-2">{product.extraOptions}</p>
       <div className="flex-1" />

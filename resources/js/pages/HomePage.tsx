@@ -212,37 +212,39 @@ function mapSubcategoriesToSections(subcategories) {
     .map((subcategory) => {
       const sourceProducts = Array.isArray(subcategory?.products) ? subcategory.products : [];
       // console.log(`Mapping products for subcategory "${subcategory?.name}":`, sourceProducts);
-      const mappedProducts = sourceProducts.map((product) => {
-        const optionGroups = getProductExtrasFromGroups(product?.option_groups);
-        const basePrice = parsePriceToNumber(product?.price);
-        const totalOptions = optionGroups.reduce((sum, group) => sum + (group.values?.length || 0), 0);
+      const mappedProducts = sourceProducts
+        .map((product) => {
+          const optionGroups = getProductExtrasFromGroups(product?.option_groups);
+          const basePrice = parsePriceToNumber(product?.price);
+          const totalOptions = optionGroups.reduce((sum, group) => sum + (group.values?.length || 0), 0);
+          const contents = splitProductContent(product?.content);
 
-        return {
-          id: product?.id,
-          selectionKey: buildProductSelectionKey(product, optionGroups, subcategory?.name),
-          name: product?.name,
-          priceLabel: formatCurrency(basePrice),
-          basePrice,
-          productType: getProductType(product),
-          stockQuantity:
-            product?.stock_quantity === null || product?.stock_quantity === undefined
-              ? null
-              : Number(product.stock_quantity),
-          description: product?.short_description,
-          extraOptions:
-            totalOptions > 0
-              ? `+ ${totalOptions} extra opties${totalOptions > 1 ? "s" : ""} beschikbaar`
-              : "",
-          image: product?.image,
-          contents: splitProductContent(product?.content),
-          optionGroups,
-          pickupStartDate: product?.pickup_start_date,
-          pickupEndDate: product?.pickup_end_date,
-          rentStartDate: product?.rent_start_date ?? product?.pickup_start_date,
-          rentEndDate: product?.rent_end_date ?? product?.pickup_end_date,
-          pickupWindow: createPickupWindow(product?.pickup_start_date, product?.pickup_end_date),
-        };
-      });
+          return {
+             id: product?.id,
+             selectionKey: buildProductSelectionKey(product, optionGroups, subcategory?.name),
+             name: product?.name,
+             priceLabel: formatCurrency(basePrice),
+             basePrice,
+             productType: getProductType(product),
+             stockQuantity:
+               product?.stock_quantity === null || product?.stock_quantity === undefined
+                 ? null
+                 : Number(product.stock_quantity),
+             description: product?.short_description,
+             extraOptions:
+               totalOptions > 0
+                 ? `+ ${totalOptions} extra opties${totalOptions > 1 ? "s" : ""} beschikbaar`
+                 : "",
+             image: product?.image,
+             contents,
+             optionGroups,
+             pickupStartDate: product?.pickup_start_date,
+             pickupEndDate: product?.pickup_end_date,
+             rentStartDate: product?.rent_start_date ?? product?.pickup_start_date,
+             rentEndDate: product?.rent_end_date ?? product?.pickup_end_date,
+             pickupWindow: createPickupWindow(product?.pickup_start_date, product?.pickup_end_date),
+           };
+         });
 
       return {
         title: subcategory?.name,
@@ -1041,13 +1043,20 @@ const HomePage = () => {
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col md:flex-row gap-4 mb-6">
+                <div className={`grid grid-cols-1 items-stretch ${
+                  basketSections.length === 1
+                    ? "lg:grid-cols-1 xl:grid-cols-1"
+                    : basketSections.length === 2 
+                      ? "lg:grid-cols-2 xl:grid-cols-2" 
+                      : "lg:grid-cols-2 xl:grid-cols-3"
+                } gap-4 mb-6`}>
                   {basketSections.map((section) => (
                     <BasketSection
                       key={section.title}
                       section={section}
                       onAddToCart={openOrderSection}
                       selectedProducts={cartItems}
+                      totalSections={basketSections.length}
                     />
                   ))}
                 </div>

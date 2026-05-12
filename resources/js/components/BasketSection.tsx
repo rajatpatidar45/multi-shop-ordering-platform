@@ -51,7 +51,7 @@ function isProductDateExpired(product, today) {
   return expiryDate < today;
 }
 
-export default function BasketSection({ section, onAddToCart, selectedProducts = [] }) {
+export default function BasketSection({ section, onAddToCart, selectedProducts = [], totalSections = 0 }) {
   const getProductKey = (product) => String(product?.selectionKey ?? product?.selection_key ?? product?.id ?? product?.name ?? "");
   const getItemQuantity = (item) => {
     const rawQuantity = Number.parseInt(String(item?.quantity ?? 1), 10);
@@ -62,21 +62,23 @@ export default function BasketSection({ section, onAddToCart, selectedProducts =
   const productCount = section.products.length;
   const isSectionExpired =
     productCount > 0 && section.products.every((product) => isProductDateExpired(product, today));
+
   const desktopColumnsClass =
     productCount === 1
-      ? "lg:grid-cols-1"
-      : productCount === 2
-        ? "lg:grid-cols-2"
+      ? "grid-cols-1"
+      : totalSections >= 3
+        ? "grid-cols-1 sm:grid-cols-2"
         : section.forceThreeColumns || productCount > 2
-          ? "lg:grid-cols-3"
-          : "lg:grid-cols-3";
-  const gridClass = `grid gap-3 items-stretch grid-cols-1 ${desktopColumnsClass}`;
+          ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+          : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3";
+  const gridClass = `grid gap-3 items-stretch ${desktopColumnsClass}`;
 
   return (
     <fieldset
       aria-disabled={isSectionExpired}
-      className={`rounded-xl p-4 md:flex-shrink-0 border-[3px] border-[#eeb717] flex flex-col ${section.widthClass} ${isSectionExpired ? "border-border bg-muted/10" : ""
-        }`}
+      className={`rounded-xl p-4 border-[3px] border-[#eeb717] flex flex-col w-full ${
+        productCount === 3 ? "" : "h-full"
+      } ${isSectionExpired ? "border-border bg-muted/10" : ""}`}
     >
       <legend className="px-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
         {section.title}
@@ -85,7 +87,7 @@ export default function BasketSection({ section, onAddToCart, selectedProducts =
         <p className="mb-3 text-xs font-semibold text-red-600">Niet beschikbaar: datum is verlopen.</p>
       ) : null} */}
       <div className={`flex-1 ${productCount === 1 ? "flex justify-center" : ""}`}>
-        <div className={`${gridClass} h-full`}>
+        <div className={`${gridClass} ${productCount === 3 ? "" : "h-full"}`}>
           {section.products.map((product) => {
             const productKey = getProductKey(product);
             const selectionNumber = selectedProducts.reduce((sum, selectedProduct) => {
@@ -99,7 +101,9 @@ export default function BasketSection({ section, onAddToCart, selectedProducts =
             const isDateExpired = isSectionExpired || isProductDateExpired(product, today);
 
             return (
-              <div key={productKey} className="max-w-md h-full">
+              <div key={productKey} className={`w-full flex flex-col ${
+                productCount === 3 ? "" : "h-full"
+              } ${productCount === 1 ? "max-w-md" : ""}`}>
                 <BasketCard
                   product={product}
                   onAddToCart={onAddToCart}
