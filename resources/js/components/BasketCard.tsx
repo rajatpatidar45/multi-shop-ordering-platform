@@ -57,12 +57,11 @@ export default function BasketCard({
 
     onAddToCart && onAddToCart(product);
   };
-  
+
   return (
     <div
-      className={`relative text-left overflow-hidden md:flex-shrink-0 rounded-xl border-2 p-5 transition-all duration-200 border-primary-40 flex flex-col min-h-[500px] ${
-        isSelected ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card hover:border-primary/40"
-      }`}
+      className={`relative text-left overflow-hidden md:flex-shrink-0 rounded-xl border-2 p-5 transition-all duration-200 border-primary-40 flex flex-col h-full ${isSelected ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card hover:border-primary/40"
+        }`}
     >
       {isSelected && selectionNumber && (
         <div className="absolute top-3 right-3 bg-primary rounded-full w-6 h-6 flex items-center justify-center z-10">
@@ -120,18 +119,17 @@ export default function BasketCard({
       <div className="flex-1" />
       <button
         type="button"
-        onClick={ () => {
+        onClick={() => {
           handleAdd();
           if (!isUnavailable) {
             showToast("Mand toegevoegd aan bestelling");
           }
         }}
         disabled={isUnavailable}
-        className={`mt-3 w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-sm font-semibold transition ${
-          isUnavailable
-            ? "bg-gray-300 text-gray-600 cursor-not-allowed"
-            : "bg-primary hover:opacity-90"
-        }`}
+        className={`mt-3 w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-sm font-semibold transition ${isUnavailable
+          ? "bg-gray-300 text-gray-600 cursor-not-allowed"
+          : "bg-primary hover:opacity-90"
+          }`}
       >
         {!isDateExpired ? <PlusIcon className="w-4 h-4" /> : null}
         {isDateExpired ? "Verlopen" : isOutOfStock ? "Niet beschikbaar" : isAtStockLimit ? "Vol" : "Toevoegen"}
