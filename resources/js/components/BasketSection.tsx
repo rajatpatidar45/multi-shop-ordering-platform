@@ -84,7 +84,7 @@ export default function BasketSection({ section, onAddToCart, selectedProducts =
       {/* {isSectionExpired ? (
         <p className="mb-3 text-xs font-semibold text-red-600">Niet beschikbaar: datum is verlopen.</p>
       ) : null} */}
-      <div className={`flex-1 ${productCount === 1 ? "flex " : ""}`}>
+      <div className={`flex-1 ${productCount === 1 ? "flex justify-center" : ""}`}>
         <div className={`${gridClass} h-full`}>
           {section.products.map((product) => {
             const productKey = getProductKey(product);
