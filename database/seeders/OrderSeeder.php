@@ -41,7 +41,7 @@ class OrderSeeder extends Seeder
             'Main checkout desk',
         ];
 
-        $statuses = ['pending', 'confirmed', 'preparing', 'ready', 'completed', 'cancelled'];
+        $statuses = ['pending', 'confirmed', 'processing', 'completed', 'cancelled'];
         $now = Carbon::now();
 
         $shops = Shop::query()->select(['id'])->get();
@@ -71,7 +71,7 @@ class OrderSeeder extends Seeder
                 $customerEmail = strtolower(str_replace(' ', '.', $customerName)) . '+s' . $shop->id . $index . '@example.com';
                 $customerPhone = '+32 4' . str_pad((string) (((int) $shop->id * 1000000) + ($index * 4321)), 8, '0', STR_PAD_LEFT);
                 if ($index <= 4) {
-                    $todayStatuses = ['new', 'preparing', 'ready', 'completed'];
+                    $todayStatuses = ['pending', 'confirmed', 'processing', 'completed'];
                     $status = $todayStatuses[$index - 1];
                     $createdAt = $now->copy()->startOfDay()->addHours(9 + $index)->addMinutes(($index * 9) % 60);
                 } else {

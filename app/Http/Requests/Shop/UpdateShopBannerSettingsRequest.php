@@ -33,7 +33,7 @@ class UpdateShopBannerSettingsRequest extends FormRequest
         $shop = $this->route('shop');
 
         return [
-            'hero_banner' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:20480',
+            'hero_banner' => 'nullable|image|mimes:jpg,jpeg,png,webp|dimensions:min_width=1200,min_height=675,ratio=16/9|max:20480',
             'hero_heading' => 'required|string|max:255',
             'hero_description' => 'required|string',
             'email' => 'nullable|email|max:255',
@@ -47,6 +47,7 @@ class UpdateShopBannerSettingsRequest extends FormRequest
             ],
             'pickup_lead_days' => 'required|integer|min:0|max:60',
             'accent_color' => ['required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'button_font_color' => ['required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'shop_access_type' => 'required|in:public,restricted',
             'shop_access_pass' => 'nullable|digits:4',
             'payment_modes' => 'required|array|min:1',
@@ -62,6 +63,12 @@ class UpdateShopBannerSettingsRequest extends FormRequest
             'stripe_prefer_logo_over_icon' => 'nullable|boolean',
             'stripe_checkout_expires_minutes' => 'nullable|integer|min:30|max:1440',
             'stripe_webhook_secret' => 'nullable|string|max:255',
+            'seo_meta_title' => 'nullable|string|max:255',
+            'seo_meta_description' => 'nullable|string|max:1000',
+            'seo_meta_keywords' => 'nullable|string|max:1000',
+            'seo_favicon' => 'nullable|file|mimes:jpg,jpeg,png,webp,svg,ico|max:5120',
+            'seo_og_image' => 'nullable|file|mimes:jpg,jpeg,png,webp,svg|max:10240',
+            'product_placeholder_image' => 'nullable|file|mimes:jpg,jpeg,png,webp,svg|max:10240',
         ];
     }
 

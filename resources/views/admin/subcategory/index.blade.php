@@ -5,7 +5,7 @@
         $isSuperAdmin = auth()->user()->role === \App\Utils\Constants::USER_TYPE_SUPER_ADMIN;
         $isContextShop = $isContextShop ?? false;
         $showShopColumn = $isSuperAdmin && ! $isContextShop;
-        $emptyColumnCount = $showShopColumn ? 8 : 7;
+        $emptyColumnCount = $showShopColumn ? 9 : 8;
         $shopRouteValue = $currentShop ? \App\AdminShopRouteId::encode($currentShop, auth()->user()) : null;
         $indexRoute = $currentShop
             ? route('admin.shop.subcategory.index', $shopRouteValue)
@@ -24,6 +24,11 @@
             ? route('admin.shop.subcategory.reorder', $shopRouteValue)
             : route('subcategory.reorder');
         $selectedCategoryId = (int) ($selectedCategoryId ?? 0);
+        $defaultCategoryId = (int) ($categories->first()->id ?? 0);
+        $activeCategoryId = $selectedCategoryId > 0 ? $selectedCategoryId : $defaultCategoryId;
+        $visibleSubcategories = $activeCategoryId > 0
+            ? $subcategories->where('category_id', $activeCategoryId)
+            : $subcategories;
         $search = $search ?? '';
     @endphp
 
@@ -41,14 +46,34 @@
                 <div class="card-body">
                     <div class="col-lg-12 col-md-12">
                         <div class="box-bg">
-                            <ul class="nav nav-tabs category-page-tabs mb-3">
-                                <li class="nav-item">
-                                    <a class="nav-link" href="{{ $mainIndexRoute }}">Main</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link active" href="{{ $indexRoute }}">Sub</a>
-                                </li>
-                            </ul>
+                            <div class="settings-tabs-wrap mb-3">
+                                <div class="d-flex align-items-center justify-content-between flex-wrap mb-2" style="gap: 10px;">
+                                    <div class="category-relation-label">
+                                        Main Category -> Subcategories
+                                    </div>
+                                    <a class="btn btn-outline-secondary btn-sm" href="{{ $mainIndexRoute }}">Main Categories</a>
+                                </div>
+                                <div class="settings-tabs" role="tablist" aria-label="Main category tabs">
+                                    @forelse($categories as $category)
+                                        @php
+                                            $tabRouteParams = [];
+                                            if (! $currentShop && (int) ($selectedShopId ?? 0) > 0) {
+                                                $tabRouteParams['shop_id'] = (int) $selectedShopId;
+                                            }
+                                            $tabRouteParams['category_id'] = (int) $category->id;
+                                        @endphp
+                                        <a
+                                            class="settings-tab-btn {{ $activeCategoryId === (int) $category->id ? 'active is-active' : '' }}"
+                                            href="{{ $currentShop ? route('admin.shop.subcategory.index', [$shopRouteValue, 'category_id' => (int) $category->id]) : route('subcategory.index', $tabRouteParams) }}"
+                                            aria-current="{{ $activeCategoryId === (int) $category->id ? 'page' : 'false' }}"
+                                        >
+                                            {{ $category->name }}
+                                        </a>
+                                    @empty
+                                        <span class="text-muted">No main categories found.</span>
+                                    @endforelse
+                                </div>
+                            </div>
                             <form method="get" action="{{ $indexRoute }}" class="mb-3">
                                 <div class="row align-items-end">
                                     @if($isSuperAdmin && ! $isContextShop)
@@ -66,27 +91,9 @@
                                             </div>
                                         </div>
                                     @endif
-                                    <div class="col-sm-12 col-md-5 col-lg-4">
-                                        <div class="form-group mb-0">
-                                            <label for="category_id" class="form-label d-inline-flex align-items-center">
-                                                <span>Filter By Category</span>
-                                                <span class="subcategory-info-tooltip ml-2" tabindex="0" aria-label="Select a category to enable subcategory reorder.">
-                                                    <i class="fa fa-info-circle text-muted" aria-hidden="true"></i>
-                                                    <span class="subcategory-info-tooltip__content">Select a category to enable subcategory reorder.</span>
-                                                </span>
-                                            </label>
-                                            <select class="form-control" id="category_id" name="category_id" onchange="this.form.submit()">
-                                                <option value="">All categories</option>
-                                                @foreach($categories as $category)
-                                                    <option value="{{ $category->id }}" {{ $selectedCategoryId === (int) $category->id ? 'selected' : '' }}>
-                                                        {{ $category->name }}
-                                                    </option>
-                                                @endforeach
-                                            </select>
-                                        </div>
-                                    </div>
+                                    <input type="hidden" id="category_id" name="category_id" value="{{ $activeCategoryId }}">
                                     <div class="col-sm-12 col-md-4 col-lg-3 mt-3 mt-md-0">
-                                        <a href="{{ $indexRoute }}" class="btn btn-secondary">Reset</a>
+                                        <!-- <a href="{{ $indexRoute }}" class="btn btn-secondary">Reset</a> -->
                                     </div>
                                 </div>
                             </form>
@@ -111,17 +118,17 @@
                                                 </tr>
                                             </thead>
                                             <tbody>
-                                                @forelse($subcategories as $subcategory)
+                                                @forelse($visibleSubcategories as $subcategory)
                                                     <tr data-id="{{ $subcategory->id }}" data-shop-id="{{ $subcategory->shop_id }}">
                                                         <td class="text-center align-middle">
                                                             <span class="drag-handle" title="Drag to reorder">
                                                                 <i class="fa fa-bars"></i>
                                                             </span>
                                                         </td>
-                                                        <td>{{ $loop->iteration }}</td>
                                                         @if($showShopColumn)
                                                             <td>{{ $subcategory->shop?->name ?: '-' }}</td>
                                                         @endif
+                                                        <td>{{ $loop->iteration }}</td>
                                                         <td>{{ $subcategory->name }}</td>
                                                         <td>{{ $subcategory->category?->name ?: '-' }}</td>
                                                         <td>{{ $subcategory->sort_order }}</td>
@@ -186,6 +193,89 @@
     </div>
 @endsection
 
+@push('page-styles')
+    <style>
+        .settings-tabs {
+            display: inline-flex;
+            border-bottom: 0;
+            gap: 6px;
+            flex-wrap: wrap;
+            max-width: 100%;
+        }
+
+        .settings-tabs-wrap {
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            padding: 10px 12px;
+            background: #f8fafc;
+        }
+
+        .category-relation-label {
+            font-weight: 700;
+            color: #111827;
+            font-size: 0.95rem;
+        }
+
+        .settings-tab-btn {
+            border: 1px solid #d1d5db !important;
+            border-radius: 8px;
+            background: #e5e7eb;
+            color: #475569;
+            font-weight: 600;
+            font-size: 0.9rem;
+            padding: 8px 14px;
+            line-height: 1;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            margin-bottom: 0 !important;
+            text-decoration: none !important;
+        }
+
+        .settings-tab-btn:hover {
+            background: #dbe1e8;
+            color: #1f2937;
+            text-decoration: none !important;
+        }
+
+        .settings-tab-btn.is-active,
+        .settings-tab-btn.active {
+            background: #ffffff !important;
+            color: #0f172a !important;
+            border-color: #cbd5e1 !important;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16);
+        }
+
+        @media (max-width: 767px) {
+            .settings-tabs {
+                overflow-x: auto;
+                flex-wrap: nowrap;
+                padding-bottom: 4px;
+            }
+        }
+
+        .drag-handle {
+            cursor: grab;
+            color: #6c757d;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+        }
+
+        .sorting-row {
+            background: #f8f9fa;
+        }
+
+        .sortable-placeholder {
+            height: 56px;
+            background: rgba(0, 123, 255, 0.08);
+            border: 1px dashed #0d6efd;
+            visibility: visible !important;
+        }
+
+    </style>
+@endpush
+
 @section('scripts')
     <script src="{{ asset('assets/admin/js/action.js') }}"></script>
     <script>
@@ -199,9 +289,9 @@
 
             const isSuperAdmin = {{ $isSuperAdmin ? 'true' : 'false' }};
             const selectedShopId = Number("{{ (int) ($selectedShopId ?? 0) }}");
-            const selectedCategoryId = Number("{{ $selectedCategoryId }}");
+            const selectedCategoryId = Number("{{ $activeCategoryId }}");
             const hasSearch = "{{ $search !== '' ? 'true' : 'false' }}" === 'true';
-            const sortOrderColumnIndex = 1;
+            const sortOrderColumnIndex = {{ $showShopColumn ? 2 : 1 }};
             const canReorder =
                 selectedCategoryId > 0 &&
                 !hasSearch;
@@ -304,90 +394,4 @@
             });
         });
     </script>
-    <style>
-        .category-page-tabs {
-            border-bottom: 0;
-            gap: 10px;
-        }
-
-        .category-page-tabs .nav-link {
-            border: 1px solid #cfd4da;
-            background: #f3f4f6;
-            color: #495057;
-            font-weight: 600;
-            border-radius: 6px;
-            padding: 8px 18px;
-            transition: all 0.2s ease;
-        }
-
-        .category-page-tabs .nav-link:hover {
-            background: #e9ecef;
-            border-color: #bfc5cc;
-            color: #343a40;
-        }
-
-        .category-page-tabs .nav-link.active {
-            background: #6c757d;
-            border-color: #6c757d;
-            color: #fff;
-        }
-
-        .subcategory-info-tooltip {
-            position: relative;
-            display: inline-flex;
-            align-items: center;
-            cursor: help;
-        }
-
-        .subcategory-info-tooltip__content {
-            position: absolute;
-            left: calc(100% + 8px);
-            top: 50%;
-            transform: translateY(-50%);
-            min-width: 240px;
-            max-width: 280px;
-            padding: 8px 10px;
-            border-radius: 6px;
-            background: #fff;
-            color: #111827;
-            font-size: 14px;
-            font-weight: 600;
-            line-height: 1.4;
-            white-space: normal;
-            opacity: 0;
-            visibility: hidden;
-            pointer-events: none;
-            z-index: 20;
-            border: 1px solid #d1d5db;
-            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
-            transition: opacity 0.15s ease;
-        }
-
-        .subcategory-info-tooltip:hover .subcategory-info-tooltip__content,
-        .subcategory-info-tooltip:focus .subcategory-info-tooltip__content {
-            opacity: 1;
-            visibility: visible;
-        }
-
-        .drag-handle {
-            cursor: grab;
-            color: #6c757d;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 24px;
-        }
-
-        .sorting-row {
-            background: #f8f9fa;
-        }
-
-        .sortable-placeholder {
-            height: 56px;
-            background: rgba(0, 123, 255, 0.08);
-            border: 1px dashed #0d6efd;
-            visibility: visible !important;
-        }
-
-    </style>
 @endsection

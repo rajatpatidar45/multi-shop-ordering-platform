@@ -38,6 +38,14 @@ class CategoryService
     public function delete(Category $category): void
     {
         DB::transaction(function () use ($category) {
+            $hasLinkedProducts = $category->subcategories()
+                ->whereHas('products')
+                ->exists();
+
+            if ($hasLinkedProducts) {
+                throw new RuntimeException('Category cannot be deleted while products are linked to its subcategories. Remove those products first.');
+            }
+
             $this->categoryRepository->delete($category);
         });
     }

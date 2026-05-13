@@ -31,6 +31,8 @@ class ValidationMessageSeeder extends Seeder
             ['field' => 'pickup_date', 'rule' => 'string', 'message' => 'Ophaaldatum moet een geldige tekstwaarde zijn.', 'original_message' => 'Pickup date must be a valid text value.', 'pages' => 'checkout'],
             ['field' => 'pickup_time', 'rule' => 'required', 'message' => 'Kies een afhaaltijdstip.', 'original_message' => 'Pickup time is required.', 'pages' => 'checkout'],
             ['field' => 'pickup_time', 'rule' => 'string', 'message' => 'Afhaaltijdstip moet een geldige tekstwaarde zijn.', 'original_message' => 'Pickup time must be a valid text value.', 'pages' => 'checkout'],
+            ['field' => 'rent_start_date', 'rule' => 'required', 'message' => 'Kies een startdatum voor de huurperiode.', 'original_message' => 'The rent start date field is required.', 'pages' => 'checkout'],
+            ['field' => 'rent_end_date', 'rule' => 'required', 'message' => 'Kies een einddatum voor de huurperiode.', 'original_message' => 'The rent end date field is required.', 'pages' => 'checkout'],
             ['field' => 'turnstile_token', 'rule' => 'required', 'message' => 'Bevestig dat je geen robot bent.', 'original_message' => 'Please verify that you are not a robot.', 'pages' => 'checkout'],
             ['field' => 'turnstile_token', 'rule' => 'string', 'message' => 'Ongeldige bot verificatie token.', 'original_message' => 'Invalid bot verification token.', 'pages' => 'checkout'],
             ['field' => 'turnstile_token', 'rule' => 'turnstile', 'message' => 'Bot verificatie is mislukt. Probeer opnieuw.', 'original_message' => 'Turnstile verification failed. Please try again.', 'pages' => 'checkout'],
@@ -62,6 +64,10 @@ class ValidationMessageSeeder extends Seeder
             ['field' => 'checkout_session_id', 'rule' => 'max', 'message' => 'Checkout session id mag niet langer zijn dan 255 tekens.', 'original_message' => 'Checkout session id may not be greater than 255 characters.', 'pages' => 'payment'],
             ['field' => 'order_number', 'rule' => 'required_without', 'message' => 'Bestelnummer is verplicht als er geen checkout session id is opgegeven.', 'original_message' => 'Order number is required when checkout session id is not provided.', 'pages' => 'payment'],
             ['field' => 'form', 'rule' => 'honeypot', 'message' => 'Spambeveiliging mislukt. Vernieuw de pagina en probeer opnieuw.', 'original_message' => 'Spam protection validation failed. Please reload the page and try again.', 'pages' => 'checkout'],
+            ['field' => 'abstract_email', 'rule' => 'disposable', 'message' => 'Tijdelijke of wegwerp-e-mailadressen zijn niet toegestaan.', 'original_message' => 'Temporary or disposable email addresses are not allowed.', 'pages' => 'checkout'],
+            ['field' => 'abstract_email', 'rule' => 'invalid_format', 'message' => 'Voer een geldig e-mailadres in.', 'original_message' => 'Please enter a valid email address.', 'pages' => 'checkout'],
+            ['field' => 'abstract_email', 'rule' => 'risky', 'message' => 'Voer een geldig niet-risicovol e-mailadres in.', 'original_message' => 'Please enter a valid non-risky email address.', 'pages' => 'checkout'],
+            ['field' => 'abstract_email', 'rule' => 'blocked_mail_abuse', 'message' => 'Dit e-mailadres is geblokkeerd wegens herhaald misbruik van ons bestelsysteem. Gebruik een geldig e-mailadres of neem contact op met de winkel.', 'original_message' => 'This email address is blocked due to repeated abuse of our ordering system. Use a valid email address or contact the shop.', 'pages' => 'checkout'],
         ];
 
         foreach ($messages as $message) {

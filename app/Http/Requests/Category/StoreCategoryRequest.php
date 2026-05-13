@@ -23,6 +23,7 @@ class StoreCategoryRequest extends FormRequest
         return [
             'shop_id' => $shopIdRule,
             'name' => 'required|string|max:255',
+            'description' => 'nullable|string',
             'is_active' => 'required|boolean',
         ];
     }

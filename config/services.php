@@ -39,6 +39,11 @@ return [
         'checkout_expires_minutes' => env('STRIPE_CHECKOUT_EXPIRES_MINUTES', 30),
         'checkout_recreate_cooldown_seconds' => env('STRIPE_CHECKOUT_RECREATE_COOLDOWN_SECONDS', 30),
         'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+        'webhook_replay_ttl_seconds' => env('STRIPE_WEBHOOK_REPLAY_TTL_SECONDS', 86400),
+        'redirect_allowed_hosts' => array_values(array_filter(array_map(
+            static fn ($host) => trim((string) $host),
+            explode(',', (string) env('STRIPE_REDIRECT_ALLOWED_HOSTS', ''))
+        ))),
     ],
 
     'turnstile' => [
@@ -50,6 +55,18 @@ return [
     'order_abuse' => [
         'threshold' => env('ORDER_ABUSE_THRESHOLD', 10),
         'enabled' => env('ORDER_ABUSE_ENABLED', env('ORDER_ABUSE_ALERT_ENABLED', true)),
+    ],
+
+    'order' => [
+        'create_idempotency_seconds' => env('ORDER_CREATE_IDEMPOTENCY_SECONDS', 5),
+    ],
+
+    'abstract_email' => [
+        'enabled' => env('ABSTRACT_EMAIL_ENABLED', true),
+        'api_key' => env('ABSTRACT_EMAIL_API_KEY'),
+        'endpoint' => env('ABSTRACT_EMAIL_ENDPOINT', 'https://emailvalidation.abstractapi.com/v1/'),
+        'timeout' => env('ABSTRACT_EMAIL_TIMEOUT', 8),
+        'fail_open' => env('ABSTRACT_EMAIL_FAIL_OPEN', true),
     ],
 
 ];

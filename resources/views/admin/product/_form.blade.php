@@ -1,14 +1,16 @@
 @php
+    $productType = old('product_type', $product->product_type ?? \App\Models\Product::TYPE_SALE);
+    $stockQuantity = old('stock_quantity', $product->stock_quantity ?? '');
     $editing = isset($product) && $product;
     $optionGroups = old('option_groups');
-    $placeholderImageUrl = "data:image/svg+xml;base64," . base64_encode(
+    $placeholderImageUrl = $productPlaceholderImageUrl ?? ("data:image/svg+xml;base64," . base64_encode(
         '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" viewBox="0 0 320 220">'
         . '<rect width="320" height="220" fill="#f3f4f6"/>'
         . '<path d="M105 145l32-38 24 28 22-18 32 28H105z" fill="#cbd5e1"/>'
         . '<circle cx="132" cy="86" r="14" fill="#d1d5db"/>'
         . '<text x="160" y="185" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" fill="#6b7280">No Image</text>'
         . '</svg>'
-    );
+    ));
     $currentImagePath = $product->image ?? null;
     $currentImageUrl = null;
 
@@ -107,6 +109,33 @@
 
                         <div class="col-sm-12 col-lg-6 col-xl-4">
                             <div class="form-group">
+                                <label for="product_type" class="form-label">Product Type</label>
+                                <select class="form-control @error('product_type') is-invalid @enderror" id="product_type" name="product_type">
+                                    <option value="{{ \App\Models\Product::TYPE_SALE }}" {{ $productType === \App\Models\Product::TYPE_SALE ? 'selected' : '' }}>Sale</option>
+                                    <option value="{{ \App\Models\Product::TYPE_RENT }}" {{ $productType === \App\Models\Product::TYPE_RENT ? 'selected' : '' }}>Rent</option>
+                                </select>
+                                @error('product_type')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                            </div>
+                        </div>
+
+                        <div class="col-sm-12 col-lg-6 col-xl-4" id="stockQuantityField">
+                            <div class="form-group">
+                                <label for="stock_quantity" class="form-label">Stock Quantity (Rent)</label>
+                                <input
+                                    type="number"
+                                    min="1"
+                                    step="1"
+                                    class="form-control @error('stock_quantity') is-invalid @enderror"
+                                    id="stock_quantity"
+                                    name="stock_quantity"
+                                    value="{{ $stockQuantity }}"
+                                    placeholder="Enter stock quantity">
+                                @error('stock_quantity')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                            </div>
+                        </div>
+
+                        <div class="col-sm-12 col-lg-6 col-xl-4" id="pickupStartDateField">
+                            <div class="form-group">
                                 <label for="pickup_start_date" class="form-label">Pickup Start Date</label>
                                 <input type="date" class="form-control @error('pickup_start_date') is-invalid @enderror" id="pickup_start_date" name="pickup_start_date"
                                     value="{{ old('pickup_start_date', $product->pickup_start_date ?? '') }}">
@@ -114,7 +143,7 @@
                             </div>
                         </div>
 
-                        <div class="col-sm-12 col-lg-6 col-xl-4">
+                        <div class="col-sm-12 col-lg-6 col-xl-4" id="pickupEndDateField">
                             <div class="form-group">
                                 <label for="pickup_end_date" class="form-label">Pickup End Date</label>
                                 <input type="date" class="form-control @error('pickup_end_date') is-invalid @enderror" id="pickup_end_date" name="pickup_end_date"
@@ -143,7 +172,7 @@
 
                         <div class="col-sm-12 col-lg-12 col-md-12">
                             <div class="form-group">
-                                <label for="image" class="form-label">Image</label>
+                                <label for="image" class="form-label"><b>Image</b>&nbsp;<small>(Accepts JPG, PNG, JPEG, WEBP. Max 20 MB. Required ratio: 1:1 – e.g. 500×500)</small></label>
                                 <div id="image-preview-grid" class="product-image-preview-grid mt-3"
                                     data-placeholder-image="{{ $placeholderImageUrl }}"
                                     data-current-image="{{ $currentImageUrl ?? '' }}"></div>
@@ -272,6 +301,15 @@
     </div>
 </form>
 
+<div id="productFormImageLightbox" class="product-image-lightbox" aria-hidden="true">
+    <button type="button" class="product-image-lightbox-close" id="productFormImageLightboxClose" aria-label="Close preview">
+        &times;
+    </button>
+    <div class="product-image-lightbox-inner">
+        <img src="" alt="Product preview" id="productFormImageLightboxImage" class="product-preview-modal-image">
+    </div>
+</div>
+
 @push('page-scripts')
     <script src="https://cdn.ckeditor.com/ckeditor5/41.4.2/classic/ckeditor.js"></script>
     <script>
@@ -295,6 +333,13 @@
             const productForm = document.getElementById('productForm');
             const imageInput = document.getElementById('image');
             const imagePreviewGrid = document.getElementById('image-preview-grid');
+            const productTypeSelect = document.getElementById('product_type');
+            const stockQuantityField = document.getElementById('stockQuantityField');
+            const stockQuantityInput = document.getElementById('stock_quantity');
+            const pickupStartDateField = document.getElementById('pickupStartDateField');
+            const pickupEndDateField = document.getElementById('pickupEndDateField');
+            const pickupStartDateInput = document.getElementById('pickup_start_date');
+            const pickupEndDateInput = document.getElementById('pickup_end_date');
 
             function createImageCard(src, labelText, isPlaceholder = false) {
                 const previewCard = document.createElement('div');
@@ -304,16 +349,23 @@
                 image.className = 'product-image-preview';
                 image.alt = labelText;
                 image.src = src;
+                image.dataset.fullImage = isPlaceholder ? '' : src;
+
+                if (!isPlaceholder) {
+                    image.classList.add('product-image-preview-trigger');
+                }
 
                 if (!isPlaceholder) {
                     image.onerror = function () {
                         image.src = imagePreviewGrid.dataset.placeholderImage;
+                        image.dataset.fullImage = '';
+                        image.classList.remove('product-image-preview-trigger');
                     };
                 }
 
                 const label = document.createElement('span');
                 label.className = 'product-image-preview-name';
-                label.textContent = labelText;
+                // label.textContent = labelText;
 
                 previewCard.appendChild(image);
                 previewCard.appendChild(label);
@@ -350,12 +402,55 @@
                     return;
                 }
 
-                const image = createImageCard(URL.createObjectURL(file), file.name);
-                const imageTag = image.querySelector('.product-image-preview');
-                imageTag.onload = function () {
-                    URL.revokeObjectURL(imageTag.src);
+                const reader = new FileReader();
+                reader.onload = function (event) {
+                    const previewSrc = typeof event.target?.result === 'string' ? event.target.result : '';
+                    if (!previewSrc) {
+                        renderInitialImageState();
+                        return;
+                    }
+                    const image = createImageCard(previewSrc, file.name);
+                    imagePreviewGrid.appendChild(image);
                 };
-                imagePreviewGrid.appendChild(image);
+                reader.onerror = function () {
+                    renderInitialImageState();
+                };
+                reader.readAsDataURL(file);
+            }
+
+            function toggleStockQuantityField() {
+                if (!productTypeSelect || !stockQuantityField || !stockQuantityInput) {
+                    return;
+                }
+
+                const isRentProduct = productTypeSelect.value === '{{ \App\Models\Product::TYPE_RENT }}';
+                stockQuantityField.style.display = isRentProduct ? '' : 'none';
+                stockQuantityInput.disabled = !isRentProduct;
+
+                if (!isRentProduct) {
+                    stockQuantityInput.value = '';
+                }
+            }
+
+            function togglePickupDateFields() {
+                if (!productTypeSelect || !pickupStartDateField || !pickupEndDateField || !pickupStartDateInput || !pickupEndDateInput) {
+                    return;
+                }
+
+                const isRentProduct = productTypeSelect.value === '{{ \App\Models\Product::TYPE_RENT }}';
+
+                pickupStartDateField.style.display = isRentProduct ? '' : 'none';
+                pickupEndDateField.style.display = isRentProduct ? '' : 'none';
+
+                pickupStartDateInput.disabled = !isRentProduct;
+                pickupEndDateInput.disabled = !isRentProduct;
+                pickupStartDateInput.required = isRentProduct;
+                pickupEndDateInput.required = isRentProduct;
+
+                if (!isRentProduct) {
+                    pickupStartDateInput.value = '';
+                    pickupEndDateInput.value = '';
+                }
             }
 
             function filterSubcategories() {
@@ -458,6 +553,13 @@
             }
 
             renderInitialImageState();
+            toggleStockQuantityField();
+            togglePickupDateFields();
+
+            if (productTypeSelect) {
+                productTypeSelect.addEventListener('change', toggleStockQuantityField);
+                productTypeSelect.addEventListener('change', togglePickupDateFields);
+            }
 
             if (addGroupButton) {
                 addGroupButton.addEventListener('click', function () {
@@ -487,6 +589,55 @@
                 }
             });
 
+            const productFormImageLightbox = document.getElementById('productFormImageLightbox');
+            const productFormImageLightboxImage = document.getElementById('productFormImageLightboxImage');
+            const productFormImageLightboxClose = document.getElementById('productFormImageLightboxClose');
+
+            function openImageLightbox(imageUrl) {
+                if (!productFormImageLightbox || !productFormImageLightboxImage || !imageUrl) {
+                    return;
+                }
+
+                productFormImageLightboxImage.src = imageUrl;
+                productFormImageLightbox.classList.add('is-open');
+                productFormImageLightbox.setAttribute('aria-hidden', 'false');
+                document.body.classList.add('product-lightbox-open');
+            }
+
+            function closeImageLightbox() {
+                if (!productFormImageLightbox || !productFormImageLightboxImage) {
+                    return;
+                }
+
+                productFormImageLightbox.classList.remove('is-open');
+                productFormImageLightbox.setAttribute('aria-hidden', 'true');
+                productFormImageLightboxImage.src = '';
+                document.body.classList.remove('product-lightbox-open');
+            }
+
+            $(document).on('click', '.product-image-preview-trigger', function() {
+                const imageUrl = this.dataset.fullImage || this.src;
+                openImageLightbox(imageUrl);
+            });
+
+            if (productFormImageLightboxClose) {
+                productFormImageLightboxClose.addEventListener('click', closeImageLightbox);
+            }
+
+            if (productFormImageLightbox) {
+                productFormImageLightbox.addEventListener('click', function(event) {
+                    if (event.target === productFormImageLightbox) {
+                        closeImageLightbox();
+                    }
+                });
+            }
+
+            document.addEventListener('keydown', function(event) {
+                if (event.key === 'Escape') {
+                    closeImageLightbox();
+                }
+            });
+
             if (productForm) {
                 productForm.addEventListener('submit', function () {
                     editors.forEach(function (editor) {
@@ -509,7 +660,7 @@
 
         .product-image-preview-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
             gap: 12px;
         }
 
@@ -528,11 +679,15 @@
 
         .product-image-preview {
             width: 100%;
-            height: 110px;
-            object-fit: cover;
+            /* height: 110px; */
+            /* object-fit: cover; */
             border-radius: 8px;
             display: block;
             margin-bottom: 8px;
+        }
+
+        .product-image-preview-trigger {
+            cursor: zoom-in;
         }
 
         .product-image-preview-name {
@@ -564,6 +719,62 @@
 
         .card.option-group-card .card-body {
             background: #fff;
+        }
+
+        .product-preview-modal-image {
+            max-height: 70vh;
+            border-radius: 14px;
+        }
+
+        .product-image-lightbox {
+            position: fixed;
+            inset: 0;
+            background: rgba(17, 24, 39, 0.82);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            padding: 24px;
+        }
+
+        .product-image-lightbox.is-open {
+            display: flex;
+        }
+
+        .product-image-lightbox-inner {
+            max-width: min(92vw, 1080px);
+            max-height: 88vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .product-image-lightbox .product-preview-modal-image {
+            max-width: 100%;
+            max-height: 88vh;
+            object-fit: contain;
+            border-radius: 12px;
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.35);
+            background: #fff;
+        }
+
+        .product-image-lightbox-close {
+            position: absolute;
+            top: 16px;
+            right: 20px;
+            border: 0;
+            background: rgba(255, 255, 255, 0.2);
+            color: #fff;
+            width: 40px;
+            height: 40px;
+            border-radius: 999px;
+            font-size: 30px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        body.product-lightbox-open {
+            overflow: hidden;
         }
     </style>
 @endpush

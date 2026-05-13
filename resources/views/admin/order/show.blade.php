@@ -7,8 +7,8 @@
         $formatCurrency = static fn ($amount) => '€ ' . number_format((float) $amount, 2, ',', '.');
         $status = strtolower((string) $order->status);
         $statusTone = match ($status) {
-            'pending', 'new', 'preparing', 'confirmed' => 'warning',
-            'completed', 'ready' => 'success',
+            'pending', 'confirmed', 'ready' => 'warning',
+            'completed' => 'success',
             'cancelled' => 'danger',
             default => 'primary',
         };
@@ -28,19 +28,19 @@
             'failed' => 'danger',
             default => 'primary',
         };
-        $stripeSessionId = (string) ($order->payment_reference ?: data_get($order->payment_response, 'id', '-'));
+        $stripeSessionId = (string) ($order->payment_reference ?: data_get($order->payment_response, 'id', ' '));
         if ($stripeSessionId === '') {
-            $stripeSessionId = '-';
+            $stripeSessionId = ' ';
         }
         $stripePaymentIntent = (string) (data_get($order->payment_response, 'payment_intent.id')
             ?: data_get($order->payment_response, 'payment_intent')
-            ?: '-');
-        $stripeSessionStatus = (string) (data_get($order->payment_response, 'status') ?: '-');
-        $stripePaymentStatus = (string) (data_get($order->payment_response, 'payment_status') ?: '-');
-        $paidAtLabel = $order->paid_at?->format('d M Y - h:i A') ?: '-';
+            ?: ' ');
+        $stripeSessionStatus = (string) (data_get($order->payment_response, 'status') ?: ' ');
+        $stripePaymentStatus = (string) (data_get($order->payment_response, 'payment_status') ?: ' ');
+        $paidAtLabel = $order->paid_at?->format('d M Y - h:i A') ?: ' ';
         $truncateHalf = static function (string $value): string {
-            if ($value === '-' || $value === '') {
-                return '-';
+            if ($value === ' ' || $value === '') {
+                return ' ';
             }
 
             $length = strlen($value);
@@ -69,6 +69,9 @@
 
     <div class="row justify-content-around">
         <div class="col-sm-11 col-md-11 col-lg-11 px-0">
+            <div class="d-flex pl-2 pr-2 justify-content-end">
+                <a href="{{ $backRoute }}" class="btn btn-back">Back to Orders List</a>
+            </div>
             <div class="order-page-wrap">
                 <div class="order-card order-card--header mb-2">
                     <div class="d-flex flex-wrap justify-content-between align-items-start">
@@ -80,17 +83,16 @@
 
                             <div class="order-meta-row">
                                 <i class="fas fa-map-marker-alt order-meta-icon"></i>
-                                <span>{{ $order->shop?->name ?: '-' }}</span>
+                                <span>{{ $order->shop?->name ?: ' ' }}</span>
                             </div>
                             <div class="order-meta-row">
                                 <i class="far fa-clock order-meta-icon"></i>
-                                <span>{{ $order->created_at?->format('d M Y - h:i A') ?: '-' }}</span>
+                                <span>{{ $order->created_at?->format('d M Y - h:i A') ?: ' ' }}</span>
                             </div>
                         </div>
 
                         <div class="order-header-right mt-2 mt-lg-0">
                             <div class="order-grand-total">Total: {{ $formatCurrency($order->total_price) }}</div>
-                            <a href="{{ $backRoute }}" class="btn btn-back">Back to Orders</a>
                         </div>
                     </div>
                 </div>
@@ -99,9 +101,9 @@
                     <div class="col-lg-5">
                         <div class="order-card mb-3">
                             <h3 class="order-section-title">Customer</h3>
-                            <p class="mb-1 font-weight-bold text-dark">{{ $order->customer_name ?: '-' }}</p>
-                            <p class="mb-1 text-muted">{{ $order->customer_email ?: '-' }}</p>
-                            <p class="mb-0 text-muted">{{ $order->customer_phone ?: '-' }}</p>
+                            <p class="mb-1 font-weight-bold text-dark">{{ $order->customer_name ?: ' ' }}</p>
+                            <p class="mb-1 text-muted">{{ $order->customer_email ?: ' ' }}</p>
+                            <p class="mb-0 text-muted">{{ $order->customer_phone ?: ' ' }}</p>
                         </div>
 
                         <div class="order-card mb-3">
@@ -118,13 +120,22 @@
                                     <h4 class="item-title mb-2">{{ $item->product_name_snapshot }}</h4>
                                     <div class="item-text-line">Base price: {{ $formatCurrency($basePrice) }}</div>
                                     <div class="item-text-line">Quantity: {{ $quantity }}</div>
+                                    <div class="item-text-line">Type: {{ $item->is_rental ? 'Rent' : 'Sale' }}</div>
+                                    @if($item->is_rental)
+                                        <div class="item-text-line">
+                                            Rental period:
+                                            {{ $item->rent_start_date?->format('d M Y') ?: ' ' }}
+                                            -
+                                            {{ $item->rent_end_date?->format('d M Y') ?: ' ' }}
+                                        </div>
+                                    @endif
 
                                     <div class="item-subheading mt-2">Extras:</div>
                                     @forelse($item->options as $option)
                                         <div class="item-extra-row">
                                             <div class="item-extra-name">
                                                 <span class="item-plus">+</span>
-                                                {{ $option->option_value_name_snapshot ?: ($option->text_value ?: '-') }}
+                                                {{ $option->option_value_name_snapshot ?: ($option->text_value ?: ' ') }}
                                             </div>
                                             <strong class="item-extra-price">{{ $formatCurrency($option->price_impact) }}</strong>
                                         </div>
@@ -161,7 +172,7 @@
                                     <span>Checkout session</span>
                                     <div class="stripe-value-wrap">
                                         <strong class="stripe-value-text" title="{{ $stripeSessionId }}">{{ $stripeSessionIdDisplay }}</strong>
-                                        @if($stripeSessionId !== '-')
+                                        @if($stripeSessionId !== ' ')
                                             <button type="button" class="btn btn-outline-secondary stripe-copy-btn" data-copy-value="{{ $stripeSessionId }}">Copy</button>
                                         @endif
                                     </div>
@@ -170,7 +181,7 @@
                                     <span>Payment intent</span>
                                     <div class="stripe-value-wrap">
                                         <strong class="stripe-value-text" title="{{ $stripePaymentIntent }}">{{ $stripePaymentIntentDisplay }}</strong>
-                                        @if($stripePaymentIntent !== '-')
+                                        @if($stripePaymentIntent !== ' ')
                                             <button type="button" class="btn btn-outline-secondary stripe-copy-btn" data-copy-value="{{ $stripePaymentIntent }}">Copy</button>
                                         @endif
                                     </div>
@@ -230,13 +241,29 @@
                                     </div>
 
                                     <div class="order-summary-row">
+                                        <span>Type</span>
+                                        <strong class="status-pill status-pill--success">{{ $item->is_rental ? 'Rent' : 'Sale' }}</strong>
+                                    </div>
+
+                                    @if($item->is_rental)
+                                        <div class="order-summary-row">
+                                            <span>Rental period</span>
+                                            <strong>
+                                                {{ $item->rent_start_date?->format('d M Y') ?: ' ' }}
+                                                -
+                                                {{ $item->rent_end_date?->format('d M Y') ?: ' ' }}
+                                            </strong>
+                                        </div>
+                                    @endif
+
+                                    <div class="order-summary-row">
                                         <span>Base price</span>
                                         <strong>{{ $formatCurrency($basePrice) }}</strong>
                                     </div>
 
                                     @foreach($item->options as $option)
                                         <div class="order-summary-row order-summary-row-extra">
-                                            <span><span class="item-plus">+</span>{{ $option->option_value_name_snapshot ?: ($option->text_value ?: '-') }}</span>
+                                            <span><span class="item-plus">+</span>{{ $option->option_value_name_snapshot ?: ($option->text_value ?: ' ') }}</span>
                                             <strong>{{ $formatCurrency($option->price_impact) }}</strong>
                                         </div>
                                     @endforeach

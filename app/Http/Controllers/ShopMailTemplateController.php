@@ -15,6 +15,8 @@ use Illuminate\View\View;
 
 class ShopMailTemplateController extends Controller
 {
+    private const TEMPLATE_LOCALE = 'nl';
+
     public function index(Shop $shop): View
     {
         $this->ensureShopAccess($shop);
@@ -23,6 +25,10 @@ class ShopMailTemplateController extends Controller
             ->where('shop_id', $shop->id)
             ->orderByDesc('id')
             ->get();
+
+        $templates->each(function (ShopMailTemplate $template): void {
+            $template->subject = $this->getTemplateFieldForLocale($template, 'subject');
+        });
 
         $shopRouteValue = AdminShopRouteId::encode($shop, Auth::user());
 
@@ -40,16 +46,18 @@ class ShopMailTemplateController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        ShopMailTemplate::query()->create([
-            'shop_id' => $shop->id,
-            'name' => $data['name'],
-            'type' => strtolower(trim($data['type'])),
-            'subject' => $data['subject'] ?? null,
-            'is_active' => (bool) ($data['is_active'] ?? true),
-            'content' => '<mjml><mj-body><mj-section><mj-column><mj-text>Start here</mj-text></mj-column></mj-section></mj-body></mjml>',
-            'html_content' => '<!doctype html><html><body><p>Start here</p></body></html>',
-            'gp_data' => '{}',
-        ]);
+        $template = new ShopMailTemplate();
+        $template->shop_id = $shop->id;
+        $template->name = $data['name'];
+        $template->type = strtolower(trim($data['type']));
+        $template->is_active = (bool) ($data['is_active'] ?? true);
+
+        $this->setTemplateFieldForLocale($template, 'subject', (string) ($data['subject'] ?? ''));
+        $this->setTemplateFieldForLocale($template, 'content', '<mjml><mj-body><mj-section><mj-column><mj-text>Begin hier</mj-text></mj-column></mj-section></mj-body></mjml>');
+        $this->setTemplateFieldForLocale($template, 'html_content', '<!doctype html><html lang="nl"><body><p>Begin hier</p></body></html>');
+        $this->setTemplateFieldForLocale($template, 'gp_data', '{}');
+
+        $template->save();
 
         return redirect()
             ->route('admin.mail-template.index', AdminShopRouteId::encode($shop, Auth::user()))
@@ -68,12 +76,11 @@ class ShopMailTemplateController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        $template->update([
-            'name' => $data['name'],
-            'type' => strtolower(trim($data['type'])),
-            'subject' => $data['subject'] ?? null,
-            'is_active' => (bool) ($data['is_active'] ?? false),
-        ]);
+        $template->name = $data['name'];
+        $template->type = strtolower(trim($data['type']));
+        $template->is_active = (bool) ($data['is_active'] ?? false);
+        $this->setTemplateFieldForLocale($template, 'subject', (string) ($data['subject'] ?? ''));
+        $template->save();
 
         return redirect()
             ->route('admin.mail-template.index', AdminShopRouteId::encode($shop, Auth::user()))
@@ -86,7 +93,11 @@ class ShopMailTemplateController extends Controller
         $this->ensureTemplateBelongsToShop($shop, $template);
 
         $shopRouteValue = AdminShopRouteId::encode($shop, Auth::user());
-        $projectData = $template->gp_data ?: '{}';
+        $projectData = $this->getTemplateFieldForLocale($template, 'gp_data', '{}');
+        $template->content = $this->getTemplateFieldForLocale($template, 'content');
+        $template->html_content = $this->getTemplateFieldForLocale($template, 'html_content');
+        $template->subject = $this->getTemplateFieldForLocale($template, 'subject');
+        $template->gp_data = $projectData;
 
         return view('admin.mail-template.builder', compact('shop', 'template', 'shopRouteValue', 'projectData'));
     }
@@ -102,11 +113,14 @@ class ShopMailTemplateController extends Controller
             'html_content' => ['nullable', 'string'],
         ]);
 
-        $template->update([
-            'gp_data' => $data['gp_data'] ?? '{}',
-            'content' => $data['content'] ?? $template->content,
-            'html_content' => $data['html_content'] ?? $template->html_content,
-        ]);
+        $existingGpData = $this->getTemplateFieldForLocale($template, 'gp_data', '{}');
+        $existingContent = $this->getTemplateFieldForLocale($template, 'content');
+        $existingHtml = $this->getTemplateFieldForLocale($template, 'html_content');
+
+        $this->setTemplateFieldForLocale($template, 'gp_data', (string) ($data['gp_data'] ?? $existingGpData));
+        $this->setTemplateFieldForLocale($template, 'content', (string) ($data['content'] ?? $existingContent));
+        $this->setTemplateFieldForLocale($template, 'html_content', (string) ($data['html_content'] ?? $existingHtml));
+        $template->save();
 
         if ($request->expectsJson() || $request->wantsJson() || $request->ajax()) {
             return response()->json([
@@ -125,7 +139,7 @@ class ShopMailTemplateController extends Controller
         $this->ensureShopAccess($shop);
         $this->ensureTemplateBelongsToShop($shop, $template);
 
-        $decoded = json_decode((string) ($template->gp_data ?: '{}'), true);
+        $decoded = json_decode($this->getTemplateFieldForLocale($template, 'gp_data', '{}'), true);
         if (! is_array($decoded)) {
             $decoded = [];
         }
@@ -189,7 +203,7 @@ class ShopMailTemplateController extends Controller
         $this->ensureShopAccess($shop);
         $this->ensureTemplateBelongsToShop($shop, $template);
 
-        $content = $template->html_content ?: '<html><body><p>No HTML content found.</p></body></html>';
+        $content = $this->getTemplateFieldForLocale($template, 'html_content', '<html><body><p>No HTML content found.</p></body></html>');
 
         return view('admin.mail-template.preview', compact('shop', 'template', 'content'));
     }
@@ -224,5 +238,30 @@ class ShopMailTemplateController extends Controller
     private function ensureTemplateBelongsToShop(Shop $shop, ShopMailTemplate $template): void
     {
         abort_unless((int) $template->shop_id === (int) $shop->id, 404, 'Template not found for this shop.');
+    }
+
+    private function setTemplateFieldForLocale(ShopMailTemplate $template, string $field, string $value): void
+    {
+        $template->setTranslation($field, self::TEMPLATE_LOCALE, $value);
+    }
+
+    private function getTemplateFieldForLocale(ShopMailTemplate $template, string $field, string $fallback = ''): string
+    {
+        $translated = (string) $template->getTranslation($field, self::TEMPLATE_LOCALE, false);
+        if (trim($translated) !== '') {
+            return $translated;
+        }
+
+        $rawValue = $template->getRawOriginal($field);
+        if (is_string($rawValue) && $rawValue !== '') {
+            $decoded = json_decode($rawValue, true);
+            if (is_array($decoded) && isset($decoded[self::TEMPLATE_LOCALE]) && is_string($decoded[self::TEMPLATE_LOCALE])) {
+                return $decoded[self::TEMPLATE_LOCALE];
+            }
+
+            return $rawValue;
+        }
+
+        return $fallback;
     }
 }

@@ -19,13 +19,13 @@
                         <h5 class="card-title">Edit Category</h5>
                     </div>
                     <div class="card-body">
-                        <form action="{{ $formAction }}" method="post" class="row">
+                        <form action="{{ $formAction }}" method="post" class="row" id="categoryForm">
                             @csrf
                             <div class="col-lg-12 col-md-12">
                                 <div class="box-bg">
                                     <div class="bg_color row">
                                         <div class="col-lg-12 p-0">
-                                            <div class="row col-sm-12 col-lg-12 col-md-12 justify-content-center">
+                                            <div class="row col-sm-12 col-lg-12 col-md-12 justify-content-start">
                                                 @if(auth()->user()->role === \App\Utils\Constants::USER_TYPE_SUPER_ADMIN && ! $isContextShop)
                                                     <div class="col-sm-12 col-lg-8 col-md-10">
                                                         <div class="form-group">
@@ -43,13 +43,21 @@
                                                     </div>
                                                 @endif
 
-                                                <div class="col-sm-12 col-lg-8 col-md-10">
-                                                    <div class="form-group row align-items-center justify-content-center mb-0">
-                                                        <label for="name" class="form-label col-sm-12 col-md-3 col-lg-2 mb-md-0 text-md-right">Name</label>
+                                                <div class="col-sm-12 col-lg-6 col-md-6">
+                                                    <div class="form-group row align-items-center justify-content-start mb-0">
+                                                        <label for="name" class="form-label col-sm-12 col-md-3 col-lg-2 mb-md-0">Name</label>
                                                         <div class="col-sm-12 col-md-9 col-lg-10">
                                                             <input type="text" class="form-control" id="name" name="name" value="{{ old('name', $category->name) }}" placeholder="Enter category name">
                                                         </div>
                                                         @error('name')<span class="error">{{ $message }}</span>@enderror
+                                                    </div>
+                                                </div>
+
+                                                <div class="col-sm-12 col-lg-12 col-md-12 mt-3">
+                                                    <div class="form-group">
+                                                        <label for="description" class="form-label">Description</label>
+                                                        <textarea class="form-control ckeditor-field @error('description') is-invalid @enderror" id="description" name="description" rows="6">{{ old('description', $category->description) }}</textarea>
+                                                        @error('description')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                                                     </div>
                                                 </div>
 
@@ -82,3 +90,31 @@
         </div>
     </section>
 @endsection
+
+@push('page-scripts')
+    <script src="https://cdn.ckeditor.com/ckeditor5/41.4.2/classic/ckeditor.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const editors = [];
+            const categoryForm = document.getElementById('categoryForm');
+
+            document.querySelectorAll('.ckeditor-field').forEach(function (element) {
+                if (window.ClassicEditor) {
+                    ClassicEditor.create(element)
+                        .then(function (editor) {
+                            editors.push(editor);
+                        })
+                        .catch(function () {});
+                }
+            });
+
+            if (categoryForm) {
+                categoryForm.addEventListener('submit', function () {
+                    editors.forEach(function (editor) {
+                        editor.updateSourceElement();
+                    });
+                });
+            }
+        });
+    </script>
+@endpush

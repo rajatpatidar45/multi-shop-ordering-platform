@@ -16,6 +16,6 @@ export default defineConfig({
     react(),
   ],
   build: {
-    sourcemap: process.env.NODE_ENV !== "production",
+    sourcemap: process.env.NODE_ENV === 'production' ? false : true, // Enable source map generation
   },
 });

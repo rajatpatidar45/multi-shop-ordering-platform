@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\OrderStatus;
 use App\Interfaces\ShopRepositoryInterface;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -114,7 +115,11 @@ class DashboardController extends Controller
         $today = $now->copy()->startOfDay();
         $shopId = (int) $shop->id;
 
-        $pendingStatuses = ['pending', 'confirmed', 'preparing', 'ready', 'new'];
+        $pendingStatuses = [
+            OrderStatus::PENDING->value,
+            OrderStatus::CONFIRMED->value,
+            OrderStatus::READY->value,
+        ];
         $ordersTodayCount = (int) Order::query()
             ->where('shop_id', $shopId)
             ->whereDate('created_at', $today)
@@ -237,10 +242,11 @@ class DashboardController extends Controller
             'upcoming_pickups' => $upcomingPickups,
             'top_products' => $topProducts,
             'status_summary' => [
-                'new' => (int) ($statusSummary['new'] ?? 0),
-                'preparing' => (int) ($statusSummary['preparing'] ?? 0),
+                'pending' => (int) ($statusSummary['pending'] ?? 0),
+                'confirmed' => (int) ($statusSummary['confirmed'] ?? 0),
                 'ready' => (int) ($statusSummary['ready'] ?? 0),
                 'completed' => (int) ($statusSummary['completed'] ?? 0),
+                'cancelled' => (int) ($statusSummary['cancelled'] ?? 0),
             ],
             'attention_items' => [
                 'products_without_image' => $productsWithoutImage,

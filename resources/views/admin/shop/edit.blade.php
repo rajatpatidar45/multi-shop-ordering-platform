@@ -35,7 +35,7 @@
                                                 <div class="col-sm-12 col-lg-6 col-md-6">
                                                     <div class="form-group">
                                                         <label for="domain_url" class="form-label">Domain URL  <small class="text-sm text-warning">Warning: Changing this URL affects customer access to the website.</small></label>
-                                                        <input type="url" class="form-control" id="domain_url" name="domain_url" value="{{ old('domain_url', $shop->domain_url) }}" placeholder="https://shop.example.com" required>
+                                                        <input type="url" class="form-control" id="domain_url" name="domain_url" value="{{ old('domain_url', $shop->domain_url) }}" placeholder="https://shop.example.com" >
                                                         @error('domain_url')<span class="error">{{ $message }}</span>@enderror
                                                     </div>
                                                 </div>
@@ -80,7 +80,7 @@
 
 
                                                 <div class="col-lg-12 mb-2 m-auto" id="image">
-                                                    <label for="hero_banner" class="form-label"><b>Banner Image</b>&nbsp;<small>(Accepts JPG, PNG, JPEG, WEBP. Max file size 20 MB.)</small></label>
+                                                    <label for="hero_banner" class="form-label"><b>Banner Image</b>&nbsp;<small>(Accepts JPG, PNG, JPEG, WEBP. Max file size 20 MB.  Required ratio: 16:9 – e.g. 1920×1080 or 1280×720)</small></label>
                                                     <div class="img_box">
                                                         <img id="imagePreview_thumb" src="{{ $shop->hero_banner_url ?: asset('/assets/images/image_placeholder.png') }}"
                                                             onerror="this.onerror=null;this.src='{{ asset('assets/images/image_placeholder.png') }}';"

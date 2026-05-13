@@ -4,11 +4,10 @@
     @php
         $templateTypeOptions = [
             'general' => 'General',
+            'admin_new_order_mail' => 'Admin - New Order',
             'order_placed' => 'Order Placed',
             'order_status_pending' => 'Order Status Pending',
             'order_status_confirmed' => 'Order Status Confirmed',
-            'order_status_processing' => 'Order Status Processing',
-            'order_status_preparing' => 'Order Status Preparing',
             'order_status_ready' => 'Order Status Ready',
             'order_status_completed' => 'Order Status Completed',
             'order_status_cancelled' => 'Order Status Cancelled',
@@ -44,7 +43,7 @@
                                         <td>{{ $loop->iteration }}</td>
                                         <td>{{ $template->name }}</td>
                                         <td>{{ strtoupper($template->type) }}</td>
-                                        <td>{{ $template->subject ?: '-' }}</td>
+                                        <td>{{ $template->subject ?: '' }}</td>
                                         <td>
                                             @if($template->is_active)
                                                 <span class="badge badge-success">Active</span>

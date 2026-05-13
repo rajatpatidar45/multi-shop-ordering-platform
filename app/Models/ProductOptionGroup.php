@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\LogsActivity;
 
 class ProductOptionGroup extends Model
 {
+    use LogsActivity;
+
     protected $table = "product_option_groups";
     protected $fillable = [
         'shop_id',

@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { createPortal } from "react-dom";
 import BasketSection from "../components/BasketSection";
 import OrderCheckoutForm from "../components/OrderCheckoutForm";
 import { DONUT_PRICE,formatCurrency } from "../data";
 import { ShopHomeData } from "../helper/Constant";
 import { applyAccentTheme } from "../helper/theme";
 import APIClient from "../api/ApiClient";
+import { showToast } from "../components/Toaster";
 
 function getProductUnitPrice(product) {
   if (typeof product.basePrice === "number") {
@@ -46,6 +48,73 @@ function parsePriceToNumber(priceText) {
   const numericText = String(priceText ?? "").match(/\d+(?:[.,]\d+)?/)?.[0] ?? "0";
   const parsed = Number.parseFloat(numericText.replace(",", "."));
   return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function getProductType(product) {
+  const rawType = String(product?.product_type ?? product?.productType ?? "sale")
+    .toLowerCase()
+    .trim();
+
+  return rawType === "rent" ? "rent" : "sale";
+}
+
+function normalizeKeyPart(value) {
+  return String(value ?? "").trim().toLowerCase();
+}
+
+function buildOptionGroupKey(optionGroups) {
+  if (!Array.isArray(optionGroups) || optionGroups.length === 0) {
+    return "";
+  }
+
+  return optionGroups
+    .map((group) => {
+      const valuesKey = Array.isArray(group?.values)
+        ? group.values
+            .map((value) => `${normalizeKeyPart(value?.name)}:${Number(value?.price ?? 0).toFixed(2)}`)
+            .join(",")
+        : "";
+
+      return `${normalizeKeyPart(group?.name)}|${normalizeKeyPart(group?.type)}|${valuesKey}`;
+    })
+    .join("||");
+}
+
+function buildProductSelectionKey(product, optionGroups = [], contextKey = "") {
+  const productType = getProductType(product);
+  const basePrice = parsePriceToNumber(product?.price);
+
+  return [
+    normalizeKeyPart(contextKey),
+    normalizeKeyPart(product?.name),
+    productType,
+    Number(basePrice).toFixed(2),
+    normalizeKeyPart(product?.short_description),
+    normalizeKeyPart(product?.pickup_start_date),
+    normalizeKeyPart(product?.pickup_end_date),
+    normalizeKeyPart(product?.rent_start_date ?? product?.pickup_start_date),
+    normalizeKeyPart(product?.rent_end_date ?? product?.pickup_end_date),
+    normalizeKeyPart(product?.image),
+    buildOptionGroupKey(optionGroups),
+  ].join("|");
+}
+
+function getProductSelectionKey(product) {
+  const explicitSelectionKey = product?.selectionKey ?? product?.selection_key;
+  if (explicitSelectionKey) {
+    return String(explicitSelectionKey);
+  }
+
+  return String(product?.id ?? product?.name ?? "");
+}
+
+function getNumericStockQuantity(product) {
+  const rawStock = Number(product?.stockQuantity ?? product?.stock_quantity ?? 0);
+  if (!Number.isFinite(rawStock)) {
+    return 0;
+  }
+
+  return Math.max(Math.trunc(rawStock), 0);
 }
 
 function toCents(value) {
@@ -143,30 +212,40 @@ function mapSubcategoriesToSections(subcategories) {
   return sourceList
     .map((subcategory) => {
       const sourceProducts = Array.isArray(subcategory?.products) ? subcategory.products : [];
-      console.log(`Mapping products for subcategory "${subcategory?.name}":`, sourceProducts);
-      const mappedProducts = sourceProducts.map((product) => {
-        const optionGroups = getProductExtrasFromGroups(product?.option_groups);
-        const basePrice = parsePriceToNumber(product?.price);
-        const totalOptions = optionGroups.reduce((sum, group) => sum + (group.values?.length || 0), 0);
+      // console.log(`Mapping products for subcategory "${subcategory?.name}":`, sourceProducts);
+      const mappedProducts = sourceProducts
+        .map((product) => {
+          const optionGroups = getProductExtrasFromGroups(product?.option_groups);
+          const basePrice = parsePriceToNumber(product?.price);
+          const totalOptions = optionGroups.reduce((sum, group) => sum + (group.values?.length || 0), 0);
+          const contents = splitProductContent(product?.content);
 
-        return {
-          id: product?.id,
-          name: product?.name,
-          priceLabel: formatCurrency(basePrice),
-          basePrice,
-          description: product?.short_description,
-          extraOptions:
-            totalOptions > 0
-              ? `+ ${totalOptions} extra opties${totalOptions > 1 ? "s" : ""} beschikbaar`
-              : "",
-          image: product?.image,
-          contents: splitProductContent(product?.content),
-          optionGroups,
-          pickupStartDate: product?.pickup_start_date,
-          pickupEndDate: product?.pickup_end_date,
-          pickupWindow: createPickupWindow(product?.pickup_start_date, product?.pickup_end_date),
-        };
-      });
+          return {
+             id: product?.id,
+             selectionKey: buildProductSelectionKey(product, optionGroups, subcategory?.name),
+             name: product?.name,
+             priceLabel: formatCurrency(basePrice),
+             basePrice,
+             productType: getProductType(product),
+             stockQuantity:
+               product?.stock_quantity === null || product?.stock_quantity === undefined
+                 ? null
+                 : Number(product.stock_quantity),
+             description: product?.short_description,
+             extraOptions:
+               totalOptions > 0
+                 ? `+ ${totalOptions} extra opties${totalOptions > 1 ? "s" : ""} beschikbaar`
+                 : "",
+             image: product?.image,
+             contents,
+             optionGroups,
+             pickupStartDate: product?.pickup_start_date,
+             pickupEndDate: product?.pickup_end_date,
+             rentStartDate: product?.rent_start_date ?? product?.pickup_start_date,
+             rentEndDate: product?.rent_end_date ?? product?.pickup_end_date,
+             pickupWindow: createPickupWindow(product?.pickup_start_date, product?.pickup_end_date),
+           };
+         });
 
       return {
         title: subcategory?.name,
@@ -311,16 +390,17 @@ const HomePage = () => {
   const heroDescription = shopData?.hero_description;
   const heroButtonText = shopData?.hero_button_text;
   const accentColor = shopData?.accent_color;
+  const buttonFontColor = shopData?.button_font_color;
   const paymentModes = useMemo(() => normalizePaymentModes(shopData?.payment_modes), [shopData?.payment_modes]);
   const currentYear = new Date().getFullYear();
 
   useEffect(() => {
-    applyAccentTheme(accentColor);
-  }, [accentColor]);
+    applyAccentTheme(accentColor, buttonFontColor);
+  }, [accentColor, buttonFontColor]);
 
   const orderTabs = useMemo(() => {
     const categories = Array.isArray(shopData?.categories) ? shopData.categories : [];
-    console.log("Shop categories:", categories);
+    // console.log("Shop categories:", categories);
     if (categories.length === 0) {
       return [];
     }
@@ -334,6 +414,7 @@ const HomePage = () => {
         label,
         type: getTabTypeFromName(label),
         categoryId: category?.id ?? null,
+        description: typeof category?.description === "string" ? category.description : "",
       };
     });
   }, [shopData?.categories]);
@@ -343,6 +424,65 @@ const HomePage = () => {
   const [isSubcategoryLoading, setIsSubcategoryLoading] = useState(false);
 
   const [showOrderSection, setShowOrderSection] = useState(false);
+  const [categoryTooltip, setCategoryTooltip] = useState<{
+    html: string;
+    left: number;
+    top: number;
+    width: number;
+    visible: boolean;
+  }>({
+    html: "",
+    left: 0,
+    top: 0,
+    width: 320,
+    visible: false,
+  });
+
+  const showCategoryTooltip = (event, description) => {
+    const html = typeof description === "string" ? description.trim() : "";
+    if (!html) {
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
+    const horizontalMargin = 12;
+    const tooltipWidth = Math.max(
+      220,
+      Math.min(420, Math.max(viewportWidth - horizontalMargin * 2, 220)),
+    );
+
+    const preferredCenterX = rect.left + rect.width / 2;
+    const minCenterX = horizontalMargin + tooltipWidth / 2;
+    const maxCenterX = viewportWidth - horizontalMargin - tooltipWidth / 2;
+    const clampedCenterX = Math.min(Math.max(preferredCenterX, minCenterX), maxCenterX);
+
+    setCategoryTooltip({
+      html,
+      left: clampedCenterX,
+      top: rect.bottom + 8,
+      width: tooltipWidth,
+      visible: true,
+    });
+  };
+
+  useEffect(() => {
+    if (!categoryTooltip.visible) {
+      return undefined;
+    }
+
+    const hideTooltip = () => {
+      setCategoryTooltip((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+    };
+
+    window.addEventListener("scroll", hideTooltip, true);
+    window.addEventListener("resize", hideTooltip);
+
+    return () => {
+      window.removeEventListener("scroll", hideTooltip, true);
+      window.removeEventListener("resize", hideTooltip);
+    };
+  }, [categoryTooltip.visible]);
   const [cartItems, setCartItems] = useState([]);
   const [orderFormData, setOrderFormData] = useState({
     name: "",
@@ -350,6 +490,8 @@ const HomePage = () => {
     phone: "",
     pickupDate: "",
     pickupTime: "",
+    rentStartDate: "",
+    rentEndDate: "",
     note: "",
   });
 
@@ -362,22 +504,39 @@ const HomePage = () => {
     pickupDate: "",
     note: "",
   });
-  const pickupLeadDays = useMemo(() => {
-    const parsed = Number.parseInt(String(shopData?.pickup_lead_days ?? ""), 10);
-    if (Number.isNaN(parsed) || parsed < 0) {
-      return 3;
+  const isStripeReturnFlowActive = useMemo(() => {
+    if (typeof window === "undefined") {
+      return false;
     }
 
-    return parsed;
-  }, [shopData?.pickup_lead_days]);
+    const query = new URLSearchParams(window.location.search);
+    const paymentState = (query.get("payment") ?? "").toLowerCase().trim();
+    const orderNumber = (query.get("order") ?? "").trim();
+    const checkoutSessionId = (query.get("checkout_session_id") ?? "").trim();
+
+    return orderNumber !== "" && (paymentState === "success" || checkoutSessionId !== "");
+  }, []);
+  const pickupLeadDays = 2;
   const todayDate = useMemo(() => startOfLocalDay(new Date()), []);
   const minimumPickupDate = useMemo(() => addDays(todayDate, pickupLeadDays), [todayDate, pickupLeadDays]);
+  const hasRentItems = useMemo(
+    () => cartItems.some((item) => getProductType(item) === "rent"),
+    [cartItems],
+  );
+  const hasSaleItems = useMemo(
+    () => cartItems.some((item) => getProductType(item) !== "rent"),
+    [cartItems],
+  );
   const selectedPickupDate = useMemo(() => parseYmd(orderFormData.pickupDate), [orderFormData.pickupDate]);
   const pickupDateAvailability = useMemo(() => {
     const productWindows = [];
     let hasItemWithoutPickupWindow = false;
 
     cartItems.forEach((item) => {
+      if (getProductType(item) === "rent") {
+        return;
+      }
+
       const pickupWindow = normalizePickupWindow(item?.pickupStartDate, item?.pickupEndDate);
       if (!pickupWindow) {
         hasItemWithoutPickupWindow = true;
@@ -392,7 +551,7 @@ const HomePage = () => {
         allowedStartDate: minimumPickupDate,
         allowedEndDate: null,
         hasProductWindow: false,
-        hasItemWithoutPickupWindow: hasItemWithoutPickupWindow || cartItems.length > 0,
+        hasItemWithoutPickupWindow: hasItemWithoutPickupWindow || hasSaleItems,
         hasSelectableDates: true,
       };
     }
@@ -416,7 +575,58 @@ const HomePage = () => {
       hasItemWithoutPickupWindow,
       hasSelectableDates,
     };
-  }, [cartItems, minimumPickupDate]);
+  }, [cartItems, hasSaleItems, minimumPickupDate]);
+  const rentDateAvailability = useMemo(() => {
+    const productWindows = [];
+    let hasItemWithoutRentWindow = false;
+
+    cartItems.forEach((item) => {
+      if (getProductType(item) !== "rent") {
+        return;
+      }
+
+      const rentWindow = normalizePickupWindow(
+        item?.rentStartDate ?? item?.pickupStartDate,
+        item?.rentEndDate ?? item?.pickupEndDate,
+      );
+      if (!rentWindow) {
+        hasItemWithoutRentWindow = true;
+        return;
+      }
+
+      productWindows.push(rentWindow);
+    });
+
+    if (productWindows.length === 0) {
+      return {
+        allowedStartDate: todayDate,
+        allowedEndDate: null,
+        hasProductWindow: false,
+        hasItemWithoutPickupWindow: hasItemWithoutRentWindow || hasRentItems,
+        hasSelectableDates: true,
+      };
+    }
+
+    const intersectionStart = productWindows.reduce(
+      (latestDate, window) => (window.startDate > latestDate ? window.startDate : latestDate),
+      productWindows[0].startDate,
+    );
+    const intersectionEnd = productWindows.reduce(
+      (earliestDate, window) => (window.endDate < earliestDate ? window.endDate : earliestDate),
+      productWindows[0].endDate,
+    );
+    const allowedStartDate = intersectionStart > todayDate ? intersectionStart : todayDate;
+    const hasSelectableDates = allowedStartDate <= intersectionEnd;
+
+    return {
+      allowedStartDate,
+      allowedEndDate: intersectionEnd,
+      hasProductWindow: true,
+      hasItemWithoutPickupWindow: hasItemWithoutRentWindow,
+      hasSelectableDates,
+    };
+  }, [cartItems, hasRentItems, todayDate]);
+  const minimumRentDate = rentDateAvailability.allowedStartDate;
   const isSelectedPickupDateAllowed = useMemo(() => {
     if (!selectedPickupDate || !pickupDateAvailability.hasSelectableDates) {
       return false;
@@ -482,7 +692,6 @@ const HomePage = () => {
 
     const controller = new AbortController();
     let isMounted = true;
-    setSubcategoryData([]);
     setIsSubcategoryLoading(true);
 
     async function fetchsubcategory() {
@@ -585,7 +794,36 @@ const HomePage = () => {
   };
 
   const openOrderSection = (product) => {
-    setCartItems((prev) => [...prev, { ...product, quantity: 1, selectedExtraIndices: [] }]);
+    const isRentProduct = getProductType(product) === "rent";
+    const maxStockQuantity = getNumericStockQuantity(product);
+    const productKey = getProductSelectionKey(product);
+    const quantityForProduct = (items) =>
+      items.reduce((sum, item) => {
+        const itemKey = getProductSelectionKey(item);
+        if (itemKey !== productKey) {
+          return sum;
+        }
+
+        return sum + Math.max(Number.parseInt(String(item?.quantity ?? 1), 10) || 1, 1);
+      }, 0);
+
+    if (isRentProduct && maxStockQuantity > 0) {
+      const existingQuantity = quantityForProduct(cartItems);
+
+      if (existingQuantity >= maxStockQuantity) {
+        showToast(`Max voorraad bereikt (${maxStockQuantity})`, "error");
+        setShowOrderSection(true);
+        return;
+      }
+    }
+
+    setCartItems((prev) => {
+      if (isRentProduct && maxStockQuantity > 0 && quantityForProduct(prev) >= maxStockQuantity) {
+        return prev;
+      }
+
+      return [...prev, { ...product, quantity: 1, selectedExtraIndices: [] }];
+    });
 
     setShowOrderSection(true);
   };
@@ -680,16 +918,82 @@ const HomePage = () => {
 
     return true;
   };
+  const isRentDateSelectable = (date) => {
+    const day = startOfLocalDay(date);
+    if (day.getTime() === todayDate.getTime()) {
+      if (rentDateAvailability.allowedEndDate && day > rentDateAvailability.allowedEndDate) {
+        return false;
+      }
+
+      return true;
+    }
+
+    if (!rentDateAvailability.hasSelectableDates) {
+      return false;
+    }
+
+    if (day < rentDateAvailability.allowedStartDate) {
+      return false;
+    }
+
+    if (rentDateAvailability.allowedEndDate && day > rentDateAvailability.allowedEndDate) {
+      return false;
+    }
+
+    return true;
+  };
 
   const handleOrderSubmit = (event) => {
     event.preventDefault();
 
-    console.log("Order submitted:", {
-      items: cartItems,
-      formData: orderFormData,
-      total: cartTotal,
-    });
+    // console.log("Order submitted:", {
+    //   items: cartItems,
+    //   formData: orderFormData,
+    //   total: cartTotal,
+    // });
   };
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const currentUrl = new URL(window.location.href);
+    const hasStripeReturnParams =
+      currentUrl.searchParams.has("payment") ||
+      currentUrl.searchParams.has("order") ||
+      currentUrl.searchParams.has("checkout_session_id");
+
+    if (!hasStripeReturnParams) {
+      return;
+    }
+
+    currentUrl.searchParams.delete("payment");
+    currentUrl.searchParams.delete("order");
+    currentUrl.searchParams.delete("checkout_session_id");
+
+    const cleanedUrl = `${currentUrl.pathname}${currentUrl.search ? currentUrl.search : ""}${currentUrl.hash}`;
+    window.history.replaceState(window.history.state, "", cleanedUrl);
+  }, []);
+
+  useEffect(() => {
+    if (!isStripeReturnFlowActive) {
+      return;
+    }
+
+    setShowOrderSection(true);
+  }, [isStripeReturnFlowActive]);
+
+  useEffect(() => {
+    if (!isStripeReturnFlowActive || isBasketTabActive) {
+      return;
+    }
+
+    const basketTab = orderTabs.find((tab) => tab.type === "basket");
+    if (basketTab) {
+      setActiveTab(basketTab.key);
+    }
+  }, [isStripeReturnFlowActive, isBasketTabActive, orderTabs]);
 
   return (
     <main className="bg-background">
@@ -715,23 +1019,53 @@ const HomePage = () => {
 
       <section id="bestel-section" className="py-8 bg-background">
         <div className="container mx-auto px-6">
-          <div className="max-w-md mx-auto">
-            <div className="flex rounded-lg border border-border overflow-hidden mb-6">
+          <div className="max-w-fit mx-auto">
+            <div className="flex flex-nowrap overflow-x-auto gap-1 rounded-lg border border-border mb-6">
               {orderTabs.map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setActiveTab(tab.key)}
-                  className={`flex-1 py-3 text-sm font-bold transition ${
-                    activeTab === tab.key
-                      ? "bg-primary text-black"
-                      : "bg-card text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {tab.label}
-                </button>
+                <div key={tab.key} className="relative flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab(tab.key)}
+                    onMouseEnter={(event) => {
+                      showCategoryTooltip(event, tab.description);
+                    }}
+                    onMouseLeave={() =>
+                      setCategoryTooltip((prev) => ({ ...prev, visible: false }))
+                    }
+                    onFocus={(event) => {
+                      showCategoryTooltip(event, tab.description);
+                    }}
+                    onBlur={() =>
+                      setCategoryTooltip((prev) => ({ ...prev, visible: false }))
+                    }
+                    className={`px-4 py-3 text-sm font-bold transition bg-card text-muted-foreground hover:text-foreground ${
+                      activeTab === tab.key
+                        ? "bg-primary text-black"
+                        : "bg-card text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                </div>
               ))}
             </div>
+            {typeof document !== "undefined" &&
+            categoryTooltip.visible &&
+            categoryTooltip.html.trim() !== ""
+              ? createPortal(
+                  <div
+                    className="category-tab-tooltip pointer-events-none fixed z-[2000] -translate-x-1/2 rounded-lg border border-border bg-white p-3 text-left text-xs leading-5 text-foreground shadow-lg"
+                    style={{
+                      left: `${categoryTooltip.left}px`,
+                      top: `${categoryTooltip.top}px`,
+                      width: `${categoryTooltip.width}px`,
+                      maxWidth: "calc(100vw - 24px)",
+                    }}
+                    dangerouslySetInnerHTML={{ __html: categoryTooltip.html }}
+                  />,
+                  document.body,
+                )
+              : null}
           </div>
         </div>
       </section>
@@ -740,50 +1074,83 @@ const HomePage = () => {
         {isBasketTabActive && (
           <div className="container mx-auto px-6">
             <div className="max-w-7xl mx-auto">
-              {isSubcategoryLoading ? (
-                <div className="flex items-center justify-center py-14 mb-6" role="status" aria-live="polite">
-                  <div className="flex items-center gap-3 text-muted-foreground">
-                    <span
-                      className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-border border-t-primary"
-                      aria-hidden="true"
-                    />
-                    <span className="text-sm font-medium">Producten laden...</span>
+              <div className="relative mb-6 min-h-[220px]">
+                <div
+                  className={`transition-opacity duration-300 ease-out ${
+                    isSubcategoryLoading ? "opacity-60" : "opacity-100"
+                  }`}
+                >
+                  {basketSections.length > 0 ? (
+                    <div
+                      className={`grid grid-cols-1 items-stretch ${
+                        basketSections.length === 1
+                          ? "lg:grid-cols-1 xl:grid-cols-1"
+                          : basketSections.length === 2
+                            ? "lg:grid-cols-2 xl:grid-cols-2"
+                            : "lg:grid-cols-2 xl:grid-cols-3"
+                      } gap-4`}
+                    >
+                      {basketSections.map((section) => (
+                        <BasketSection
+                          key={section.title}
+                          section={section}
+                          onAddToCart={openOrderSection}
+                          selectedProducts={cartItems}
+                          totalSections={basketSections.length}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    !isSubcategoryLoading && (
+                      <div className="flex items-center justify-center py-14 text-sm text-muted-foreground">
+                        Geen producten beschikbaar.
+                      </div>
+                    )
+                  )}
+                </div>
+
+                {isSubcategoryLoading && (
+                  <div
+                    className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-background/35 backdrop-blur-[1px] pointer-events-none"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <div className="flex items-center gap-3 text-muted-foreground">
+                      <span
+                        className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-border border-t-primary"
+                        aria-hidden="true"
+                      />
+                      <span className="text-sm font-medium">Producten laden...</span>
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <div className="flex flex-col md:flex-row gap-4 mb-6">
-                  {basketSections.map((section) => (
-                    <BasketSection
-                      key={section.title}
-                      section={section}
-                      onAddToCart={openOrderSection}
-                      selectedProducts={cartItems}
-                    />
-                  ))}
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
         )}
 
-        {isBasketTabActive && showOrderSection && cartItems.length > 0 && (
+        {isBasketTabActive && ((showOrderSection && cartItems.length > 0) || isStripeReturnFlowActive) && (
           <div id="order-section" className="bg-background">
             <div className="container mx-auto px-6 pb-12">
               <div className="max-w-md mx-auto">
                 <OrderCheckoutForm
                   cartItems={cartItems}
-                  orderFormData={orderFormData}
-                  onFieldChange={updateOrderFormField}
-                  onSubmit={handleOrderSubmit}
+              orderFormData={orderFormData}
+              onFieldChange={updateOrderFormField}
+              onSubmit={handleOrderSubmit}
                   onRemoveCartItem={removeCartItem}
                   onToggleCartItemExtra={toggleCartItemExtra}
-                  selectedPickupDate={selectedPickupDate}
-                  minimumPickupDate={minimumPickupDate}
-                  todayDate={todayDate}
-                  isPickupDateSelectable={isPickupDateSelectable}
-                  pickupRangeHint={pickupRangeHint}
-                  pickupTimeOptions={PICKUP_TIME_OPTIONS}
-                  cartTotal={cartTotal}
+              selectedPickupDate={selectedPickupDate}
+              minimumPickupDate={minimumPickupDate}
+              minimumRentDate={minimumRentDate}
+              todayDate={todayDate}
+              isPickupDateSelectable={isPickupDateSelectable}
+              isRentDateSelectable={isRentDateSelectable}
+              pickupRangeHint={pickupRangeHint}
+              hasSaleItems={hasSaleItems}
+              hasRentItems={hasRentItems}
+              pickupTimeOptions={PICKUP_TIME_OPTIONS}
+              cartTotal={cartTotal}
                   paymentModes={paymentModes}
                   formatCurrency={formatCurrency}
                   getCartItemLineTotal={getCartItemLineTotal}
@@ -798,7 +1165,7 @@ const HomePage = () => {
       <footer className="py-6 border-t border-border bg-background">
         <div className="container mx-auto px-6">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p className="text-sm text-muted-foreground">© {currentYear} {shopName} - Cadeaumanden</p>
+            <p className="text-sm text-muted-foreground">© {currentYear} {shopName}</p>
             <div className="flex gap-4 text-sm">
               <Link to="/privacy" className="text-muted-foreground hover:text-foreground transition">
                 Privacy

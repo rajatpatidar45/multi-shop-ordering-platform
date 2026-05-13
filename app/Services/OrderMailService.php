@@ -7,58 +7,122 @@ use App\Mail\OrderDynamicTemplateMail;
 use App\Models\Order;
 use App\Models\Shop;
 use App\Models\ShopMailTemplate;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 class OrderMailService
 {
+    private const TEMPLATE_LOCALE = 'nl';
+
     public const EVENT_ORDER_PLACED = 'order_placed';
     public const EVENT_ORDER_STATUS_UPDATED = 'order_status_updated';
 
     public function queueOrderPlaced(int $orderId): void
     {
-        SendOrderNotificationMailJob::dispatch($orderId, self::EVENT_ORDER_PLACED);
+        Log::info('Queueing order placed mail', [
+            'order_id' => $orderId,
+            'event_type' => self::EVENT_ORDER_PLACED,
+        ]);
+        SendOrderNotificationMailJob::dispatch($orderId, self::EVENT_ORDER_PLACED)
+            ->onQueue('mail');
     }
 
     public function queueOrderStatusUpdated(int $orderId, string $oldStatus, string $newStatus): void
     {
+        Log::info('Queueing order status updated mail', [
+            'order_id' => $orderId,
+            'event_type' => self::EVENT_ORDER_STATUS_UPDATED,
+            'old_status' => $oldStatus,
+            'new_status' => $newStatus,
+        ]);
         SendOrderNotificationMailJob::dispatch(
             $orderId,
             self::EVENT_ORDER_STATUS_UPDATED,
             $oldStatus,
             $newStatus
-        );
+        )->onQueue('mail');
     }
 
     public function send(int $orderId, string $eventType, ?string $oldStatus = null, ?string $newStatus = null): void
     {
         /** @var Order|null $order */
         $order = Order::query()
-            ->with(['shop', 'items.options'])
+            ->with(['shop.shopAdmin', 'items.options'])
             ->find($orderId);
 
         if (! $order) {
             return;
         }
 
-        $recipient = trim((string) $order->customer_email);
-        if ($recipient === '') {
+        $customerRecipient = trim((string) $order->customer_email);
+        if ($customerRecipient !== '') {
+            [$subject, $html] = $this->buildMessage($order, $eventType, $oldStatus, $newStatus);
+            $resolvedTemplate = $this->resolveTemplate($order->shop, $eventType, $newStatus);
+
+            Log::info('Order mail template resolved', [
+                'order_id' => (int) $order->id,
+                'order_number' => (string) $order->order_number,
+                'shop_id' => (int) $order->shop_id,
+                'recipient' => $customerRecipient,
+                'event_type' => $eventType,
+                'old_status' => $oldStatus,
+                'new_status' => $newStatus,
+                'resolved_template_id' => $resolvedTemplate?->id,
+                'resolved_template_type' => $resolvedTemplate?->type,
+                'subject_preview' => mb_substr((string) $subject, 0, 120),
+            ]);
+
+            Mail::to($customerRecipient)->send(new OrderDynamicTemplateMail($subject, $html));
+        }
+
+        if ($eventType !== self::EVENT_ORDER_PLACED || ! $order->shop) {
             return;
         }
 
-        [$subject, $html] = $this->buildMessage($order, $eventType, $oldStatus, $newStatus);
+        $adminRecipient = $this->shopAdminRecipientForShop($order->shop);
+        if (! $adminRecipient) {
+            return;
+        }
 
-        Mail::to($recipient)->send(new OrderDynamicTemplateMail($subject, $html));
+        [$adminSubject, $adminHtml] = $this->buildMessage(
+            $order,
+            $eventType,
+            $oldStatus,
+            $newStatus,
+            'admin_new_order_mail'
+        );
+        $adminTemplate = $this->resolveTemplate($order->shop, $eventType, $newStatus, 'admin_new_order_mail');
+
+        Log::info('Admin order mail template resolved', [
+            'order_id' => (int) $order->id,
+            'order_number' => (string) $order->order_number,
+            'shop_id' => (int) $order->shop_id,
+            'recipient' => $adminRecipient,
+            'event_type' => $eventType,
+            'resolved_template_id' => $adminTemplate?->id,
+            'resolved_template_type' => $adminTemplate?->type,
+            'subject_preview' => mb_substr((string) $adminSubject, 0, 120),
+        ]);
+
+        Mail::to($adminRecipient)->send(new OrderDynamicTemplateMail($adminSubject, $adminHtml));
     }
 
-    private function buildMessage(Order $order, string $eventType, ?string $oldStatus, ?string $newStatus): array
+    private function buildMessage(
+        Order $order,
+        string $eventType,
+        ?string $oldStatus,
+        ?string $newStatus,
+        ?string $forcedTemplateType = null
+    ): array
     {
         $shop = $order->shop;
-        $template = $shop ? $this->resolveTemplate($shop, $eventType, $newStatus) : null;
+        $template = $shop ? $this->resolveTemplate($shop, $eventType, $newStatus, $forcedTemplateType) : null;
         $fallbackSubject = $this->fallbackSubject($order, $eventType, $newStatus);
         $fallbackHtml = $this->fallbackHtml($order, $eventType, $oldStatus, $newStatus);
 
-        $subjectTemplate = trim((string) ($template?->subject ?? '')) ?: $fallbackSubject;
-        $htmlTemplate = trim((string) ($template?->html_content ?? '')) ?: $fallbackHtml;
+        $subjectTemplate = trim($this->getTemplateFieldForLocale($template, 'subject')) ?: $fallbackSubject;
+        $htmlTemplate = trim($this->getTemplateFieldForLocale($template, 'html_content')) ?: $fallbackHtml;
 
         $subject = $this->replacePlaceholders(
             $subjectTemplate,
@@ -75,12 +139,23 @@ class OrderMailService
         ];
     }
 
-    private function resolveTemplate(Shop $shop, string $eventType, ?string $newStatus): ?ShopMailTemplate
+    private function resolveTemplate(
+        Shop $shop,
+        string $eventType,
+        ?string $newStatus,
+        ?string $forcedTemplateType = null
+    ): ?ShopMailTemplate
     {
         $candidateTypes = [];
 
+        $forcedTemplateType = strtolower(trim((string) $forcedTemplateType));
+        if ($forcedTemplateType !== '') {
+            $candidateTypes[] = $forcedTemplateType;
+        }
+
         if ($eventType === self::EVENT_ORDER_PLACED) {
             $candidateTypes[] = self::EVENT_ORDER_PLACED;
+            $candidateTypes[] = 'order_status_' . \App\Enums\OrderStatus::PENDING->value;
         }
 
         if ($eventType === self::EVENT_ORDER_STATUS_UPDATED) {
@@ -110,6 +185,22 @@ class OrderMailService
         return null;
     }
 
+    private function shopAdminRecipientForShop(Shop $shop): ?string
+    {
+        $shop->loadMissing('shopAdmin');
+        $shopAdminEmail = trim((string) data_get($shop, 'shopAdmin.email', ''));
+        if ($shopAdminEmail !== '' && filter_var($shopAdminEmail, FILTER_VALIDATE_EMAIL)) {
+            return strtolower($shopAdminEmail);
+        }
+
+        $shopEmail = trim((string) data_get($shop, 'email', ''));
+        if ($shopEmail !== '' && filter_var($shopEmail, FILTER_VALIDATE_EMAIL)) {
+            return strtolower($shopEmail);
+        }
+
+        return null;
+    }
+
     private function buildPlaceholderMap(Order $order, ?string $oldStatus, ?string $newStatus, bool $forHtml): array
     {
         $itemsText = $this->buildOrderItemsText($order);
@@ -117,35 +208,91 @@ class OrderMailService
         $statusLabel = ucfirst((string) ($newStatus ?: $order->status));
         $previousStatusLabel = $oldStatus ? ucfirst($oldStatus) : '';
         $shopName = (string) ($order->shop?->name ?? '');
+        $customerName = (string) $order->customer_name;
+        $firstName = trim(strtok(trim($customerName), ' '));
+        if ($firstName === '') {
+            $firstName = $customerName;
+        }
         $pickupDate = (string) ($order->pickup_date ?? '');
         $pickupTime = (string) ($order->pickup_time ?? '');
+        $pickupDateTime = $this->formatPickupDateTime($pickupDate, $pickupTime);
         $pickupInfo = (string) ($order->pickup_info ?? '');
         $currency = $this->formatCurrency((float) $order->total_price);
         $createdAt = $order->created_at?->format('d M Y H:i') ?? '';
+        $shopPhone = (string) ($order->shop?->phone ?? '');
+        $shopEmail = (string) ($order->shop?->email ?? '');
+        $shopAddress = (string) ($order->shop?->address ?? '');
+        $detailedItemsHtml = $this->buildOrderItemsDetailedHtml($order);
+        $detailedItemsText = $this->buildOrderItemsDetailedText($order);
 
-        return [
+        $baseMap = [
             '{{shop_name}}' => $forHtml ? e($shopName) : $shopName,
-            '{{customer_name}}' => $forHtml ? e((string) $order->customer_name) : (string) $order->customer_name,
+            '{{shop_phone}}' => $forHtml ? e($shopPhone) : $shopPhone,
+            '{{shop_email}}' => $forHtml ? e($shopEmail) : $shopEmail,
+            '{{shop_address}}' => $forHtml ? e($shopAddress) : $shopAddress,
+            '{{customer_name}}' => $forHtml ? e($customerName) : $customerName,
             '{{customer_email}}' => $forHtml ? e((string) $order->customer_email) : (string) $order->customer_email,
             '{{customer_phone}}' => $forHtml ? e((string) $order->customer_phone) : (string) $order->customer_phone,
-            '{{order_number}}' => $forHtml ? e((string) $order->order_number) : (string) $order->order_number,
+            '{{order_number}}' => $forHtml ? e('# ' . (string) $order->order_number) : '# ' . (string) $order->order_number,
             '{{order_status}}' => $forHtml ? e($statusLabel) : $statusLabel,
             '{{previous_order_status}}' => $forHtml ? e($previousStatusLabel) : $previousStatusLabel,
             '{{pickup_date}}' => $forHtml ? e($pickupDate) : $pickupDate,
             '{{pickup_time}}' => $forHtml ? e($pickupTime) : $pickupTime,
+            '{{pickup_datetime}}' => $forHtml ? e($pickupDateTime) : $pickupDateTime,
             '{{pickup_info}}' => $forHtml ? e($pickupInfo) : $pickupInfo,
             '{{order_total}}' => $forHtml ? e($currency) : $currency,
             '{{order_created_at}}' => $forHtml ? e($createdAt) : $createdAt,
             '{{payment_status}}' => $forHtml ? e((string) $order->payment_status) : (string) $order->payment_status,
             '{{order_items_text}}' => $forHtml ? nl2br(e($itemsText)) : $itemsText,
             '{{order_items_html}}' => $forHtml ? $itemsHtml : strip_tags($itemsHtml),
+            '{{order_items_detailed_text}}' => $forHtml ? nl2br(e($detailedItemsText)) : $detailedItemsText,
+            '{{order_items_detailed_html}}' => $forHtml ? $detailedItemsHtml : strip_tags($detailedItemsHtml),
             '{{current_year}}' => (string) now()->year,
         ];
+
+        $spaceWrappedMap = [];
+        $squareBracketMap = [];
+        foreach ($baseMap as $key => $value) {
+            $tokenName = trim($key, '{}');
+            $spaceWrappedMap['{{ ' . $tokenName . ' }}'] = $value;
+            $squareBracketMap['[' . $tokenName . ']'] = $value;
+        }
+
+        $legacyAliases = [
+            '[first_name]' => $forHtml ? e($firstName) : $firstName,
+            '[user_name]' => $forHtml ? e($customerName) : $customerName,
+        ];
+
+        return array_merge($baseMap, $spaceWrappedMap, $squareBracketMap, $legacyAliases);
     }
 
     private function replacePlaceholders(string $content, array $map): string
     {
         return strtr($content, $map);
+    }
+
+    private function getTemplateFieldForLocale(?ShopMailTemplate $template, string $field): string
+    {
+        if (! $template) {
+            return '';
+        }
+
+        $translated = (string) $template->getTranslation($field, self::TEMPLATE_LOCALE, false);
+        if (trim($translated) !== '') {
+            return $translated;
+        }
+
+        $rawValue = $template->getRawOriginal($field);
+        if (! is_string($rawValue) || $rawValue === '') {
+            return '';
+        }
+
+        $decoded = json_decode($rawValue, true);
+        if (is_array($decoded) && isset($decoded[self::TEMPLATE_LOCALE]) && is_string($decoded[self::TEMPLATE_LOCALE])) {
+            return $decoded[self::TEMPLATE_LOCALE];
+        }
+
+        return $rawValue;
     }
 
     private function fallbackSubject(Order $order, string $eventType, ?string $newStatus): string
@@ -248,8 +395,120 @@ HTML;
         return implode("\n", $lines);
     }
 
+    private function buildOrderItemsDetailedHtml(Order $order): string
+    {
+        if ($order->items->isEmpty()) {
+            return '<p style="margin:0;">No order items found.</p>';
+        }
+
+        $blocks = '';
+        foreach ($order->items as $item) {
+            $itemName = e((string) $item->product_name_snapshot);
+            $qty = max(1, (int) $item->quantity);
+            $qtyLabel = str_pad((string) $qty, 2, '0', STR_PAD_LEFT);
+            $basePrice = (float) $item->base_price;
+            $baseTotal = $basePrice * $qty;
+            $itemTotal = (float) $item->line_total;
+            $extrasPerItem = (float) $item->options->sum('price_impact');
+            $extrasTotal = $extrasPerItem * $qty;
+            $productType = strtolower((string) $item->product_type_snapshot) === 'rent' ? 'Rent' : 'Sale';
+            $scheduleLabel = $productType === 'Rent'
+                ? trim((string) optional($item->rent_start_date)->format('Y-m-d') . ' - ' . (string) optional($item->rent_end_date)->format('Y-m-d'), ' -')
+                : $this->formatPickupDateTime((string) ($order->pickup_date ?? ''), (string) ($order->pickup_time ?? ''));
+
+            $optionLines = '';
+            foreach ($item->options as $option) {
+                $optionLabel = (string) ($option->option_value_name_snapshot ?: $option->text_value ?: '-');
+                $optionLines .= '
+                    <tr>
+                        <td style="padding:0 16px 8px;color:#111827;font-size:12px;line-height:1.45;">
+                            <strong>+ ' . e($optionLabel) . ' : </strong> ' . e($this->formatCurrency((float) $option->price_impact)) . '
+                        </td>
+                    </tr>
+                ';
+            }
+
+            $blocks .= '
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 0px;background:#ffffff;">
+                    <tbody>
+                        <tr><td style="padding:14px 16px 8px;font-weight:700;color:#111827;font-size:16px;font-family:Arial,Helvetica,sans-serif;">' . $itemName . '</td></tr>
+                        <tr><td style="padding:0 16px 8px;color:#111827;font-size:12px;line-height:1.45;"><strong>Qty : </strong> ' . $qtyLabel . '</td></tr>
+                        <tr><td style="padding:0 16px 8px;color:#111827;font-size:12px;line-height:1.45;"><strong>Type : </strong> ' . e($productType) . '</td></tr>
+                        <tr><td style="padding:0 16px 8px;color:#111827;font-size:12px;line-height:1.45;"><strong>Base price : </strong> ' . e($this->formatCurrency($basePrice)) . '</td></tr>
+                        <tr><td style="padding:0 16px 8px;color:#111827;font-size:12px;line-height:1.45;"><strong>' . ($productType === 'Rent' ? 'Rental period' : 'Pickup') . ' : </strong> ' . e($scheduleLabel !== '' ? $scheduleLabel : '-') . '</td></tr>
+                        ' . $optionLines . '
+                        <tr><td style="padding:0 16px 10px;color:#111827;font-size:12px;line-height:1.45;"><strong>Extras per item : </strong> ' . e($this->formatCurrency($extrasPerItem)) . '</td></tr>
+                        <tr><td style="border-top:1px dashed #b8c0cc;padding:10px 16px 8px;color:#111827;font-size:12px;line-height:1.45;"><strong>Base total (' . $qty . ' x ' . e($this->formatCurrency($basePrice)) . ') : </strong> ' . e($this->formatCurrency($baseTotal)) . '</td></tr>
+                        <tr><td style="padding:0 16px 10px;color:#111827;font-size:12px;line-height:1.45;"><strong>Extras total (' . $qty . ' x ' . e($this->formatCurrency($extrasPerItem)) . ') : </strong> ' . e($this->formatCurrency($extrasTotal)) . '</td></tr>
+                        <tr><td style="background:#5f7fbd;color:#ffffff;padding:9px 16px;font-size:11px;line-height:1.4;">item total : ' . e($this->formatCurrency($itemTotal)) . '</td></tr>
+                    </tbody>
+                </table>
+            ';
+        }
+
+        return $blocks;
+    }
+
+    private function buildOrderItemsDetailedText(Order $order): string
+    {
+        if ($order->items->isEmpty()) {
+            return 'No order items found.';
+        }
+
+        $lines = [];
+        foreach ($order->items as $item) {
+            $qty = max(1, (int) $item->quantity);
+            $basePrice = (float) $item->base_price;
+            $baseTotal = $basePrice * $qty;
+            $itemTotal = (float) $item->line_total;
+            $extrasPerItem = (float) $item->options->sum('price_impact');
+            $extrasTotal = $extrasPerItem * $qty;
+            $productType = strtolower((string) $item->product_type_snapshot) === 'rent' ? 'Rent' : 'Sale';
+            $scheduleLabel = $productType === 'Rent'
+                ? trim((string) optional($item->rent_start_date)->format('Y-m-d') . ' - ' . (string) optional($item->rent_end_date)->format('Y-m-d'), ' -')
+                : $this->formatPickupDateTime((string) ($order->pickup_date ?? ''), (string) ($order->pickup_time ?? ''));
+
+            $lines[] = (string) $item->product_name_snapshot;
+            $lines[] = 'Qty: ' . $qty;
+            $lines[] = 'Type: ' . $productType;
+            $lines[] = 'Base price: ' . $this->formatCurrency($basePrice);
+            $lines[] = ($productType === 'Rent' ? 'Rental period: ' : 'Pickup: ') . ($scheduleLabel !== '' ? $scheduleLabel : '-');
+
+            foreach ($item->options as $option) {
+                $optionLabel = (string) ($option->option_value_name_snapshot ?: $option->text_value ?: '-');
+                $lines[] = '+ ' . $optionLabel . ': ' . $this->formatCurrency((float) $option->price_impact);
+            }
+
+            $lines[] = 'Base total: ' . $this->formatCurrency($baseTotal);
+            $lines[] = 'Extras total: ' . $this->formatCurrency($extrasTotal);
+            $lines[] = 'Item total: ' . $this->formatCurrency($itemTotal);
+            $lines[] = '';
+        }
+
+        return trim(implode("\n", $lines));
+    }
+
     private function formatCurrency(float $amount): string
     {
-        return 'EUR ' . number_format($amount, 2);
+        return '€ ' . number_format($amount, 2, '.', '');
+    }
+
+    private function formatPickupDateTime(?string $date, ?string $time): string
+    {
+        $date = trim((string) $date);
+        $time = trim((string) $time);
+
+        if ($date === '' && $time === '') {
+            return '';
+        }
+
+        if ($time !== '') {
+            try {
+                $time = Carbon::createFromFormat('H:i', $time)->format('H:i');
+            } catch (\Throwable) {
+            }
+        }
+
+        return trim($date . ' ' . $time);
     }
 }

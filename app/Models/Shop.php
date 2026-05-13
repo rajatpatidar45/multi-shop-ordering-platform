@@ -110,6 +110,20 @@ class Shop extends Model
         return $value;
     }
 
+        public function buttonFontColor(): string
+    {
+        $value = strtoupper((string) $this->appSettingValue(
+            AppSettingKeys::BUTTON_FONT_COLOR,
+            AppSettingKeys::DEFAULT_BUTTON_FONT_COLOR
+        ));
+
+        if (!preg_match('/^#[0-9A-F]{6}$/', $value)) {
+            return AppSettingKeys::DEFAULT_BUTTON_FONT_COLOR;
+        }
+
+        return $value;
+    }
+
     public function shopAccessType(): string
     {
         $value = strtolower((string) $this->appSettingValue(
@@ -280,6 +294,73 @@ class Shop extends Model
         ));
 
         return $value !== '' ? $value : null;
+    }
+
+    public function seoMetaTitle(): string
+    {
+        $value = trim((string) $this->appSettingValue(
+            AppSettingKeys::SHOP_SEO_META_TITLE,
+            $this->name
+        ));
+
+        return $value !== '' ? $value : (string) $this->name;
+    }
+
+    public function seoMetaDescription(): string
+    {
+        $value = trim((string) $this->appSettingValue(
+            AppSettingKeys::SHOP_SEO_META_DESCRIPTION,
+            $this->seo_meta_description
+        ));
+
+        return $value !== '' ? $value : trim((string) $this->seo_meta_description);
+    }
+
+    public function seoMetaKeywords(): string
+    {
+        return trim((string) $this->appSettingValue(AppSettingKeys::SHOP_SEO_META_KEYWORDS, ''));
+    }
+
+    public function seoFaviconPath(): ?string
+    {
+        $value = trim((string) $this->appSettingValue(AppSettingKeys::SHOP_SEO_FAVICON_PATH, ''));
+
+        return $value !== '' ? ltrim($value, '/') : null;
+    }
+
+    public function seoFaviconUrl(): ?string
+    {
+        $path = $this->seoFaviconPath();
+
+        return $path ? asset('storage/' . $path) : null;
+    }
+
+    public function seoOgImagePath(): ?string
+    {
+        $value = trim((string) $this->appSettingValue(AppSettingKeys::SHOP_SEO_OG_IMAGE_PATH, ''));
+
+        return $value !== '' ? ltrim($value, '/') : null;
+    }
+
+    public function seoOgImageUrl(): ?string
+    {
+        $path = $this->seoOgImagePath();
+
+        return $path ? asset('storage/' . $path) : null;
+    }
+
+    public function productPlaceholderImagePath(): ?string
+    {
+        $value = trim((string) $this->appSettingValue(AppSettingKeys::SHOP_PRODUCT_PLACEHOLDER_IMAGE_PATH, ''));
+
+        return $value !== '' ? ltrim($value, '/') : null;
+    }
+
+    public function productPlaceholderImageUrl(): ?string
+    {
+        $path = $this->productPlaceholderImagePath();
+
+        return $path ? asset('storage/' . $path) : null;
     }
 
     protected function heroBannerUrl(): Attribute

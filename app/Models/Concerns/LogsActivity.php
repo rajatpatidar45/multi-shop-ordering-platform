@@ -12,10 +12,18 @@ trait LogsActivity
     protected static function bootLogsActivity(): void
     {
         static::created(function (Model $model): void {
+            if (! $model->shouldRecordActivityEvent('created')) {
+                return;
+            }
+
             $model->recordActivityEvent('created');
         });
 
         static::updated(function (Model $model): void {
+            if (! $model->shouldRecordActivityEvent('updated')) {
+                return;
+            }
+
             $changes = Arr::except($model->getChanges(), $model->activityLogIgnoredAttributes());
             if ($changes === []) {
                 return;
@@ -25,8 +33,21 @@ trait LogsActivity
         });
 
         static::deleted(function (Model $model): void {
+            if (! $model->shouldRecordActivityEvent('deleted')) {
+                return;
+            }
+
             $model->recordActivityEvent('deleted');
         });
+    }
+
+    protected function shouldRecordActivityEvent(string $event): bool
+    {
+        if (! method_exists($this, 'shouldLogEvent')) {
+            return true;
+        }
+
+        return (bool) $this->shouldLogEvent($event);
     }
 
     protected function recordActivityEvent(string $event): void
@@ -82,7 +103,12 @@ trait LogsActivity
     protected function resolveActivityLogShopId(string $event): ?int
     {
         if (method_exists($this, 'getTable') && $this->getTable() === 'shops') {
-            $id = $event === 'deleted' ? $this->getOriginal('id') : $this->getAttribute('id');
+            // Keep FK valid: once a shop is deleted, activity log must not point to a missing shop row.
+            if ($event === 'deleted') {
+                return null;
+            }
+
+            $id = $this->getAttribute('id') ?? $this->getOriginal('id');
 
             return is_numeric($id) ? (int) $id : null;
         }

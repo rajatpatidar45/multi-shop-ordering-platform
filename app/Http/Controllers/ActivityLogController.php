@@ -131,7 +131,7 @@ class ActivityLogController extends Controller
     private function buildQuery($user, ?int $shopId = null)
     {
         $query = ActivityLog::query()
-            ->with($this->hasShopIdColumn() ? ['causer', 'shop'] : ['causer'])
+            ->with($this->hasShopIdColumn() ? ['causer', 'shop', 'subject'] : ['causer', 'subject'])
             ->latest('id');
 
         if ($this->hasShopIdColumn()) {
@@ -214,6 +214,7 @@ class ActivityLogController extends Controller
                     'model' => class_basename((string) $log->subject_type),
                     'event' => ucfirst((string) $log->event),
                     'subject_id' => (string) ($log->subject_id ?? '-'),
+                    'subject_context' => $this->resolveSubjectContext($log),
                     'shop_name' => $this->hasShopIdColumn() ? ($log->shop?->name ?: '-') : '-',
                     'causer' => $log->causer?->email ?: ($log->causer?->name ?: ''),
                     'ip_address' => $log->ip_address ?: '-',
@@ -301,6 +302,37 @@ class ActivityLogController extends Controller
     private function modelDisplayName(string $subjectType): string
     {
         return class_basename($subjectType ?: 'System');
+    }
+
+    private function resolveSubjectContext(ActivityLog $log): array
+    {
+        $subject = $log->subject;
+
+        $context = [
+            'model' => class_basename((string) $log->subject_type),
+            'subject_id' => (string) ($log->subject_id ?? '-'),
+        ];
+
+        if (! $subject) {
+            return $context;
+        }
+
+        $orderNumber = trim((string) data_get($subject, 'order_number', ''));
+        if ($orderNumber !== '') {
+            $context['order_number'] = $orderNumber;
+        }
+
+        $customerEmail = trim((string) data_get($subject, 'customer_email', ''));
+        if ($customerEmail !== '') {
+            $context['customer_email'] = $customerEmail;
+        }
+
+        $email = trim((string) data_get($subject, 'email', ''));
+        if ($email !== '') {
+            $context['email'] = $email;
+        }
+
+        return $context;
     }
 
     private function hasShopIdColumn(): bool

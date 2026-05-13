@@ -12,6 +12,42 @@ use RuntimeException;
 
 class ShopLegalPageService
 {
+    /**
+     * @var array<int, string>
+     */
+    private const ALLOWED_RICH_TEXT_TAGS = [
+        'p',
+        'br',
+        'ul',
+        'ol',
+        'li',
+        'strong',
+        'b',
+        'em',
+        'i',
+        'u',
+        'a',
+        'h1',
+        'h2',
+        'h3',
+        'h4',
+        'h5',
+        'h6',
+        'blockquote',
+    ];
+
+    /**
+     * @var array<string, array<int, string>>
+     */
+    private const ALLOWED_RICH_TEXT_ATTRIBUTES = [
+        'a' => ['href', 'title', 'target', 'rel'],
+    ];
+
+    /**
+     * @var array<int, string>
+     */
+    private const ALLOWED_URI_SCHEMES = ['http', 'https', 'mailto', 'tel'];
+
     public function __construct(
         private readonly ShopLegalPageRepositoryInterface $shopLegalPageRepository
     ) {
@@ -88,16 +124,160 @@ class ShopLegalPageService
 
     private function sanitizeRichText(?string $value): string
     {
+        $input = trim((string) $value);
+        if ($input === '') {
+            return '';
+        }
+
+        $dom = new \DOMDocument('1.0', 'UTF-8');
+        $previousUseInternalErrors = libxml_use_internal_errors(true);
+
+        $wrappedHtml = '<div>' . $input . '</div>';
+        $loaded = $dom->loadHTML(
+            '<?xml encoding="utf-8" ?>' . $wrappedHtml,
+            LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD
+        );
+
+        libxml_clear_errors();
+        libxml_use_internal_errors($previousUseInternalErrors);
+
+        if (! $loaded) {
+            return $this->fallbackSanitizeRichText($input);
+        }
+
+        $container = $dom->getElementsByTagName('div')->item(0);
+        if (! $container instanceof \DOMElement) {
+            return $this->fallbackSanitizeRichText($input);
+        }
+
+        $this->sanitizeRichTextNodeTree($container);
+
+        $sanitized = '';
+        foreach ($container->childNodes as $childNode) {
+            $sanitized .= $dom->saveHTML($childNode);
+        }
+
+        return trim($sanitized);
+    }
+
+    private function sanitizeRichTextNodeTree(\DOMNode $node): void
+    {
+        for ($index = $node->childNodes->length - 1; $index >= 0; $index--) {
+            $childNode = $node->childNodes->item($index);
+            if (! $childNode instanceof \DOMNode) {
+                continue;
+            }
+
+            if ($childNode->nodeType === XML_COMMENT_NODE) {
+                $node->removeChild($childNode);
+                continue;
+            }
+
+            if ($childNode->nodeType !== XML_ELEMENT_NODE) {
+                continue;
+            }
+
+            if (! $childNode instanceof \DOMElement) {
+                $node->removeChild($childNode);
+                continue;
+            }
+
+            $tagName = strtolower($childNode->tagName);
+
+            if (! in_array($tagName, self::ALLOWED_RICH_TEXT_TAGS, true)) {
+                $this->unwrapDomElement($childNode);
+                continue;
+            }
+
+            $this->sanitizeRichTextAttributes($childNode, $tagName);
+            $this->sanitizeRichTextNodeTree($childNode);
+        }
+    }
+
+    private function sanitizeRichTextAttributes(\DOMElement $element, string $tagName): void
+    {
+        $allowedAttributes = self::ALLOWED_RICH_TEXT_ATTRIBUTES[$tagName] ?? [];
+
+        for ($index = $element->attributes->length - 1; $index >= 0; $index--) {
+            $attribute = $element->attributes->item($index);
+            if (! $attribute instanceof \DOMAttr) {
+                continue;
+            }
+
+            $attributeName = strtolower($attribute->name);
+            if (! in_array($attributeName, $allowedAttributes, true)) {
+                $element->removeAttributeNode($attribute);
+                continue;
+            }
+
+            if ($tagName === 'a' && $attributeName === 'href') {
+                $sanitizedHref = $this->sanitizeAnchorHref($attribute->value);
+                if ($sanitizedHref === null) {
+                    $element->removeAttribute('href');
+                } else {
+                    $element->setAttribute('href', $sanitizedHref);
+                }
+            }
+
+            if ($tagName === 'a' && $attributeName === 'target') {
+                $targetValue = trim(strtolower($attribute->value));
+                if (! in_array($targetValue, ['_blank', '_self', '_parent', '_top'], true)) {
+                    $element->removeAttribute('target');
+                }
+            }
+        }
+
+        if ($tagName === 'a' && strtolower((string) $element->getAttribute('target')) === '_blank') {
+            $element->setAttribute('rel', 'noopener noreferrer');
+        }
+    }
+
+    private function sanitizeAnchorHref(string $href): ?string
+    {
+        $trimmedHref = trim($href);
+        if ($trimmedHref === '') {
+            return null;
+        }
+
+        // Allow in-page anchors and site-relative links.
+        if (str_starts_with($trimmedHref, '#') || str_starts_with($trimmedHref, '/')) {
+            return $trimmedHref;
+        }
+
+        $scheme = parse_url($trimmedHref, PHP_URL_SCHEME);
+        if (! is_string($scheme) || trim($scheme) === '') {
+            return null;
+        }
+
+        $normalizedScheme = strtolower(trim($scheme));
+        if (! in_array($normalizedScheme, self::ALLOWED_URI_SCHEMES, true)) {
+            return null;
+        }
+
+        return $trimmedHref;
+    }
+
+    private function unwrapDomElement(\DOMElement $element): void
+    {
+        $parentNode = $element->parentNode;
+        if (! $parentNode instanceof \DOMNode) {
+            return;
+        }
+
+        while ($element->firstChild) {
+            $parentNode->insertBefore($element->firstChild, $element);
+        }
+
+        $parentNode->removeChild($element);
+    }
+
+    private function fallbackSanitizeRichText(string $input): string
+    {
         $allowedTags = '<p><br><ul><ol><li><strong><b><em><i><u><a><h1><h2><h3><h4><h5><h6><blockquote>';
-        $cleaned = strip_tags((string) $value, $allowedTags);
+        $cleaned = strip_tags($input, $allowedTags);
+        $cleaned = preg_replace('/\son\w+=(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $cleaned);
+        $cleaned = preg_replace('/href\s*=\s*("|\')\s*(?:javascript|data):.*?\1/i', 'href="#"', $cleaned);
 
-        $cleaned = preg_replace('/\son\w+="[^"]*"/i', '', $cleaned);
-        $cleaned = preg_replace("/\son\w+='[^']*'/i", '', $cleaned);
-        $cleaned = preg_replace('/href\s*=\s*"javascript:[^"]*"/i', 'href="#"', $cleaned);
-        $cleaned = preg_replace("/href\s*=\s*'javascript:[^']*'/i", "href='#'", $cleaned);
-        $cleaned = preg_replace('/href\s*=\s*"data:[^"]*"/i', 'href="#"', $cleaned);
-        $cleaned = preg_replace("/href\s*=\s*'data:[^']*'/i", "href='#'", $cleaned);
-
-        return trim($cleaned);
+        return trim((string) $cleaned);
     }
 }

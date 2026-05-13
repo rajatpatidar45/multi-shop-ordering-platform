@@ -44,12 +44,14 @@ use App\Repositories\OrderRepository;
 use App\Repositories\OrderItemRepository;
 use App\Repositories\SubCategoryRepository;
 use App\Repositories\ShopLegalPageRepository;
+use Illuminate\Auth\Middleware\RedirectIfAuthenticated as RedirectIfAuthenticatedMiddleware;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Http\Request;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Support\Facades\RateLimiter;
+
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -76,17 +78,24 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // if (app()->environment('local')) {
-        //         URL::forceScheme('https');
-        // }
+        if (app()->environment('production')) {
+            URL::forceScheme('https');
+        }
 
-        RateLimiter::for('order-submit', function (Request $request) {
+        Gate::define('viewLogViewer', function ($user) {
+            return $user->role === Constants::USER_TYPE_SUPER_ADMIN;
+        });
+
+        $orderSubmitPerMinute = (int) env('ORDER_SUBMIT_RATE_LIMIT_PER_MINUTE', 3);
+        $orderSubmitPerMinute = max(1, min(10000, $orderSubmitPerMinute));
+
+        RateLimiter::for('order-submit', function (Request $request) use ($orderSubmitPerMinute) {
             $shopId = (string) data_get($request->attributes->get('shop'), 'id', 'unknown');
             $ip = (string) $request->ip();
 
             $key = $shopId . '|' . $ip;
 
-            return Limit::perMinute(3)->by($key);
+            return Limit::perMinute($orderSubmitPerMinute)->by($key);
         });
 
         RateLimiter::for('stripe-create-checkout', function (Request $request) {
@@ -102,6 +111,21 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute(30)->by('stripe:verify:' . $shopId . '|' . $ip);
         });
+
+        RateLimiter::for('stripe-fallback-verify', function (Request $request) {
+            $shopId = (string) data_get($request->attributes->get('shop'), 'id', 'unknown');
+            $ip = (string) $request->ip();
+            $orderNumber = strtolower(trim((string) $request->route('order', 'unknown')));
+
+            return Limit::perMinute(6)->by('stripe:fallback:verify:' . $shopId . '|' . $ip . '|' . $orderNumber);
+        });
+
+        RateLimiter::for('shop-access-verify', function (Request $request) {
+            $ip = (string) $request->ip();
+            $host = strtolower(trim((string) $request->getHost()));
+
+            return Limit::perMinute(3)->by('shop:access:verify:' . $host . '|' . $ip);
+        });
         Gate::policy(Shop::class, ShopPolicy::class);
         Gate::policy(Category::class, CategoryPolicy::class);
         Gate::policy(SubCategory::class, SubCategoryPolicy::class);
@@ -110,6 +134,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(AbuseUserEmail::class, AbuseUserEmailPolicy::class);
         Gate::policy(ActivityLog::class, ActivityLogPolicy::class);
         Gate::policy(ShopLegalPage::class, ShopLegalPagePolicy::class);
+
+        RedirectIfAuthenticatedMiddleware::redirectUsing(function () {
+            return route('dashboard.index');
+        });
 
         Route::bind('shop', function ($value) {
             try {

@@ -2,25 +2,21 @@
 
 @section('content')
     @php
+        use App\Enums\OrderStatus;
         $isSuperAdmin = auth()->user()->role === \App\Utils\Constants::USER_TYPE_SUPER_ADMIN;
         $isContextShop = $isContextShop ?? false;
         $showShopColumn = $isSuperAdmin && ! $isContextShop;
         $shopRouteValue = $currentShop ? \App\AdminShopRouteId::encode($currentShop, auth()->user()) : null;
         $indexRoute = $currentShop ? route('admin.shop.order.index', $shopRouteValue) : route('order.index');
         $dataRoute = $currentShop ? route('admin.shop.order.data', $shopRouteValue) : route('order.data');
+        $exportRoute = $currentShop ? route('admin.shop.order.export', $shopRouteValue) : route('order.export');
+        $bulkDeleteRoute = $currentShop ? route('admin.shop.order.bulk-destroy', $shopRouteValue) : route('order.bulk-destroy');
         $dashboardFilter = $dashboardFilter ?? '';
         $selectedStatus = $selectedStatus ?? '';
         $search = $search ?? '';
-        $statusOptions = [
-            'new' => 'New',
-            'pending' => 'Pending',
-            'confirmed' => 'Confirmed',
-            'processing' => 'Processing',
-            'preparing' => 'Preparing',
-            'ready' => 'Ready',
-            'completed' => 'Completed',
-            'cancelled' => 'Cancelled',
-        ];
+        $selectedFromDate = old('from_date', $selectedFromDate ?? '');
+        $selectedToDate = old('to_date', $selectedToDate ?? '');
+        $statusOptions = OrderStatus::labels();
     @endphp
 
     <div class="row justify-content-around">
@@ -28,6 +24,23 @@
             <div class="card">
                 <div class="card-header">
                     <h3 class="card-title">Orders</h3>
+                    <div class="card-tools d-flex align-items-center" style="gap:8px;">
+                    <form method="POST" action="{{ $bulkDeleteRoute }}" id="bulkDeleteOrdersForm" class="mb-0 d-flex align-items-center">
+                        @csrf
+                        <input type="hidden" name="order_ids" id="bulk_delete_order_ids">
+                        <button type="button" id="bulkDeleteOrdersBtn" class="btn btn-sm btn-danger" disabled>Delete Selected</button>
+                    </form>
+                    <form method="POST" action="{{ $exportRoute }}" id="orderExportForm" class="mb-0 d-flex align-items-center" style="gap:8px;">
+                        @csrf
+                        <input type="hidden" name="shop_id" id="export_shop_id" value="{{ $selectedShopId ?: '' }}">
+                        <input type="hidden" name="status" id="export_status" value="{{ $selectedStatus }}">
+                        <input type="hidden" name="dashboard_filter" id="export_dashboard_filter" value="{{ $dashboardFilter }}">
+                        <input type="hidden" name="search" id="export_search" value="{{ $search }}">
+                        <input type="date" name="from_date" id="export_from_date" value="{{ $selectedFromDate }}" class="form-control form-control-sm" title="From date">
+                        <input type="date" name="to_date" id="export_to_date" value="{{ $selectedToDate }}" class="form-control form-control-sm" title="To date">
+                        <button type="submit" class="btn btn-sm btn-primary w-100">Export Excel</button>
+                    </form>
+                    </div>
                 </div>
                 <div class="card-body">
                     @if($dashboardFilter === 'orders_today')
@@ -44,6 +57,9 @@
                                     <table id="registerUsersTable" class="table table-striped table-bordered">
                                         <thead>
                                             <tr>
+                                                <th style="width: 35px;">
+                                                    <input type="checkbox" id="selectAllOrders">
+                                                </th>
                                                 <th>#</th>
                                                 <th>Order No.</th>
                                                 @if($showShopColumn)
@@ -110,16 +126,38 @@
 @endsection
 
 @section('scripts')
+    <script src="{{ asset('assets/admin/js/action.js') }}"></script>
     <script>
         $(document).ready(function () {
             const dataRoute = @json($dataRoute);
+            const csrfToken = @json(csrf_token());
             const showShopColumn = {{ $showShopColumn ? 'true' : 'false' }};
             const selectedStatus = @json($selectedStatus);
             const selectedSearch = @json($search);
+            const selectedShopId = @json($selectedShopId ?? '');
             const dashboardFilter = @json($dashboardFilter);
+            const selectedFromDate = @json($selectedFromDate ?? '');
+            const selectedToDate = @json($selectedToDate ?? '');
             const isDashboardFiltered = dashboardFilter !== '';
+            const escapeHtml = (value) => $('<div>').text(String(value ?? '')).html();
+
+            deleteActionHandler('.delete-order', {
+                confirmTitle: 'Delete Order',
+                confirmText: 'Are you sure you want to delete this order?',
+                adminuserText: 'You are not allowed to delete this order.',
+                confirmButtonText: 'Yes, delete order!'
+            });
 
             const columns = [
+                {
+                    data: null,
+                    name: 'select',
+                    orderable: false,
+                    searchable: false,
+                    render: function (data, type, row) {
+                        return `<input type="checkbox" class="order-row-checkbox" value="${row.id}">`;
+                    }
+                },
                 {
                     data: null,
                     name: 'row_number',
@@ -138,10 +176,43 @@
 
             columns.push(
                 { data: 'customer_name', name: 'customer_name', orderable: true, searchable: false },
-                { data: 'customer_email', name: 'customer_email', orderable: true, searchable: false },
+                {
+                    data: 'customer_email',
+                    name: 'customer_email',
+                    orderable: true,
+                    searchable: false,
+                    render: function (data, type, row) {
+                        if (type !== 'display') {
+                            return data || '';
+                        }
+
+                        const email = escapeHtml(data || '');
+                        const isVerificationFailed = Number(row.is_mail_verified_failed || 0) === 1;
+                        if (!isVerificationFailed) {
+                            return email;
+                        }
+
+                        return `<span class="email-verification-failed-dot" title="Email verification was skipped because provider check failed."></span>${email}`;
+                    }
+                },
                 { data: 'customer_phone', name: 'customer_phone', orderable: true, searchable: false },
                 { data: 'items_count', name: 'items_count', orderable: true, searchable: false },
-                { data: 'total_price', name: 'total_price', orderable: true, searchable: false },
+                {
+                    data: 'total_price',
+                    name: 'total_price',
+                    orderable: true,
+                    searchable: false,
+                    className: 'order-total-column',
+                    render: function (data, type) {
+                        const value = String(data || '');
+
+                        if (type !== 'display') {
+                            return value;
+                        }
+
+                        return `<span class="order-total-value">${escapeHtml(value)}</span>`;
+                    }
+                },
                 {
                     data: 'payment_mode_label',
                     name: 'payment_provider',
@@ -170,7 +241,7 @@
                             paymentStatusClass = 'bg-danger';
                         }
 
-                        return `<span class="badge ${paymentStatusClass}">${data || '-'}</span>`;
+                        return `<span class="badge ${paymentStatusClass}">${data || ' '}</span>`;
                     }
                 },
                 {
@@ -182,11 +253,11 @@
                         const status = String(data || '').toLowerCase();
                         let statusClass = 'bg-secondary';
 
-                        if (status === 'completed' || status === 'ready') {
+                        if (status === 'completed') {
                             statusClass = 'bg-success';
                         } else if (status === 'cancelled') {
                             statusClass = 'bg-danger';
-                        } else if (status === 'confirmed' || status === 'preparing') {
+                        } else if (status === 'confirmed' || status === 'ready') {
                             statusClass = 'bg-warning';
                         }
 
@@ -216,17 +287,26 @@
                                         data-order-number="${row.order_number}"
                                         data-customer-name="${row.customer_name || ''}"
                                         data-customer-email="${row.customer_email || ''}"
+                                        data-payment-status="${row.payment_status || ''}"
+                                        data-payment-mode="${row.payment_mode_label || ''}"
                                         data-current-status="${currentStatus}">
                                         Update Status
                                     </button>
                                 ` : ''}
+                                <form action="${row.delete_url}" method="POST" class="d-inline-block m-0 p-0">
+                                    <input type="hidden" name="_token" value="${csrfToken}">
+                                    <input type="hidden" name="_method" value="DELETE">
+                                    <button type="button" class="btn btn-danger btn-sm delete-order" title="Delete">
+                                        <i class="fa fa-trash"></i>
+                                    </button>
+                                </form>
                             </div>
                         `;
                     }
                 }
             );
 
-            const createdAtColumnIndex = showShopColumn ? 11 : 10;
+            const createdAtColumnIndex = showShopColumn ? 12 : 11;
 
             const table = $('#registerUsersTable').DataTable({
                 processing: true,
@@ -255,6 +335,69 @@
                 }
             });
 
+            function updateBulkDeleteState() {
+                const checked = $('.order-row-checkbox:checked').length;
+                $('#bulkDeleteOrdersBtn').prop('disabled', checked === 0);
+            }
+
+            $(document).on('change', '#selectAllOrders', function () {
+                const checked = $(this).is(':checked');
+                $('.order-row-checkbox').prop('checked', checked);
+                updateBulkDeleteState();
+            });
+
+            $(document).on('change', '.order-row-checkbox', function () {
+                const total = $('.order-row-checkbox').length;
+                const checked = $('.order-row-checkbox:checked').length;
+                $('#selectAllOrders').prop('checked', total > 0 && checked === total);
+                updateBulkDeleteState();
+            });
+
+            table.on('draw', function () {
+                $('#selectAllOrders').prop('checked', false);
+                updateBulkDeleteState();
+            });
+
+            $('#bulkDeleteOrdersBtn').on('click', function () {
+                if (window.current_user_type != window.is_super_admin) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Permission Denied',
+                        text: 'You are not allowed to delete orders.'
+                    });
+                    return;
+                }
+
+                const selectedIds = $('.order-row-checkbox:checked').map(function () {
+                    return Number($(this).val());
+                }).get();
+
+                if (selectedIds.length === 0) {
+                    return;
+                }
+
+                Swal.fire({
+                    title: 'Delete Selected Orders',
+                    text: `Are you sure you want to delete ${selectedIds.length} selected order(s)?`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#3085d6',
+                    cancelButtonColor: '#d33',
+                    confirmButtonText: 'Yes, delete selected orders!'
+                }).then((result) => {
+                    if (!result.isConfirmed) {
+                        return;
+                    }
+
+                    const form = $('#bulkDeleteOrdersForm');
+                    form.find('input[name="order_ids[]"]').remove();
+                    selectedIds.forEach((id) => {
+                        form.append(`<input type="hidden" name="order_ids[]" value="${id}">`);
+                    });
+                    form.submit();
+                });
+            });
+
             $('#filter-form').on('submit', function (e) {
                 e.preventDefault();
                 table.search($('#search').val()).draw();
@@ -265,23 +408,52 @@
                 table.search('').draw();
             });
 
+            $('#orderExportForm').on('submit', function () {
+                const shopId = $('#shop_id').length ? $('#shop_id').val() : selectedShopId;
+                const status = $('#status').length ? $('#status').val() : selectedStatus;
+                const manualSearch = $('#search').length ? $('#search').val() : '';
+                const tableSearch = $('#registerUsersTable_filter input').length ? $('#registerUsersTable_filter input').val() : '';
+                const searchValue = manualSearch || tableSearch || selectedSearch;
+                const fromDate = $('#from_date').length ? $('#from_date').val() : ($('#export_from_date').val() || selectedFromDate);
+                const toDate = $('#to_date').length ? $('#to_date').val() : ($('#export_to_date').val() || selectedToDate);
+
+                $('#export_shop_id').val(shopId || '');
+                $('#export_status').val(status || '');
+                $('#export_dashboard_filter').val(dashboardFilter || '');
+                $('#export_search').val(searchValue || '');
+                $('#export_from_date').val(fromDate || '');
+                $('#export_to_date').val(toDate || '');
+            });
+
             $(document).on('click', '.js-open-status-modal', function () {
                 const actionUrl = $(this).data('action');
                 const orderNumber = $(this).data('order-number');
                 const customerName = $(this).data('customer-name');
                 const customerEmail = $(this).data('customer-email');
+                const paymentType = String($(this).data('payment-mode') || '').toLowerCase();
+                const paymentStatus = String($(this).data('payment-status') || '').toLowerCase();
                 const currentStatus = String($(this).data('current-status') || '').toLowerCase();
+                const isShowCancelStatus = paymentType == 'online' && paymentStatus == 'paid';
+                console.log('isShowCancelStatus:', isShowCancelStatus, { paymentType, paymentStatus });
+                const $statusSelect = $('#order_status_modal_select');
+                const $cancelOption = $statusSelect.find('option[value="cancelled"]');
 
                 if (!actionUrl) {
                     return;
                 }
 
                 $('#orderStatusModalForm').attr('action', actionUrl);
-                $('#orderStatusModalOrderNumber').text(orderNumber || '-');
-                $('#orderStatusModalCustomerName').text(customerName || '-');
-                $('#orderStatusModalCustomerEmail').text(customerEmail || '-');
+                $('#orderStatusModalOrderNumber').text(orderNumber || ' ');
+                $('#orderStatusModalCustomerName').text(customerName || ' ');
+                $('#orderStatusModalCustomerEmail').text(customerEmail || ' ');
                 $('#order_status_modal_current_status').val(currentStatus);
-                $('#order_status_modal_select').val(currentStatus);
+                if (!isShowCancelStatus) {
+                    $cancelOption.prop('disabled', false).show();
+                } else {
+                    $cancelOption.prop('disabled', true).hide();
+                }
+                $statusSelect.val(currentStatus);
+                $('.show-cancel-status').val(currentStatus);
                 updateOrderStatusConfirmMessage();
                 $('#orderStatusModal').modal('show');
             });
@@ -375,6 +547,27 @@
     <style>
         .order-status-swal-over-modal {
             z-index: 20000 !important;
+        }
+
+        .email-verification-failed-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #dc3545;
+            margin-right: 6px;
+            vertical-align: middle;
+        }
+
+        #registerUsersTable th.order-total-column,
+        #registerUsersTable td.order-total-column {
+            white-space: nowrap;
+            min-width: 110px;
+        }
+
+        #registerUsersTable .order-total-value {
+            display: inline-block;
+            white-space: nowrap;
         }
     </style>
 @endsection

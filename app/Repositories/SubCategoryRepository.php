@@ -18,6 +18,7 @@ class SubCategoryRepository implements SubCategoryRepositoryInterface {
                 'category_id' => $categoryId,
                 'is_active' => 1,
             ])
+            ->whereHas('products', fn ($query) => $query->where('is_active', 1))
             ->orderBy('sort_order')
             ->get();
     }

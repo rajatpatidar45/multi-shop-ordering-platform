@@ -202,10 +202,11 @@
                                 $pendingPickupRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'dashboard_filter' => 'pending_pickup']);
                                 $activeProductsRoute = route('admin.shop.product.index', ['shop' => $selectedShopRouteValue, 'status' => 'active']);
                                 $revenueTodayRoute = $ordersTodayRoute;
-                                $newOrdersRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'status' => 'new']);
-                                $preparingOrdersRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'status' => 'preparing']);
+                                $pendingOrdersRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'status' => 'pending']);
+                                $confirmedOrdersRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'status' => 'confirmed']);
                                 $readyOrdersRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'status' => 'ready']);
                                 $completedOrdersRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'status' => 'completed']);
+                                $cancelledOrdersRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'status' => 'cancelled']);
                                 $productsWithoutImageRoute = route('admin.shop.product.index', ['shop' => $selectedShopRouteValue, 'dashboard_filter' => 'without_image']);
                                 $inactiveProductsRoute = route('admin.shop.product.index', ['shop' => $selectedShopRouteValue, 'status' => 'inactive']);
                                 $ordersWithNotesRoute = route('admin.shop.order.index', ['shop' => $selectedShopRouteValue, 'dashboard_filter' => 'orders_with_notes']);
@@ -326,18 +327,18 @@
                                                         @forelse(data_get($shopDashboardData, 'recent_orders', collect()) as $order)
                                                             @php
                                                                 $status = strtolower((string) $order->status);
-                                                                $badgeClass = match ($status) {
-                                                                    'completed', 'ready' => 'badge-success',
-                                                                    'preparing', 'confirmed' => 'badge-warning',
-                                                                    'cancelled' => 'badge-danger',
-                                                                    default => 'badge-primary',
-                                                                };
+                                                        $badgeClass = match ($status) {
+                                                            'completed' => 'badge-success',
+                                                            'ready', 'confirmed' => 'badge-warning',
+                                                            'cancelled' => 'badge-danger',
+                                                            default => 'badge-primary',
+                                                        };
                                                             @endphp
                                                             <tr>
                                                                 <td class="font-weight-bold">{{ $order->order_number }}</td>
                                                                 <td>{{ $order->customer_name }}</td>
                                                                 <td>{{ (int) $order->items_count }}</td>
-                                                                <td>{{ $order->pickup_info ?: '-' }}</td>
+                                                                <td>{{ $order->pickup_info ?: '' }}</td>
                                                                 <td>{{ $formatCurrency($order->total_price) }}</td>
                                                                 <td><span class="badge {{ $badgeClass }}">{{ ucfirst($order->status) }}</span></td>
                                                             </tr>
@@ -402,10 +403,11 @@
                                             @php
                                                 $statusSummary = data_get($shopDashboardData, 'status_summary', []);
                                                 $statusItems = [
-                                                    ['label' => 'New', 'count' => (int) ($statusSummary['new'] ?? 0), 'badge' => 'badge-primary', 'route' => $newOrdersRoute],
-                                                    ['label' => 'Preparing', 'count' => (int) ($statusSummary['preparing'] ?? 0), 'badge' => 'badge-warning', 'route' => $preparingOrdersRoute],
-                                                    ['label' => 'Ready', 'count' => (int) ($statusSummary['ready'] ?? 0), 'badge' => 'badge-success', 'route' => $readyOrdersRoute],
+                                                    ['label' => 'Pending', 'count' => (int) ($statusSummary['pending'] ?? 0), 'badge' => 'badge-primary', 'route' => $pendingOrdersRoute],
+                                                    ['label' => 'Confirmed', 'count' => (int) ($statusSummary['confirmed'] ?? 0), 'badge' => 'badge-info', 'route' => $confirmedOrdersRoute],
+                                                    ['label' => 'Ready', 'count' => (int) ($statusSummary['ready'] ?? 0), 'badge' => 'badge-warning', 'route' => $readyOrdersRoute],
                                                     ['label' => 'Completed', 'count' => (int) ($statusSummary['completed'] ?? 0), 'badge' => 'badge-secondary', 'route' => $completedOrdersRoute],
+                                                    ['label' => 'Cancelled', 'count' => (int) ($statusSummary['cancelled'] ?? 0), 'badge' => 'badge-danger', 'route' => $cancelledOrdersRoute],
                                                 ];
                                             @endphp
                                             @foreach($statusItems as $item)

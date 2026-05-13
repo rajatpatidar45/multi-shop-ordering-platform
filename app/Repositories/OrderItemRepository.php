@@ -16,8 +16,11 @@ class OrderItemRepository implements OrderItemRepositoryInterface
             'order_id' => $order->id,
             'product_id' => $product->id,
             'product_name_snapshot' => $attributes['product_name_snapshot'],
+            'product_type_snapshot' => $attributes['product_type_snapshot'] ?? Product::TYPE_SALE,
             'base_price' => $attributes['base_price'],
             'quantity' => $attributes['quantity'],
+            'rent_start_date' => $attributes['rent_start_date'] ?? null,
+            'rent_end_date' => $attributes['rent_end_date'] ?? null,
             'line_total' => $attributes['line_total'],
         ]);
     }

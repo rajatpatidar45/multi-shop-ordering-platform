@@ -69,7 +69,23 @@
                                     <div class="col-md-6 mb-3">
                                         <div class="product-detail-box">
                                             <div class="product-detail-label">Price</div>
-                                            <div class="product-detail-value">{{ '€ ' . number_format((float) $product->price, 2, ',', '.') }}</div>
+                                            <div class="product-detail-value text-nowrap">&euro;&nbsp;{{ number_format((float) $product->price, 2, ',', '.') }}</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <div class="product-detail-box">
+                                            <div class="product-detail-label">Product Type</div>
+                                            <div class="product-detail-value">
+                                                {{ $product->normalizedProductType() === \App\Models\Product::TYPE_RENT ? 'Rent' : 'Sale' }}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <div class="product-detail-box">
+                                            <div class="product-detail-label">Stock Quantity</div>
+                                            <div class="product-detail-value">
+                                                {{ $product->normalizedProductType() === \App\Models\Product::TYPE_RENT ? (int) ($product->stock_quantity ?? 0) : '-' }}
+                                            </div>
                                         </div>
                                     </div>
                                     <div class="col-md-6 mb-3">
@@ -130,7 +146,7 @@
                                                         @foreach($group->values as $value)
                                                             <tr>
                                                                 <td>{{ $value->name }}</td>
-                                                                <td>{{ '€ ' . number_format((float) $value->price_impact, 2, ',', '.') }}</td>
+                                                                <td class="text-nowrap">&euro;&nbsp;{{ number_format((float) $value->price_impact, 2, ',', '.') }}</td>
                                                             </tr>
                                                         @endforeach
                                                     </tbody>
@@ -238,3 +254,5 @@
         }
     </style>
 @endsection
+
+

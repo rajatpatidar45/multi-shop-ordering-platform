@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 use App\Http\Resources\ShopResource;
 use App\Models\Shop;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class HomeController extends Controller
 {
@@ -26,6 +27,7 @@ class HomeController extends Controller
     {
         $resolvedShop = $request->attributes->get('shop');
         $shopId = $resolvedShop?->id ?: $request->integer('shop_id');
+       Log::info('Resolved shop ID: ' . $shopId);
 
         $shop = Shop::query()
             ->where([
@@ -36,10 +38,12 @@ class HomeController extends Controller
                 'appSettings',
                 'categories' => fn ($query) => $query
                     ->where('is_active', 1)
+                    ->whereHas('subcategories.products', fn ($productQuery) => $productQuery->where('is_active', 1))
                     ->orderBy('sort_order')
                     ->with([
                         'subcategories' => fn ($subCategoryQuery) => $subCategoryQuery
                             ->where('is_active', 1)
+                            ->whereHas('products', fn ($productQuery) => $productQuery->where('is_active', 1))
                             ->orderBy('sort_order')
                             ->with([
                                 'products' => fn ($productQuery) => $productQuery
@@ -57,6 +61,12 @@ class HomeController extends Controller
         return view('home', [
             'shop' => $shopData,
             'accentColor' => data_get($shopData, 'accent_color'),
+            'buttonFontColor' => data_get($shopData, 'button_font_color'),
+            'seoTitle' => $shop?->seoMetaTitle() ?? config('app.name', 'Laravel'),
+            'seoDescription' => $shop?->seoMetaDescription() ?? '',
+            'seoKeywords' => $shop?->seoMetaKeywords() ?? '',
+            'seoFaviconUrl' => $shop?->seoFaviconUrl(),
+            'seoOgImageUrl' => $shop?->seoOgImageUrl(),
             'turnstileSiteKey' => $turnstileSiteKey,
         ]);
     }
