@@ -643,7 +643,6 @@ const HomePage = () => {
 
     const controller = new AbortController();
     let isMounted = true;
-    setSubcategoryData([]);
     setIsSubcategoryLoading(true);
 
     async function fetchsubcategory() {
@@ -1032,35 +1031,57 @@ const HomePage = () => {
         {isBasketTabActive && (
           <div className="container mx-auto px-6">
             <div className="max-w-7xl mx-auto">
-              {isSubcategoryLoading ? (
-                <div className="flex items-center justify-center py-14 mb-6" role="status" aria-live="polite">
-                  <div className="flex items-center gap-3 text-muted-foreground">
-                    <span
-                      className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-border border-t-primary"
-                      aria-hidden="true"
-                    />
-                    <span className="text-sm font-medium">Producten laden...</span>
+              <div className="relative mb-6 min-h-[220px]">
+                <div
+                  className={`transition-opacity duration-300 ease-out ${
+                    isSubcategoryLoading ? "opacity-60" : "opacity-100"
+                  }`}
+                >
+                  {basketSections.length > 0 ? (
+                    <div
+                      className={`grid grid-cols-1 items-stretch ${
+                        basketSections.length === 1
+                          ? "lg:grid-cols-1 xl:grid-cols-1"
+                          : basketSections.length === 2
+                            ? "lg:grid-cols-2 xl:grid-cols-2"
+                            : "lg:grid-cols-2 xl:grid-cols-3"
+                      } gap-4`}
+                    >
+                      {basketSections.map((section) => (
+                        <BasketSection
+                          key={section.title}
+                          section={section}
+                          onAddToCart={openOrderSection}
+                          selectedProducts={cartItems}
+                          totalSections={basketSections.length}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    !isSubcategoryLoading && (
+                      <div className="flex items-center justify-center py-14 text-sm text-muted-foreground">
+                        Geen producten beschikbaar.
+                      </div>
+                    )
+                  )}
+                </div>
+
+                {isSubcategoryLoading && (
+                  <div
+                    className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-background/35 backdrop-blur-[1px] pointer-events-none"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <div className="flex items-center gap-3 text-muted-foreground">
+                      <span
+                        className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-border border-t-primary"
+                        aria-hidden="true"
+                      />
+                      <span className="text-sm font-medium">Producten laden...</span>
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <div className={`grid grid-cols-1 items-stretch ${
-                  basketSections.length === 1
-                    ? "lg:grid-cols-1 xl:grid-cols-1"
-                    : basketSections.length === 2 
-                      ? "lg:grid-cols-2 xl:grid-cols-2" 
-                      : "lg:grid-cols-2 xl:grid-cols-3"
-                } gap-4 mb-6`}>
-                  {basketSections.map((section) => (
-                    <BasketSection
-                      key={section.title}
-                      section={section}
-                      onAddToCart={openOrderSection}
-                      selectedProducts={cartItems}
-                      totalSections={basketSections.length}
-                    />
-                  ))}
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
         )}
