@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { createPortal } from "react-dom";
 import BasketSection from "../components/BasketSection";
 import OrderCheckoutForm from "../components/OrderCheckoutForm";
 import { DONUT_PRICE,formatCurrency } from "../data";
@@ -427,13 +428,61 @@ const HomePage = () => {
     html: string;
     left: number;
     top: number;
+    width: number;
     visible: boolean;
   }>({
     html: "",
     left: 0,
     top: 0,
+    width: 320,
     visible: false,
   });
+
+  const showCategoryTooltip = (event, description) => {
+    const html = typeof description === "string" ? description.trim() : "";
+    if (!html) {
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
+    const horizontalMargin = 12;
+    const tooltipWidth = Math.max(
+      220,
+      Math.min(420, Math.max(viewportWidth - horizontalMargin * 2, 220)),
+    );
+
+    const preferredCenterX = rect.left + rect.width / 2;
+    const minCenterX = horizontalMargin + tooltipWidth / 2;
+    const maxCenterX = viewportWidth - horizontalMargin - tooltipWidth / 2;
+    const clampedCenterX = Math.min(Math.max(preferredCenterX, minCenterX), maxCenterX);
+
+    setCategoryTooltip({
+      html,
+      left: clampedCenterX,
+      top: rect.bottom + 8,
+      width: tooltipWidth,
+      visible: true,
+    });
+  };
+
+  useEffect(() => {
+    if (!categoryTooltip.visible) {
+      return undefined;
+    }
+
+    const hideTooltip = () => {
+      setCategoryTooltip((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+    };
+
+    window.addEventListener("scroll", hideTooltip, true);
+    window.addEventListener("resize", hideTooltip);
+
+    return () => {
+      window.removeEventListener("scroll", hideTooltip, true);
+      window.removeEventListener("resize", hideTooltip);
+    };
+  }, [categoryTooltip.visible]);
   const [cartItems, setCartItems] = useState([]);
   const [orderFormData, setOrderFormData] = useState({
     name: "",
@@ -978,29 +1027,13 @@ const HomePage = () => {
                     type="button"
                     onClick={() => setActiveTab(tab.key)}
                     onMouseEnter={(event) => {
-                      const description = tab.description?.trim();
-                      if (!description) return;
-                      const rect = event.currentTarget.getBoundingClientRect();
-                      setCategoryTooltip({
-                        html: description,
-                        left: rect.left + rect.width / 2,
-                        top: rect.bottom + 8,
-                        visible: true,
-                      });
+                      showCategoryTooltip(event, tab.description);
                     }}
                     onMouseLeave={() =>
                       setCategoryTooltip((prev) => ({ ...prev, visible: false }))
                     }
                     onFocus={(event) => {
-                      const description = tab.description?.trim();
-                      if (!description) return;
-                      const rect = event.currentTarget.getBoundingClientRect();
-                      setCategoryTooltip({
-                        html: description,
-                        left: rect.left + rect.width / 2,
-                        top: rect.bottom + 8,
-                        visible: true,
-                      });
+                      showCategoryTooltip(event, tab.description);
                     }}
                     onBlur={() =>
                       setCategoryTooltip((prev) => ({ ...prev, visible: false }))
@@ -1016,13 +1049,23 @@ const HomePage = () => {
                 </div>
               ))}
             </div>
-            {categoryTooltip.visible && categoryTooltip.html.trim() !== "" ? (
-              <div
-                className="category-tab-tooltip pointer-events-none fixed z-[2000] w-80 max-w-[90vw] -translate-x-1/2 rounded-lg border border-border bg-white p-3 text-left text-xs leading-5 text-foreground shadow-lg"
-                style={{ left: `${categoryTooltip.left}px`, top: `${categoryTooltip.top}px` }}
-                dangerouslySetInnerHTML={{ __html: categoryTooltip.html }}
-              />
-            ) : null}
+            {typeof document !== "undefined" &&
+            categoryTooltip.visible &&
+            categoryTooltip.html.trim() !== ""
+              ? createPortal(
+                  <div
+                    className="category-tab-tooltip pointer-events-none fixed z-[2000] -translate-x-1/2 rounded-lg border border-border bg-white p-3 text-left text-xs leading-5 text-foreground shadow-lg"
+                    style={{
+                      left: `${categoryTooltip.left}px`,
+                      top: `${categoryTooltip.top}px`,
+                      width: `${categoryTooltip.width}px`,
+                      maxWidth: "calc(100vw - 24px)",
+                    }}
+                    dangerouslySetInnerHTML={{ __html: categoryTooltip.html }}
+                  />,
+                  document.body,
+                )
+              : null}
           </div>
         </div>
       </section>
