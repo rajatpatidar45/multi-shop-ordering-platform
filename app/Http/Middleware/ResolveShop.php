@@ -2,10 +2,12 @@
 
 namespace App\Http\Middleware;
 
+use App\ApiId;
 use App\Models\Domain;
 use App\Models\Shop;
 use Closure;
 use Illuminate\Http\Request;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 
 class ResolveShop
@@ -15,6 +17,10 @@ class ResolveShop
         $requestHost = strtolower(trim((string) $request->getHost()));
         $routeShop = strtolower(trim((string) $request->route('shopSubdomain')));
         $shop = $this->resolveShopByHost($requestHost, $routeShop);
+
+        if (! $shop && $request->is('api/*')) {
+            $shop = $this->resolveShopByRequestShopId($request);
+        }
 
         if (! $shop && app()->environment('local')) {
             $localShopId = config('admin.local_shop_id');
@@ -50,6 +56,26 @@ class ResolveShop
         $request->attributes->set('shop', $shop);
 
         return $next($request);
+    }
+
+    private function resolveShopByRequestShopId(Request $request): ?Shop
+    {
+        $rawShopId = trim((string) $request->query('shop_id', ''));
+        if ($rawShopId === '') {
+            return null;
+        }
+
+        try {
+            $shopId = ApiId::decode($rawShopId, 'Invalid shop id.');
+        } catch (RuntimeException) {
+            return null;
+        }
+
+        if ($shopId <= 0) {
+            return null;
+        }
+
+        return Shop::query()->find($shopId);
     }
 
     private function resolveShopByHost(string $requestHost, string $routeShop): ?Shop
