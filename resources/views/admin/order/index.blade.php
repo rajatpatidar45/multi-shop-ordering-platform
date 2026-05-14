@@ -126,7 +126,7 @@
 @endsection
 
 @section('scripts')
-    <script src="{{ asset('assets/admin/js/action.js') }}"></script>
+    <script src="{{ asset('assets/admin/js/action.js') }}?v={{ filemtime(public_path('assets/admin/js/action.js')) }}"></script>
     <script>
         $(document).ready(function () {
             const dataRoute = @json($dataRoute);
