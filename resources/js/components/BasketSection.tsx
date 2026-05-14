@@ -87,7 +87,11 @@ export default function BasketSection({ section, onAddToCart, selectedProducts =
         <p className="mb-3 text-xs font-semibold text-red-600">Niet beschikbaar: datum is verlopen.</p>
       ) : null} */}
       <div className={`flex-1 ${productCount === 1 ? "flex justify-center" : ""}`}>
-        <div className={`${gridClass} ${productCount === 3 ? "" : "h-full"}`}>
+        <div
+          className={`${gridClass} ${productCount === 3 ? "" : "h-full"} ${
+            productCount === 1 ? "w-full max-w-md" : ""
+          }`}
+        >
           {section.products.map((product) => {
             const productKey = getProductKey(product);
             const selectionNumber = selectedProducts.reduce((sum, selectedProduct) => {
@@ -101,9 +105,10 @@ export default function BasketSection({ section, onAddToCart, selectedProducts =
             const isDateExpired = isSectionExpired || isProductDateExpired(product, today);
 
             return (
-              <div key={productKey} className={`w-full flex flex-col ${
-                productCount === 3 ? "" : "h-full"
-              } ${productCount === 1 ? "max-w-md" : ""}`}>
+              <div
+                key={productKey}
+                className={`w-full flex flex-col ${productCount === 3 ? "" : "h-full"}`}
+              >
                 <BasketCard
                   product={product}
                   onAddToCart={onAddToCart}
