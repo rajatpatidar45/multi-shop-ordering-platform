@@ -6,7 +6,14 @@ function deleteActionHandler(selector, options = {}) {
         let form = button.closest('form');
 
         let confirmTitle = options.confirmTitle || button.data('confirm-title') || 'Are you sure?';
-        let confirmText = options.confirmText || button.data('confirm-text') || 'Do you want to proceed?';
+        let confirmTextSource = options.confirmText || button.data('confirm-text') || 'Do you want to proceed?';
+        let confirmText = typeof confirmTextSource === 'function'
+            ? confirmTextSource(button, form)
+            : confirmTextSource;
+        let useHtml = typeof confirmText === 'string' && (confirmText.includes('<br>') || confirmText.includes('\n'));
+        let swalBody = useHtml
+            ? confirmText.replace(/\n/g, '<br>')
+            : confirmText;
         let adminuserText = options.adminuserText || button.data('confirm-admin-text') || 'Only Super Admin can perform this action.';
         let confirmButtonText = options.confirmButtonText || 'Yes, proceed!';
         
@@ -21,7 +28,7 @@ function deleteActionHandler(selector, options = {}) {
 
         Swal.fire({
             title: confirmTitle,
-            text: confirmText,
+            ...(useHtml ? { html: swalBody } : { text: swalBody }),
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#3085d6',
@@ -83,4 +90,3 @@ function inactiveCheckboxHandler(selector, options = {}) {
         }
     });
 }
-

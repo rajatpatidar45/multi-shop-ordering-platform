@@ -143,7 +143,17 @@
 
             deleteActionHandler('.delete-order', {
                 confirmTitle: 'Delete Order',
-                confirmText: 'Are you sure you want to delete this order?',
+                confirmText: function (button) {
+                    const orderNumber = String(button.data('order-number') || '').trim();
+                    const customerEmail = String(button.data('customer-email') || '').trim();
+                    const orderLabel = orderNumber !== '' ? orderNumber : 'N/A';
+                    const emailLabel = customerEmail !== '' ? customerEmail : 'N/A';
+                  return `
+                        Are you sure you want to delete this order?<br>
+                        <strong>Order No:</strong> ${orderLabel}<br>
+                        <strong>Email:</strong> ${emailLabel}
+                    `;
+                },
                 adminuserText: 'You are not allowed to delete this order.',
                 confirmButtonText: 'Yes, delete order!'
             });
@@ -296,7 +306,11 @@
                                 <form action="${row.delete_url}" method="POST" class="d-inline-block m-0 p-0">
                                     <input type="hidden" name="_token" value="${csrfToken}">
                                     <input type="hidden" name="_method" value="DELETE">
-                                    <button type="button" class="btn btn-danger btn-sm delete-order" title="Delete">
+                                    <button type="button"
+                                        class="btn btn-danger btn-sm delete-order"
+                                        title="Delete"
+                                        data-order-number="${escapeHtml(row.order_number || '')}"
+                                        data-customer-email="${escapeHtml(row.customer_email || '')}">
                                         <i class="fa fa-trash"></i>
                                     </button>
                                 </form>
