@@ -1308,7 +1308,7 @@ class OrderService
             throw new RuntimeException('Het totaalbedrag van de bestelling moet groter zijn dan 0 voor een Stripe-betaling.');
         }
 
-        $baseUrl = rtrim((string) config('app.url'), '/');
+        $baseUrl = $this->resolveShopBaseUrl($shop);
         $checkoutExpiresAt = $this->stripeCheckoutExpiresAt($shop);
         $defaultSuccessUrl = $baseUrl . '/?payment=success&order=' . urlencode((string) $order->order_number);
         $defaultCancelUrl = $baseUrl . '/?payment=cancel&order=' . urlencode((string) $order->order_number);
@@ -1339,6 +1339,9 @@ class OrderService
         parse_str((string) (parse_url($resolvedCancelUrl, PHP_URL_QUERY) ?? ''), $cancelHandlerQuery);
         if (! isset($cancelHandlerQuery['payment']) || trim((string) $cancelHandlerQuery['payment']) === '') {
             $cancelHandlerQuery['payment'] = 'cancel';
+        }
+        if (! isset($cancelHandlerQuery['shop_id']) || trim((string) $cancelHandlerQuery['shop_id']) === '') {
+            $cancelHandlerQuery['shop_id'] = (string) ApiId::encode((int) $shop->id);
         }
         $cancelHandlerPath = URL::temporarySignedRoute(
             'stripe.payment.cancel',
@@ -1669,6 +1672,58 @@ class OrderService
         }
 
         return strtolower(trim($host));
+    }
+
+    private function resolveShopBaseUrl(Shop $shop): string
+    {
+        $domainUrl = trim((string) ($shop->domain_url ?? ''));
+        if ($domainUrl !== '') {
+            $normalized = $this->normalizeAbsoluteBaseUrl($domainUrl);
+            if ($normalized !== null) {
+                return $normalized;
+            }
+        }
+
+        $domainHost = strtolower(trim((string) ($shop->domain_host ?? '')));
+        if ($domainHost !== '') {
+            return 'https://' . $domainHost;
+        }
+
+        return rtrim((string) config('app.url'), '/');
+    }
+
+    private function normalizeAbsoluteBaseUrl(string $url): ?string
+    {
+        $candidate = trim($url);
+        if ($candidate === '') {
+            return null;
+        }
+
+        if (! preg_match('/^https?:\/\//i', $candidate)) {
+            $candidate = 'https://' . ltrim($candidate, '/');
+        }
+
+        $parts = parse_url($candidate);
+        if ($parts === false || empty($parts['host'])) {
+            return null;
+        }
+
+        $scheme = strtolower((string) ($parts['scheme'] ?? 'https'));
+        if (! in_array($scheme, ['http', 'https'], true)) {
+            return null;
+        }
+
+        $normalized = $scheme . '://' . strtolower((string) $parts['host']);
+        if (isset($parts['port']) && is_numeric($parts['port'])) {
+            $normalized .= ':' . (int) $parts['port'];
+        }
+
+        $path = trim((string) ($parts['path'] ?? ''));
+        if ($path !== '' && $path !== '/') {
+            $normalized .= '/' . trim($path, '/');
+        }
+
+        return rtrim($normalized, '/');
     }
 
     private function decryptId(string|int|null $value, string $message): int
