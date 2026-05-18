@@ -80,7 +80,7 @@ export default function BasketSection({ section, onAddToCart, selectedProducts =
         productCount === 3 ? "" : "h-full"
       } ${isSectionExpired ? "border-border bg-muted/10" : ""}`}
     >
-      <legend className="px-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+      <legend className="px-2 text-xs font-semibold w-fit text-muted-foreground uppercase tracking-wider">
         {section.title}
       </legend>
       {/* {isSectionExpired ? (
