@@ -1091,7 +1091,7 @@ const HomePage = () => {
                       className={`w-full p-3 sm:p-3 text-center transition rounded-lg border border-border h-full ${
                         activeTab === tab.key
                           ? "bg-primary border-primary text-black"
-                          : "bg-white border-border text-muted-foreground hover:text-foreground"
+                          : "bg-white border-border text-muted-foreground  hover:text-foreground"
                       }`}
                     >
                       <div className="text-sm font-bold">{tab.label}</div>
