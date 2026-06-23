@@ -786,6 +786,19 @@ const HomePage = () => {
       ),
     [cartItems],
   );
+
+  const categoryItemCounts = useMemo(() => {
+    const counts = {};
+    cartItems.forEach((item) => {
+      const catId = item.categoryId;
+      if (catId) {
+        const key = String(catId);
+        counts[key] = (counts[key] || 0) + (item.quantity || 1);
+      }
+    });
+    return counts;
+  }, [cartItems]);
+
   const basketSections = useMemo(() => mapSubcategoriesToSections(subcategoryData), [subcategoryData]);
 
   const handleScrollToOrder = () => {
@@ -813,6 +826,13 @@ const HomePage = () => {
       if (existingQuantity >= maxStockQuantity) {
         showToast(`Max voorraad bereikt (${maxStockQuantity})`, "error");
         setShowOrderSection(true);
+        // Scroll to order section
+        setTimeout(() => {
+          const orderSection = document.getElementById("order-section");
+          if (orderSection) {
+            orderSection.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        }, 0);
         return;
       }
     }
@@ -822,10 +842,18 @@ const HomePage = () => {
         return prev;
       }
 
-      return [...prev, { ...product, quantity: 1, selectedExtraIndices: [] }];
+      return [...prev, { ...product, quantity: 1, selectedExtraIndices: [], categoryId: activeCategoryId ? String(activeCategoryId) : null }];
     });
 
     setShowOrderSection(true);
+
+    // Scroll to order section
+    setTimeout(() => {
+      const orderSection = document.getElementById("order-section");
+      if (orderSection) {
+        orderSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }, 0);
   };
   const removeCartItem = (name, index) => {
     setCartItems((prev) => {
@@ -1020,34 +1048,68 @@ const HomePage = () => {
       <section id="bestel-section" className="py-8 bg-background">
         <div className="container mx-auto px-6">
           <div className="max-w-4xl mx-auto">
-            <div className="flex flex-wrap gap-1 rounded-lg border border-border justify-center items-center mb-6 p-1">
-              {orderTabs.map((tab) => (
-                <div key={tab.key} className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab(tab.key)}
-                    onMouseEnter={(event) => {
-                      showCategoryTooltip(event, tab.description);
-                    }}
-                    onMouseLeave={() =>
-                      setCategoryTooltip((prev) => ({ ...prev, visible: false }))
-                    }
-                    onFocus={(event) => {
-                      showCategoryTooltip(event, tab.description);
-                    }}
-                    onBlur={() =>
-                      setCategoryTooltip((prev) => ({ ...prev, visible: false }))
-                    }
-                    className={`px-4 py-4 text-sm font-bold transition bg-card text-muted-foreground hover:text-foreground break-words rounded-xl  ${
-                      activeTab === tab.key
-                        ? "bg-primary text-black"
-                        : "bg-card text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                </div>
-              ))}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mb-6">
+              {orderTabs.map((tab, index) => {
+                const count = tab.categoryId ? categoryItemCounts[String(tab.categoryId)] || 0 : 0;
+                const total = orderTabs.length;
+                const isLast = index === total - 1;
+                
+                let colSpan = "";
+                
+                // Mobile only (2 columns)
+                if (isLast && total % 2 === 1) {
+                  colSpan += "col-span-2 sm:col-span-1 ";
+                }
+                
+                // Tablet only (3 columns)
+                if (isLast && total % 3 === 1) {
+                  colSpan += "sm:col-span-3 lg:col-span-1 ";
+                }
+                
+                // Desktop only (4 columns)
+                if (isLast && total % 4 === 1) {
+                  colSpan += "lg:col-span-4 ";
+                }
+                
+                return (
+                  <div key={tab.key} className={`relative ${colSpan}`}>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab(tab.key)}
+                      onMouseEnter={(event) => {
+                        showCategoryTooltip(event, tab.description);
+                      }}
+                      onMouseLeave={() =>
+                        setCategoryTooltip((prev) => ({ ...prev, visible: false }))
+                      }
+                      onFocus={(event) => {
+                        showCategoryTooltip(event, tab.description);
+                      }}
+                      onBlur={() =>
+                        setCategoryTooltip((prev) => ({ ...prev, visible: false }))
+                      }
+                      className={`w-full p-3 sm:p-3 text-center transition rounded-lg border border-border h-full ${
+                        activeTab === tab.key
+                          ? "bg-primary border-primary text-black"
+                          : "bg-white border-border text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <div className="text-sm font-bold">{tab.label}</div>
+                      {count > 0 && (
+                        <span 
+                          className="absolute -top-2 -right-2 text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full"
+                          style={{
+                            backgroundColor: activeTab === tab.key ? '#FFFFFF' : 'var(--color-primary)',
+                            color: activeTab === tab.key ? 'var(--color-primary)' : 'var(--color-primary-foreground)'
+                          }}
+                        >
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
             {typeof document !== "undefined" &&
             categoryTooltip.visible &&
