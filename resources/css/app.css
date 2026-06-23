@@ -114,6 +114,61 @@ body {
   padding-left: 1.1rem;
   margin-bottom: 0.5rem;
 }
+
+.order-tabs {
+  display: inline-flex;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  background: color-mix(in srgb, var(--color-card) 94%, var(--color-muted) 6%);
+}
+
+.order-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.order-tab-item {
+  flex: 0 0 auto;
+}
+
+.order-tab-button {
+  display: block;
+  min-height: 2.5rem;
+  max-width: min(68vw, 16rem);
+  padding: 0 0.875rem;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--color-muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 800;
+  line-height: 2.5rem;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.order-tab-button:hover,
+.order-tab-button:focus-visible {
+  color: var(--color-foreground);
+}
+
+.order-tab-button:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.order-tab-button.is-active {
+  background: var(--color-primary);
+  color: var(--btn-text-color);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 10%);
+}
 .border-\[\#eeb717\]{
   border-color: var(--color-primary);
 }
@@ -135,6 +190,17 @@ body {
 }
 .Toastify__toast-container .rounded-lg {
   border-radius: 10px !important;
+}
+@media (max-width: 640px) {
+  .order-tabs {
+    width: 100%;
+  }
+
+  .order-tab-button {
+    max-width: min(62vw, 14rem);
+    padding: 0 0.75rem;
+    font-size: 0.8125rem;
+  }
 }
 @media (max-width: 490px) {
   .ordernumber{

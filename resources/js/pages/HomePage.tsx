@@ -1020,7 +1020,7 @@ const HomePage = () => {
       <section id="bestel-section" className="py-8 bg-background">
         <div className="container mx-auto px-6">
           <div className="max-w-fit mx-auto">
-            <div className="flex flex-nowrap overflow-x-auto gap-1 rounded-lg border border-border mb-6">
+            <div className="flex flex-nowrap overflow-x-auto order-tabs gap-1 rounded-lg border border-border mb-6">
               {orderTabs.map((tab) => (
                 <div key={tab.key} className="relative flex-shrink-0">
                   <button
@@ -1038,7 +1038,7 @@ const HomePage = () => {
                     onBlur={() =>
                       setCategoryTooltip((prev) => ({ ...prev, visible: false }))
                     }
-                    className={`px-4 py-3 text-sm font-bold transition bg-card text-muted-foreground hover:text-foreground ${
+                    className={`px-4 py-3 text-sm font-bold transition bg-card text-muted-foreground hover:text-foreground  ${
                       activeTab === tab.key
                         ? "bg-primary text-black"
                         : "bg-card text-muted-foreground hover:text-foreground"
