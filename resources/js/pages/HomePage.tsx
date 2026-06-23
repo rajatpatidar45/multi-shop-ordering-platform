@@ -1099,7 +1099,7 @@ const HomePage = () => {
                         <span 
                           className="absolute -top-2 -right-2 text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full"
                           style={{
-                            backgroundColor: activeTab === tab.key ? '#27684a' : 'var(--color-primary)',
+                            backgroundColor: activeTab === tab.key ? '#FFFFFF' : 'var(--color-primary)',
                             color: activeTab === tab.key ? 'var(--color-primary)' : 'var(--color-primary-foreground)'
                           }}
                         >
