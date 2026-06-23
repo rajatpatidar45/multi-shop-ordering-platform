@@ -1019,10 +1019,10 @@ const HomePage = () => {
 
       <section id="bestel-section" className="py-8 bg-background">
         <div className="container mx-auto px-6">
-          <div className="max-w-fit mx-auto">
-            <div className="flex flex-nowrap overflow-x-auto order-tabs gap-1 rounded-lg border border-border mb-6">
+          <div className="max-w-4xl mx-auto">
+            <div className="flex flex-wrap gap-1 rounded-lg border border-border justify-center items-center mb-6 p-1">
               {orderTabs.map((tab) => (
-                <div key={tab.key} className="relative flex-shrink-0">
+                <div key={tab.key} className="relative">
                   <button
                     type="button"
                     onClick={() => setActiveTab(tab.key)}
@@ -1038,7 +1038,7 @@ const HomePage = () => {
                     onBlur={() =>
                       setCategoryTooltip((prev) => ({ ...prev, visible: false }))
                     }
-                    className={`px-4 py-3 text-sm font-bold transition bg-card text-muted-foreground hover:text-foreground  ${
+                    className={`px-4 py-4 text-sm font-bold transition bg-card text-muted-foreground hover:text-foreground break-words rounded-xl  ${
                       activeTab === tab.key
                         ? "bg-primary text-black"
                         : "bg-card text-muted-foreground hover:text-foreground"
