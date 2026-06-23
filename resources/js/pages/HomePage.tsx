@@ -1094,12 +1094,12 @@ const HomePage = () => {
                           : "bg-white border-border text-muted-foreground  hover:text-foreground"
                       }`}
                     >
-                      <div className="text-sm font-bold">{tab.label}</div>
+                      <div className="text-sm font-bold break-words">{tab.label}</div>
                       {count > 0 && (
                         <span 
                           className="absolute -top-2 -right-2 text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full"
                           style={{
-                            backgroundColor: activeTab === tab.key ? '#FFFFFF' : 'var(--color-primary)',
+                            backgroundColor: activeTab === tab.key ? '#27684a' : 'var(--color-primary)',
                             color: activeTab === tab.key ? 'var(--color-primary)' : 'var(--color-primary-foreground)'
                           }}
                         >
