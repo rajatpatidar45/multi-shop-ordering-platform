@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
+import { GiftIcon } from "../components/icons";
 import { Link } from "react-router-dom";
 import { createPortal } from "react-dom";
 import BasketSection from "../components/BasketSection";
@@ -123,6 +124,13 @@ function toCents(value) {
 
 function fromCents(valueInCents) {
   return valueInCents / 100;
+}
+
+function stripHtmlTags(html) {
+  if (typeof html !== "string") {
+    return "";
+  }
+  return html.replace(/<[^>]*>/g, "");
 }
 
 function splitProductContent(content) {
@@ -415,13 +423,34 @@ const HomePage = () => {
         type: getTabTypeFromName(label),
         categoryId: category?.id ?? null,
         description: typeof category?.description === "string" ? category.description : "",
+        icon: category?.icon || category?.image || null, 
       };
     });
   }, [shopData?.categories]);
 
-  const [activeTab, setActiveTab] = useState(() => orderTabs[0]?.key);
+  const [isMobile, setIsMobile] = useState(false);
+  const hasInitialized = useRef(false);
+  const [activeTab, setActiveTab] = useState(() => {
+    return orderTabs[0]?.key;
+  });
   const [subcategoryData, setSubcategoryData] = useState([]);
   const [isSubcategoryLoading, setIsSubcategoryLoading] = useState(false);
+
+  useEffect(() => {
+    const checkMobile = () => {
+      const mobile = window.innerWidth < 640;
+      setIsMobile(mobile);
+      if (mobile && orderTabs.length > 0 && !hasInitialized.current) {
+        // Only set last tab active on first mobile load
+        setActiveTab(orderTabs[orderTabs.length - 1].key);
+        hasInitialized.current = true;
+      }
+    };
+
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, [orderTabs]);
 
   const [showOrderSection, setShowOrderSection] = useState(false);
   const [categoryTooltip, setCategoryTooltip] = useState<{
@@ -1048,27 +1077,18 @@ const HomePage = () => {
       <section id="bestel-section" className="py-8 bg-background">
         <div className="container mx-auto px-6">
           <div className="max-w-4xl mx-auto">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mb-6">
+            {/* Mobile Grid Design (only below sm) */}
+            <div className="grid grid-cols-2 gap-4 mb-6 sm:hidden">
               {orderTabs.map((tab, index) => {
                 const count = tab.categoryId ? categoryItemCounts[String(tab.categoryId)] || 0 : 0;
                 const total = orderTabs.length;
                 const isLast = index === total - 1;
+                const isFullWidth = isLast && total % 2 === 1;
                 
                 let colSpan = "";
                 
-                // Mobile only (2 columns)
-                if (isLast && total % 2 === 1) {
-                  colSpan += "col-span-2 sm:col-span-1 ";
-                }
-                
-                // Tablet only (3 columns)
-                if (isLast && total % 3 === 1) {
-                  colSpan += "sm:col-span-3 lg:col-span-1 ";
-                }
-                
-                // Desktop only (4 columns)
-                if (isLast && total % 4 === 1) {
-                  colSpan += "lg:col-span-4 ";
+                if (isFullWidth) {
+                  colSpan += "col-span-2 ";
                 }
                 
                 return (
@@ -1088,13 +1108,118 @@ const HomePage = () => {
                       onBlur={() =>
                         setCategoryTooltip((prev) => ({ ...prev, visible: false }))
                       }
-                      className={`w-full p-3 sm:p-3 text-center transition rounded-lg border border-border h-full ${
+                      className={`w-full transition justify-center items-center h-full flex ${isFullWidth ? 'flex-row items-start gap-3 p-4 rounded-lg' : 'flex-col items-center justify-center gap-2 p-3 rounded-lg'} ${
                         activeTab === tab.key
-                          ? "bg-primary border-primary text-black"
-                          : "bg-white border-border text-muted-foreground  hover:text-foreground"
+                          ? "bg-primary text-white"
+                          : "bg-white text-muted-foreground hover:border-primary hover:text-foreground"
                       }`}
                     >
-                      <div className="text-sm font-bold break-words">{tab.label}</div>
+                      {/* Icon */}
+                      <div className={`flex items-center justify-center ${isFullWidth ? 'w-12 h-12 flex-shrink-0' : 'w-10 h-10'}`}>
+                        {tab.icon ? (
+                          <img 
+                            src={tab.icon} 
+                            alt={tab.label} 
+                            className="w-full h-full object-contain" 
+                            style={{
+                              filter: activeTab === tab.key ? 'brightness(0) invert(1)' : 'none'
+                            }}
+                          />
+                        ) : (
+                          // Default icon from icons.tsx
+                          <GiftIcon
+                            width={isFullWidth ? 30 : 30}
+                            height={isFullWidth ? 30 : 30}
+                            className="gift-icon"
+                            style={{
+                              fill: activeTab === tab.key ? 'white' : 'currentColor'
+                            }}
+                          />
+                        )}
+                      </div>
+                      {isFullWidth ? (
+                        <div className="flex flex-col gap-1">
+                          <div className="text-sm font-bold">{tab.label}</div>
+                          {tab.description && (
+                            <div className="text-sm opacity-90 line-clamp-2">
+                              {stripHtmlTags(tab.description)}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="text-sm font-bold">{tab.label}</div>
+                      )}
+                      {/* Badge */}
+                      {count > 0 && (
+                        <span 
+                          className="absolute -top-2 -right-2 text-xs font-bold w-7 h-7 flex items-center justify-center rounded-full"
+                          style={{
+                            backgroundColor: activeTab === tab.key ? '#FFFFFF' : 'var(--color-primary)',
+                            color: activeTab === tab.key ? 'var(--color-primary)' : 'var(--color-primary-foreground)'
+                          }}
+                        >
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            
+            {/* Tablet & Desktop Original Design (sm and above) */}
+            <div className="hidden sm:flex flex-wrap gap-1 rounded-lg border border-border justify-center items-center mb-6 p-1">
+              {orderTabs.map((tab) => {
+                const count = tab.categoryId ? categoryItemCounts[String(tab.categoryId)] || 0 : 0;
+                return (
+                  <div key={tab.key} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab(tab.key)}
+                      onMouseEnter={(event) => {
+                        showCategoryTooltip(event, tab.description);
+                      }}
+                      onMouseLeave={() =>
+                        setCategoryTooltip((prev) => ({ ...prev, visible: false }))
+                      }
+                      onFocus={(event) => {
+                        showCategoryTooltip(event, tab.description);
+                      }}
+                      onBlur={() =>
+                        setCategoryTooltip((prev) => ({ ...prev, visible: false }))
+                      }
+                      className={`px-4 py-4 text-sm font-bold transition bg-card text-muted-foreground hover:text-foreground break-words rounded-xl flex items-center gap-2 ${
+                        activeTab === tab.key
+                          ? "bg-primary text-white"
+                          : "bg-card text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {/* Icon */}
+                      <div className="w-5 h-5 flex items-center justify-center flex-shrink-0">
+                        {tab.icon ? (
+                          <img 
+                            src={tab.icon} 
+                            alt={tab.label} 
+                            className="w-full h-full object-contain"
+                            style={{
+                              filter: activeTab === tab.key ? 'brightness(0) invert(1)' : 'none'
+                            }}
+                          />
+                        ) : (
+                          // Default icon from icons.tsx
+                          <GiftIcon
+                            width="20"
+                            height="20"
+                            className="gift-icon"
+                            style={{
+                              fill: activeTab === tab.key ? 'white' : 'currentColor'
+                            }}
+                          />
+                        )}
+                      </div>
+                      {/* Label */}
+                      {tab.label}
+                      {/* Badge */}
                       {count > 0 && (
                         <span 
                           className="absolute -top-2 -right-2 text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full"
