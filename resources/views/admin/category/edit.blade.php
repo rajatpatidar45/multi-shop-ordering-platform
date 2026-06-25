@@ -57,9 +57,9 @@
                                                     <div class="form-group row align-items-center justify-content-start mb-0">
                                                         <label for="icon" class="form-label col-sm-12 col-md-3 col-lg-2 mb-md-0">Icon</label>
                                                         <div class="col-sm-12 col-md-9 col-lg-10">
+                                                            <img id="iconPreview" src="{{ $category->icon ? asset('storage/' . $category->icon) : '#' }}" alt="Category icon preview" class="{{ $category->icon ? 'd-block' : 'd-none' }} mb-2" style="width: 80px; height: 80px; object-fit: contain;">
                                                             <input type="file" class="form-control-file @error('icon') is-invalid @enderror" id="icon" name="icon" accept="image/png,image/jpeg,image/webp">
                                                             <small class="form-text text-muted">Optional. Uploading a new icon replaces the current one.</small>
-                                                            <img id="iconPreview" src="{{ $category->icon ? asset('storage/' . $category->icon) : '#' }}" alt="Category icon preview" class="{{ $category->icon ? 'd-block' : 'd-none' }} mt-2" style="width: 80px; height: 80px; object-fit: contain;">
                                                         </div>
                                                         @error('icon')<span class="error">{{ $message }}</span>@enderror
                                                     </div>

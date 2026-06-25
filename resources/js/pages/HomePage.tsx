@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState, useRef } from "react";
-import { GiftIcon } from "../components/icons";
 import { Link } from "react-router-dom";
 import { createPortal } from "react-dom";
 import BasketSection from "../components/BasketSection";
@@ -1124,7 +1123,7 @@ const HomePage = () => {
                     >
                       {/* Icon */}
                       <div className={`flex items-center justify-center ${isFullWidth ? 'w-12 h-12 flex-shrink-0' : 'w-12 h-12'}`}>
-                        {tab.icon ? (
+                        {tab.icon && (
                           <img 
                             src={tab.icon} 
                             alt={tab.label} 
@@ -1135,16 +1134,6 @@ const HomePage = () => {
                                 : hoveredTabKey === tab.key
                                   ? 'invert(0%) sepia(0%) saturate(0%) hue-rotate(0deg) brightness(0%) contrast(100%)'
                                   : 'invert(45%) sepia(9%) saturate(220%) hue-rotate(175deg) brightness(92%) contrast(86%)'
-                            }}
-                          />
-                        ) : (
-                          // Default icon from icons.tsx
-                          <GiftIcon
-                            width={isFullWidth ? 30 : 30}
-                            height={isFullWidth ? 30 : 30}
-                            className="gift-icon"
-                            style={{
-                              fill: activeTab === tab.key ? buttonFontColor : 'currentColor'
                             }}
                           />
                         )}
@@ -1215,7 +1204,7 @@ const HomePage = () => {
                     >
                       {/* Icon */}
                       <div className="w-5 h-5 flex items-center justify-center flex-shrink-0">
-                        {tab.icon ? (
+                        {tab.icon && (
                           <img 
                             src={tab.icon} 
                             alt={tab.label} 
@@ -1226,16 +1215,6 @@ const HomePage = () => {
                                 : hoveredTabKey === tab.key
                                   ? 'invert(0%) sepia(0%) saturate(0%) hue-rotate(0deg) brightness(0%) contrast(100%)'
                                   : 'invert(45%) sepia(9%) saturate(220%) hue-rotate(175deg) brightness(92%) contrast(86%)'
-                            }}
-                          />
-                        ) : (
-                          // Default icon from icons.tsx
-                          <GiftIcon
-                            width="20"
-                            height="20"
-                            className="gift-icon"
-                            style={{
-                              fill: activeTab === tab.key ? buttonFontColor : 'currentColor'
                             }}
                           />
                         )}
