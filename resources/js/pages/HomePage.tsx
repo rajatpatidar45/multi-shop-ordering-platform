@@ -6,7 +6,7 @@ import BasketSection from "../components/BasketSection";
 import OrderCheckoutForm from "../components/OrderCheckoutForm";
 import { DONUT_PRICE,formatCurrency } from "../data";
 import { ShopHomeData } from "../helper/Constant";
-import { applyAccentTheme } from "../helper/theme";
+import { applyAccentTheme, hexToFilter } from "../helper/theme";
 import APIClient from "../api/ApiClient";
 import { showToast } from "../components/Toaster";
 
@@ -351,7 +351,7 @@ function getProductExtras(product) {
 const PAYMENT_MODE_NORMAL = "normal";
 const PAYMENT_MODE_STRIPE = "stripe";
 
-function normalizePaymentModes(value) {
+function normalizePaymentModes(value: any) {
   const rawModes = Array.isArray(value) ? value : [];
   const normalizedModes = rawModes
     .map((mode) => String(mode ?? "").toLowerCase().trim())
@@ -435,6 +435,7 @@ const HomePage = () => {
   });
   const [subcategoryData, setSubcategoryData] = useState([]);
   const [isSubcategoryLoading, setIsSubcategoryLoading] = useState(false);
+  const [hoveredTabKey, setHoveredTabKey] = useState<string | null>(null);
 
   useEffect(() => {
     const checkMobile = () => {
@@ -1098,21 +1099,28 @@ const HomePage = () => {
                       onClick={() => setActiveTab(tab.key)}
                       onMouseEnter={(event) => {
                         showCategoryTooltip(event, tab.description);
+                        setHoveredTabKey(tab.key);
                       }}
-                      onMouseLeave={() =>
-                        setCategoryTooltip((prev) => ({ ...prev, visible: false }))
-                      }
+                      onMouseLeave={() => {
+                        setCategoryTooltip((prev) => ({ ...prev, visible: false }));
+                        setHoveredTabKey(null);
+                      }}
                       onFocus={(event) => {
                         showCategoryTooltip(event, tab.description);
+                        setHoveredTabKey(tab.key);
                       }}
-                      onBlur={() =>
-                        setCategoryTooltip((prev) => ({ ...prev, visible: false }))
-                      }
+                      onBlur={() => {
+                        setCategoryTooltip((prev) => ({ ...prev, visible: false }));
+                        setHoveredTabKey(null);
+                      }}
                       className={`w-full transition justify-center items-center h-full flex ${isFullWidth ? 'flex-row items-start gap-3 p-4 rounded-lg' : 'flex-col items-center justify-center gap-2 p-3 rounded-lg'} ${
                         activeTab === tab.key
-                          ? "bg-primary text-white"
+                          ? "bg-primary"
                           : "bg-white text-muted-foreground hover:border-primary hover:text-foreground"
                       }`}
+                      style={{
+                        color: activeTab === tab.key ? buttonFontColor : undefined
+                      }}
                     >
                       {/* Icon */}
                       <div className={`flex items-center justify-center ${isFullWidth ? 'w-12 h-12 flex-shrink-0' : 'w-12 h-12'}`}>
@@ -1120,7 +1128,14 @@ const HomePage = () => {
                           <img 
                             src={tab.icon} 
                             alt={tab.label} 
-                            className={`w-full h-full object-contain category-icon-img ${activeTab === tab.key ? 'category-icon-active' : ''}`}
+                            className="w-full h-full object-contain" 
+                            style={{
+                              filter: activeTab === tab.key 
+                                ? hexToFilter(buttonFontColor || '#000000')
+                                : hoveredTabKey === tab.key
+                                  ? 'invert(0%) sepia(0%) saturate(0%) hue-rotate(0deg) brightness(0%) contrast(100%)'
+                                  : 'invert(45%) sepia(9%) saturate(220%) hue-rotate(175deg) brightness(92%) contrast(86%)'
+                            }}
                           />
                         ) : (
                           // Default icon from icons.tsx
@@ -1129,7 +1144,7 @@ const HomePage = () => {
                             height={isFullWidth ? 30 : 30}
                             className="gift-icon"
                             style={{
-                              fill: activeTab === tab.key ? 'white' : 'currentColor'
+                              fill: activeTab === tab.key ? buttonFontColor : 'currentColor'
                             }}
                           />
                         )}
@@ -1175,21 +1190,28 @@ const HomePage = () => {
                       onClick={() => setActiveTab(tab.key)}
                       onMouseEnter={(event) => {
                         showCategoryTooltip(event, tab.description);
+                        setHoveredTabKey(tab.key);
                       }}
-                      onMouseLeave={() =>
-                        setCategoryTooltip((prev) => ({ ...prev, visible: false }))
-                      }
+                      onMouseLeave={() => {
+                        setCategoryTooltip((prev) => ({ ...prev, visible: false }));
+                        setHoveredTabKey(null);
+                      }}
                       onFocus={(event) => {
                         showCategoryTooltip(event, tab.description);
+                        setHoveredTabKey(tab.key);
                       }}
-                      onBlur={() =>
-                        setCategoryTooltip((prev) => ({ ...prev, visible: false }))
-                      }
+                      onBlur={() => {
+                        setCategoryTooltip((prev) => ({ ...prev, visible: false }));
+                        setHoveredTabKey(null);
+                      }}
                       className={`px-4 py-4 text-sm font-bold transition bg-card text-muted-foreground hover:text-foreground break-words rounded-xl flex items-center gap-2 ${
                         activeTab === tab.key
-                          ? "bg-primary text-white"
+                          ? "bg-primary"
                           : "bg-card text-muted-foreground hover:text-foreground"
                       }`}
+                      style={{
+                        color: activeTab === tab.key ? buttonFontColor : undefined
+                      }}
                     >
                       {/* Icon */}
                       <div className="w-5 h-5 flex items-center justify-center flex-shrink-0">
@@ -1197,7 +1219,14 @@ const HomePage = () => {
                           <img 
                             src={tab.icon} 
                             alt={tab.label} 
-                            className={`w-full h-full object-contain category-icon-img ${activeTab === tab.key ? 'category-icon-active' : ''}`}
+                            className="w-full h-full object-contain"
+                            style={{
+                              filter: activeTab === tab.key 
+                                ? hexToFilter(buttonFontColor || '#000000')
+                                : hoveredTabKey === tab.key
+                                  ? 'invert(0%) sepia(0%) saturate(0%) hue-rotate(0deg) brightness(0%) contrast(100%)'
+                                  : 'invert(45%) sepia(9%) saturate(220%) hue-rotate(175deg) brightness(92%) contrast(86%)'
+                            }}
                           />
                         ) : (
                           // Default icon from icons.tsx
@@ -1206,7 +1235,7 @@ const HomePage = () => {
                             height="20"
                             className="gift-icon"
                             style={{
-                              fill: activeTab === tab.key ? 'white' : 'currentColor'
+                              fill: activeTab === tab.key ? buttonFontColor : 'currentColor'
                             }}
                           />
                         )}

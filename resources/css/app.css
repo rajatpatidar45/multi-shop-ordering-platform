@@ -192,22 +192,6 @@ body {
   border-radius: 10px !important;
 }
 
-/* Category icon hover states */
-.category-icon-img {
-  filter: invert(45%) sepia(9%) saturate(220%) hue-rotate(175deg) brightness(92%) contrast(86%);
-  transition: filter 160ms ease;
-}
-
-.category-icon-img.category-icon-active {
-  filter: brightness(0) invert(1);
-}
-
-/* Don't apply hover styles to active tab */
-button:not(.bg-primary):hover .category-icon-img,
-button:not(.bg-primary):focus-visible .category-icon-img {
-  filter: invert(0%) sepia(0%) saturate(0%) hue-rotate(0deg) brightness(0%) contrast(100%);
-}
-
 @media (max-width: 640px) {
   .order-tabs {
     width: 100%;
