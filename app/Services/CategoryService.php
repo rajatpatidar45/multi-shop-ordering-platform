@@ -6,7 +6,9 @@ use App\Interfaces\CategoryRepositoryInterface;
 use App\Models\Category;
 use App\Models\User;
 use App\Utils\Constants;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 class CategoryService
@@ -44,6 +46,10 @@ class CategoryService
 
             if ($hasLinkedProducts) {
                 throw new RuntimeException('Category cannot be deleted while products are linked to its subcategories. Remove those products first.');
+            }
+
+            if ($category->icon && Storage::disk('public')->exists($category->icon)) {
+                Storage::disk('public')->delete($category->icon);
             }
 
             $this->categoryRepository->delete($category);
@@ -88,6 +94,16 @@ class CategoryService
             $data['shop_id'] = $actor->shop_id;
         } elseif ($category) {
             $data['shop_id'] = $data['shop_id'] ?? $category->shop_id;
+        }
+
+        if (isset($data['icon']) && $data['icon'] instanceof UploadedFile) {
+            if ($category?->icon && Storage::disk('public')->exists($category->icon)) {
+                Storage::disk('public')->delete($category->icon);
+            }
+
+            $data['icon'] = $data['icon']->store('categories', 'public');
+        } else {
+            unset($data['icon']);
         }
 
         return $data;

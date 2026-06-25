@@ -79,6 +79,7 @@
                                                     @if($showShopColumn)
                                                         <th>Shop</th>
                                                     @endif
+                                                    <th>Icon</th>
                                                     <th>Name</th>
                                                     <th>Active / Inactive</th>
                                                     <th>Status</th>
@@ -97,6 +98,13 @@
                                                         @if($showShopColumn)
                                                             <td>{{ $category->shop?->name ?: '' }}</td>
                                                         @endif
+                                                        <td class="text-center align-middle">
+                                                            @if($category->icon)
+                                                                <img src="{{ asset('storage/' . $category->icon) }}" alt="{{ $category->name }} icon" width="40" height="40" style="object-fit: contain;">
+                                                            @else
+                                                                -
+                                                            @endif
+                                                        </td>
                                                         <td>{{ $category->name }}</td>
                                                         <td>
                                                             @can('update', $category)

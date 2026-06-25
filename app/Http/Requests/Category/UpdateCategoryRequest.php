@@ -27,6 +27,7 @@ class UpdateCategoryRequest extends FormRequest
             'shop_id' => $shopIdRule,
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
+            'icon' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'is_active' => 'required|boolean',
         ];
     }

@@ -19,7 +19,7 @@
                         <h5 class="card-title">Edit Category</h5>
                     </div>
                     <div class="card-body">
-                        <form action="{{ $formAction }}" method="post" class="row" id="categoryForm">
+                        <form action="{{ $formAction }}" method="post" enctype="multipart/form-data" class="row" id="categoryForm">
                             @csrf
                             <div class="col-lg-12 col-md-12">
                                 <div class="box-bg">
@@ -50,6 +50,18 @@
                                                             <input type="text" class="form-control" id="name" name="name" value="{{ old('name', $category->name) }}" placeholder="Enter category name">
                                                         </div>
                                                         @error('name')<span class="error">{{ $message }}</span>@enderror
+                                                    </div>
+                                                </div>
+
+                                                <div class="col-sm-12 col-lg-6 col-md-6">
+                                                    <div class="form-group row align-items-center justify-content-start mb-0">
+                                                        <label for="icon" class="form-label col-sm-12 col-md-3 col-lg-2 mb-md-0">Icon</label>
+                                                        <div class="col-sm-12 col-md-9 col-lg-10">
+                                                            <input type="file" class="form-control-file @error('icon') is-invalid @enderror" id="icon" name="icon" accept="image/png,image/jpeg,image/webp">
+                                                            <small class="form-text text-muted">Optional. Uploading a new icon replaces the current one.</small>
+                                                            <img id="iconPreview" src="{{ $category->icon ? asset('storage/' . $category->icon) : '#' }}" alt="Category icon preview" class="{{ $category->icon ? 'd-block' : 'd-none' }} mt-2" style="width: 80px; height: 80px; object-fit: contain;">
+                                                        </div>
+                                                        @error('icon')<span class="error">{{ $message }}</span>@enderror
                                                     </div>
                                                 </div>
 
@@ -97,6 +109,21 @@
         document.addEventListener('DOMContentLoaded', function () {
             const editors = [];
             const categoryForm = document.getElementById('categoryForm');
+            const iconInput = document.getElementById('icon');
+            const iconPreview = document.getElementById('iconPreview');
+
+            if (iconInput && iconPreview) {
+                iconInput.addEventListener('change', function () {
+                    const [file] = iconInput.files || [];
+                    if (!file) {
+                        return;
+                    }
+
+                    iconPreview.src = URL.createObjectURL(file);
+                    iconPreview.classList.remove('d-none');
+                    iconPreview.classList.add('d-block');
+                });
+            }
 
             document.querySelectorAll('.ckeditor-field').forEach(function (element) {
                 if (window.ClassicEditor) {

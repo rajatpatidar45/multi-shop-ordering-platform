@@ -19,6 +19,7 @@ class CategoryResource extends JsonResource
             'id' => ApiId::encode($this->id),
             'name' => $this->name,
             'description' => $this->description,
+            'icon' => $this->icon ? asset('storage/' . $this->icon) : null,
             'sort_order' => $this->sort_order,
             'subcategories' => SubCategoryResource::collection($this->whenLoaded('subcategories')),
         ];

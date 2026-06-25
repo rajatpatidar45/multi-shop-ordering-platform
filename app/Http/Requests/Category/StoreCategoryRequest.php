@@ -24,6 +24,7 @@ class StoreCategoryRequest extends FormRequest
             'shop_id' => $shopIdRule,
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
+            'icon' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
             'is_active' => 'required|boolean',
         ];
     }

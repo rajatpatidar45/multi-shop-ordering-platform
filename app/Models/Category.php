@@ -14,6 +14,7 @@ class Category extends Model
         'shop_id',
         'name',
         'description',
+        'icon',
         'slug',
         'sort_order',
         'is_active'
