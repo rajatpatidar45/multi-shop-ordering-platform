@@ -1115,15 +1115,12 @@ const HomePage = () => {
                       }`}
                     >
                       {/* Icon */}
-                      <div className={`flex items-center justify-center ${isFullWidth ? 'w-12 h-12 flex-shrink-0' : 'w-10 h-10'}`}>
+                      <div className={`flex items-center justify-center ${isFullWidth ? 'w-12 h-12 flex-shrink-0' : 'w-12 h-12'}`}>
                         {tab.icon ? (
                           <img 
                             src={tab.icon} 
                             alt={tab.label} 
-                            className="w-full h-full object-contain" 
-                            style={{
-                              filter: activeTab === tab.key ? 'brightness(0) invert(1)' : 'none'
-                            }}
+                            className={`w-full h-full object-contain category-icon-img ${activeTab === tab.key ? 'category-icon-active' : ''}`}
                           />
                         ) : (
                           // Default icon from icons.tsx
@@ -1200,10 +1197,7 @@ const HomePage = () => {
                           <img 
                             src={tab.icon} 
                             alt={tab.label} 
-                            className="w-full h-full object-contain"
-                            style={{
-                              filter: activeTab === tab.key ? 'brightness(0) invert(1)' : 'none'
-                            }}
+                            className={`w-full h-full object-contain category-icon-img ${activeTab === tab.key ? 'category-icon-active' : ''}`}
                           />
                         ) : (
                           // Default icon from icons.tsx
