@@ -167,7 +167,11 @@
                                                         </td>
                                                         <td>{{ $product->subCategory?->category?->name ?: '' }}</td>
                                                         <td>{{ $product->subCategory?->name ?: '' }}</td>
-                                                        <td class="text-nowrap">&euro;&nbsp;{{ number_format((float) $product->price, 2, ',', '.') }}</td>
+                                                        <td class="text-nowrap">
+                                                            {!! (float) $product->price > 0
+                                                                ? '&euro;&nbsp;' . number_format((float) $product->price, 2, ',', '.')
+                                                                : '' !!}
+                                                        </td>
                                                         <td>
                                                             @if($product->normalizedProductType() === \App\Models\Product::TYPE_RENT)
                                                                 <span class="badge bg-warning text-dark">Rent</span>
