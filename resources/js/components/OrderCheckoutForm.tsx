@@ -4,6 +4,8 @@ import {
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  MinusIcon,
+  PlusIcon,
   ShoppingBagIcon,
   TrashIcon,
 } from "./icons";
@@ -71,6 +73,8 @@ type OrderCheckoutFormProps = {
   onFieldChange: (field: keyof OrderFormData, value: string) => void;
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
   onRemoveCartItem: (itemName: string, itemIndex: number) => void;
+  onIncreaseCartItemQuantity: (itemIndex: number) => void;
+  onDecreaseCartItemQuantity: (itemIndex: number) => void;
   onToggleCartItemExtra: (
     itemName: string,
     groupIndex: number,
@@ -321,6 +325,8 @@ type OrderCartItemCardProps = {
   item: CartItem;
   itemIndex: number;
   onRemoveCartItem: (itemName: string, itemIndex: number) => void;
+  onIncreaseCartItemQuantity: (itemIndex: number) => void;
+  onDecreaseCartItemQuantity: (itemIndex: number) => void;
   onToggleCartItemExtra: (
     itemName: string,
     groupIndex: number,
@@ -336,6 +342,8 @@ function OrderCartItemCard({
   item,
   itemIndex,
   onRemoveCartItem,
+  onIncreaseCartItemQuantity,
+  onDecreaseCartItemQuantity,
   onToggleCartItemExtra,
   formatCurrency,
   getCartItemLineTotal,
@@ -346,6 +354,7 @@ function OrderCartItemCard({
   const optionGroups = getProductExtras(item);
   const selectedExtraIndices = Array.isArray(item.selectedExtraIndices) ? item.selectedExtraIndices : [];
   const lineTotal = getCartItemLineTotal(item);
+  const quantity = Math.max(Number.parseInt(String(item.quantity ?? 1), 10) || 1, 1);
 
   useEffect(() => {
     if (openDropdownGroupIndex === null) {
@@ -583,6 +592,27 @@ function OrderCartItemCard({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-foreground text-sm">{item.name}</p>
+          <div className="mt-2 inline-grid grid-cols-[32px_42px_32px] items-center overflow-hidden rounded-lg border border-border bg-background">
+            <button
+              type="button"
+              onClick={() => onDecreaseCartItemQuantity(itemIndex)}
+              className="h-8 flex items-center justify-center hover:bg-muted transition"
+              aria-label="Aantal verlagen"
+            >
+              <MinusIcon className="h-3.5 w-3.5" />
+            </button>
+            <span className="h-8 flex items-center justify-center border-x border-border text-xs font-bold">
+              {quantity}
+            </span>
+            <button
+              type="button"
+              onClick={() => onIncreaseCartItemQuantity(itemIndex)}
+              className="h-8 flex items-center justify-center hover:bg-muted transition"
+              aria-label="Aantal verhogen"
+            >
+              <PlusIcon className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -625,6 +655,8 @@ const OrderCheckoutForm = ({
   onFieldChange,
   onSubmit,
   onRemoveCartItem,
+  onIncreaseCartItemQuantity,
+  onDecreaseCartItemQuantity,
   onToggleCartItemExtra,
   selectedPickupDate,
   minimumPickupDate,
@@ -1453,6 +1485,8 @@ const OrderCheckoutForm = ({
             item={item}
             itemIndex={index}
             onRemoveCartItem={onRemoveCartItem}
+            onIncreaseCartItemQuantity={onIncreaseCartItemQuantity}
+            onDecreaseCartItemQuantity={onDecreaseCartItemQuantity}
             onToggleCartItemExtra={onToggleCartItemExtra}
             formatCurrency={formatCurrency}
             getCartItemLineTotal={getCartItemLineTotal}

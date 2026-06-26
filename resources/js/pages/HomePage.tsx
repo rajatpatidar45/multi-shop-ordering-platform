@@ -385,6 +385,68 @@ function getCartItemLineTotal(item) {
   return fromCents((unitPriceCents + extrasTotalCents) * quantity);
 }
 
+function normalizeSelectedExtraIndices(item) {
+  const selected = Array.isArray(item?.selectedExtraIndices) ? item.selectedExtraIndices : [];
+
+  return selected
+    .filter(
+      (selection) =>
+        selection &&
+        typeof selection === "object" &&
+        Number.isInteger(selection.groupIndex) &&
+        Number.isInteger(selection.valueIndex) &&
+        selection.valueIndex >= 0,
+    )
+    .map((selection) => ({
+      groupIndex: selection.groupIndex,
+      valueIndex: selection.valueIndex,
+    }))
+    .sort((a, b) => {
+      if (a.groupIndex !== b.groupIndex) {
+        return a.groupIndex - b.groupIndex;
+      }
+
+      return a.valueIndex - b.valueIndex;
+    });
+}
+
+function getCartConfigurationKey(item) {
+  const productKey = getProductSelectionKey(item);
+  const optionsKey = normalizeSelectedExtraIndices(item)
+    .map((selection) => `${selection.groupIndex}:${selection.valueIndex}`)
+    .join(",");
+
+  return `${productKey}|${optionsKey}`;
+}
+
+function mergeMatchingCartItems(items) {
+  const mergedItems = [];
+  const keyToIndex = new Map();
+
+  items.forEach((item) => {
+    const configKey = getCartConfigurationKey(item);
+    const quantity = Math.max(Number.parseInt(String(item?.quantity ?? 1), 10) || 1, 1);
+    const existingIndex = keyToIndex.get(configKey);
+
+    if (existingIndex === undefined) {
+      keyToIndex.set(configKey, mergedItems.length);
+      mergedItems.push({
+        ...item,
+        quantity,
+        selectedExtraIndices: normalizeSelectedExtraIndices(item),
+      });
+      return;
+    }
+
+    mergedItems[existingIndex] = {
+      ...mergedItems[existingIndex],
+      quantity: mergedItems[existingIndex].quantity + quantity,
+    };
+  });
+
+  return mergedItems;
+}
+
 const HomePage = () => {
   const windowShopData = ShopHomeData;
   const shopData = {
@@ -513,6 +575,7 @@ const HomePage = () => {
     };
   }, [categoryTooltip.visible]);
   const [cartItems, setCartItems] = useState([]);
+  const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
   const [orderFormData, setOrderFormData] = useState({
     name: "",
     email: "",
@@ -816,6 +879,15 @@ const HomePage = () => {
     [cartItems],
   );
 
+  const totalCartQuantity = useMemo(
+    () =>
+      cartItems.reduce(
+        (sum, item) => sum + Math.max(Number.parseInt(String(item?.quantity ?? 1), 10) || 1, 1),
+        0,
+      ),
+    [cartItems],
+  );
+
   const categoryItemCounts = useMemo(() => {
     const counts = {};
     cartItems.forEach((item) => {
@@ -835,69 +907,168 @@ const HomePage = () => {
     section?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  const getQuantityForProduct = (items, product) => {
+    const productKey = getProductSelectionKey(product);
+
+    return items.reduce((sum, item) => {
+      const itemKey = getProductSelectionKey(item);
+      if (itemKey !== productKey) {
+        return sum;
+      }
+
+      return sum + Math.max(Number.parseInt(String(item?.quantity ?? 1), 10) || 1, 1);
+    }, 0);
+  };
+
+  const canIncreaseCartItem = (items, item) => {
+    const isRentProduct = getProductType(item) === "rent";
+    const maxStockQuantity = getNumericStockQuantity(item);
+
+    if (!isRentProduct || maxStockQuantity <= 0) {
+      return true;
+    }
+
+    return getQuantityForProduct(items, item) < maxStockQuantity;
+  };
+
+  const showOrderArea = () => {
+    setShowOrderSection(true);
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setIsCartDrawerOpen(true);
+    }
+  };
+
   const openOrderSection = (product) => {
     const isRentProduct = getProductType(product) === "rent";
     const maxStockQuantity = getNumericStockQuantity(product);
-    const productKey = getProductSelectionKey(product);
-    const quantityForProduct = (items) =>
-      items.reduce((sum, item) => {
-        const itemKey = getProductSelectionKey(item);
-        if (itemKey !== productKey) {
-          return sum;
-        }
-
-        return sum + Math.max(Number.parseInt(String(item?.quantity ?? 1), 10) || 1, 1);
-      }, 0);
 
     if (isRentProduct && maxStockQuantity > 0) {
-      const existingQuantity = quantityForProduct(cartItems);
+      const existingQuantity = getQuantityForProduct(cartItems, product);
 
       if (existingQuantity >= maxStockQuantity) {
         showToast(`Max voorraad bereikt (${maxStockQuantity})`, "error");
-        setShowOrderSection(true);
-        // Scroll to order section
-        setTimeout(() => {
-          const orderSection = document.getElementById("order-section");
-          if (orderSection) {
-            orderSection.scrollIntoView({ behavior: "smooth", block: "start" });
-          }
-        }, 0);
+        showOrderArea();
         return;
       }
     }
 
     setCartItems((prev) => {
-      if (isRentProduct && maxStockQuantity > 0 && quantityForProduct(prev) >= maxStockQuantity) {
+      if (isRentProduct && maxStockQuantity > 0 && getQuantityForProduct(prev, product) >= maxStockQuantity) {
         return prev;
       }
 
-      return [...prev, { ...product, quantity: 1, selectedExtraIndices: [], categoryId: activeCategoryId ? String(activeCategoryId) : null }];
+      const itemToAdd = {
+        ...product,
+        quantity: 1,
+        selectedExtraIndices: [],
+        categoryId: activeCategoryId ? String(activeCategoryId) : null,
+      };
+      const next = [...prev, itemToAdd];
+
+      return mergeMatchingCartItems(next);
     });
 
-    setShowOrderSection(true);
-
-    // Scroll to order section
-    setTimeout(() => {
-      const orderSection = document.getElementById("order-section");
-      if (orderSection) {
-        orderSection.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    }, 0);
+    showOrderArea();
   };
+
   const removeCartItem = (name, index) => {
     setCartItems((prev) => {
       const next = prev.filter((_, i) => i !== index);
       if (next.length === 0) {
         setShowOrderSection(false);
+        setIsCartDrawerOpen(false);
       }
       return next;
     });
   };
 
+  const increaseCartItemQuantity = (itemIndex) => {
+    setCartItems((prev) => {
+      const item = prev[itemIndex];
+      if (!item) {
+        return prev;
+      }
+
+      if (!canIncreaseCartItem(prev, item)) {
+        const maxStockQuantity = getNumericStockQuantity(item);
+        showToast(`Max voorraad bereikt (${maxStockQuantity})`, "error");
+        return prev;
+      }
+
+      return prev.map((cartItem, index) =>
+        index === itemIndex
+          ? {
+              ...cartItem,
+              quantity: Math.max(Number.parseInt(String(cartItem?.quantity ?? 1), 10) || 1, 1) + 1,
+            }
+          : cartItem,
+      );
+    });
+  };
+
+  const decreaseCartItemQuantity = (itemIndex) => {
+    setCartItems((prev) => {
+      const next = prev
+        .map((item, index) => {
+          if (index !== itemIndex) {
+            return item;
+          }
+
+          const quantity = Math.max(Number.parseInt(String(item?.quantity ?? 1), 10) || 1, 1);
+          return {
+            ...item,
+            quantity: quantity - 1,
+          };
+        })
+        .filter((item) => Math.max(Number.parseInt(String(item?.quantity ?? 0), 10) || 0, 0) > 0);
+
+      if (next.length === 0) {
+        setShowOrderSection(false);
+        setIsCartDrawerOpen(false);
+      }
+
+      return next;
+    });
+  };
+
+  const decreaseProductQuantity = (product) => {
+    setCartItems((prev) => {
+      const productKey = getProductSelectionKey(product);
+      const matchingIndex = [...prev]
+        .map((item, index) => ({ item, index }))
+        .reverse()
+        .find(({ item }) => getProductSelectionKey(item) === productKey)?.index;
+
+      if (matchingIndex === undefined) {
+        return prev;
+      }
+
+      const next = prev
+        .map((item, index) => {
+          if (index !== matchingIndex) {
+            return item;
+          }
+
+          const quantity = Math.max(Number.parseInt(String(item?.quantity ?? 1), 10) || 1, 1);
+          return {
+            ...item,
+            quantity: quantity - 1,
+          };
+        })
+        .filter((item) => Math.max(Number.parseInt(String(item?.quantity ?? 0), 10) || 0, 0) > 0);
+
+      if (next.length === 0) {
+        setShowOrderSection(false);
+        setIsCartDrawerOpen(false);
+      }
+
+      return next;
+    });
+  };
 
   const toggleCartItemExtra = (name, groupIndex, valueIndex, itemIndex) => {
     setCartItems((prev) =>
-      prev.map((item, index) => {
+      mergeMatchingCartItems(prev.map((item, index) => {
         if (index !== itemIndex || item.name !== name) {
           return item;
         }
@@ -950,7 +1121,7 @@ const HomePage = () => {
           ...item,
           selectedExtraIndices: newSelected,
         };
-      }),
+      })),
     );
   };
 
@@ -1051,6 +1222,34 @@ const HomePage = () => {
       setActiveTab(basketTab.key);
     }
   }, [isStripeReturnFlowActive, isBasketTabActive, orderTabs]);
+
+  const renderOrderCheckoutForm = () => (
+    <OrderCheckoutForm
+      cartItems={cartItems}
+      orderFormData={orderFormData}
+      onFieldChange={updateOrderFormField}
+      onSubmit={handleOrderSubmit}
+      onRemoveCartItem={removeCartItem}
+      onIncreaseCartItemQuantity={increaseCartItemQuantity}
+      onDecreaseCartItemQuantity={decreaseCartItemQuantity}
+      onToggleCartItemExtra={toggleCartItemExtra}
+      selectedPickupDate={selectedPickupDate}
+      minimumPickupDate={minimumPickupDate}
+      minimumRentDate={minimumRentDate}
+      todayDate={todayDate}
+      isPickupDateSelectable={isPickupDateSelectable}
+      isRentDateSelectable={isRentDateSelectable}
+      pickupRangeHint={pickupRangeHint}
+      hasSaleItems={hasSaleItems}
+      hasRentItems={hasRentItems}
+      pickupTimeOptions={PICKUP_TIME_OPTIONS}
+      cartTotal={cartTotal}
+      paymentModes={paymentModes}
+      formatCurrency={formatCurrency}
+      getCartItemLineTotal={getCartItemLineTotal}
+      getProductExtras={getProductExtras}
+    />
+  );
 
   return (
     <main className="bg-background">
@@ -1262,7 +1461,7 @@ const HomePage = () => {
       <section className="pt-10 bg-background tab-content" id="bestel">
         {isBasketTabActive && (
           <div className="container mx-auto px-6">
-            <div className="max-w-7xl mx-auto">
+            <div className="max-w-7xl mx-auto lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6 lg:items-start">
               <div className="relative mb-6 min-h-[220px]">
                 <div
                   className={`transition-opacity duration-300 ease-out ${
@@ -1284,6 +1483,7 @@ const HomePage = () => {
                           key={section.title}
                           section={section}
                           onAddToCart={openOrderSection}
+                          onDecreaseCartItem={decreaseProductQuantity}
                           selectedProducts={cartItems}
                           totalSections={basketSections.length}
                         />
@@ -1314,42 +1514,67 @@ const HomePage = () => {
                   </div>
                 )}
               </div>
-            </div>
-          </div>
-        )}
 
-        {isBasketTabActive && ((showOrderSection && cartItems.length > 0) || isStripeReturnFlowActive) && (
-          <div id="order-section" className="bg-background">
-            <div className="container mx-auto px-6 pb-12">
-              <div className="max-w-md mx-auto">
-                <OrderCheckoutForm
-                  cartItems={cartItems}
-              orderFormData={orderFormData}
-              onFieldChange={updateOrderFormField}
-              onSubmit={handleOrderSubmit}
-                  onRemoveCartItem={removeCartItem}
-                  onToggleCartItemExtra={toggleCartItemExtra}
-              selectedPickupDate={selectedPickupDate}
-              minimumPickupDate={minimumPickupDate}
-              minimumRentDate={minimumRentDate}
-              todayDate={todayDate}
-              isPickupDateSelectable={isPickupDateSelectable}
-              isRentDateSelectable={isRentDateSelectable}
-              pickupRangeHint={pickupRangeHint}
-              hasSaleItems={hasSaleItems}
-              hasRentItems={hasRentItems}
-              pickupTimeOptions={PICKUP_TIME_OPTIONS}
-              cartTotal={cartTotal}
-                  paymentModes={paymentModes}
-                  formatCurrency={formatCurrency}
-                  getCartItemLineTotal={getCartItemLineTotal}
-                  getProductExtras={getProductExtras}
-                />
-              </div>
+              <aside
+                id="order-section"
+                className="hidden lg:block sticky top-6 max-h-[calc(100vh-3rem)] overflow-y-auto rounded-xl border border-border bg-background p-4 shadow-sm"
+              >
+                {cartItems.length > 0 || isStripeReturnFlowActive ? (
+                  renderOrderCheckoutForm()
+                ) : (
+                  <div className="rounded-xl border border-dashed border-border bg-card p-6 text-center">
+                    <p className="text-sm font-semibold text-foreground">Uw winkelwagen is leeg</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Voeg producten toe om uw bestelling te starten.</p>
+                  </div>
+                )}
+              </aside>
             </div>
           </div>
         )}
       </section>
+
+      {isBasketTabActive && totalCartQuantity > 0 ? (
+        <button
+          type="button"
+          onClick={() => {
+            setShowOrderSection(true);
+            setIsCartDrawerOpen(true);
+          }}
+          className="lg:hidden fixed bottom-4 right-4 z-40 flex items-center gap-3 rounded-full bg-primary px-5 py-3 text-sm font-bold shadow-lg"
+          aria-label="Winkelwagen openen"
+        >
+          <span>Winkelwagen</span>
+          <span className="rounded-full bg-white px-2 py-0.5 text-xs text-primary">{totalCartQuantity}</span>
+        </button>
+      ) : null}
+
+      {typeof document !== "undefined" && isCartDrawerOpen
+        ? createPortal(
+            <div className="lg:hidden fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label="Winkelwagen">
+              <button
+                type="button"
+                className="absolute inset-0 bg-black/50"
+                aria-label="Winkelwagen sluiten"
+                onClick={() => setIsCartDrawerOpen(false)}
+              />
+              <div className="absolute inset-x-0 bottom-0 max-h-[88vh] overflow-y-auto rounded-t-2xl bg-background p-4 shadow-2xl">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <p className="text-base font-bold text-foreground">Winkelwagen</p>
+                  <button
+                    type="button"
+                    className="rounded-full border border-border p-2 text-foreground"
+                    onClick={() => setIsCartDrawerOpen(false)}
+                    aria-label="Winkelwagen sluiten"
+                  >
+                    <span className="block h-4 w-4 leading-4 text-center text-lg">x</span>
+                  </button>
+                </div>
+                {cartItems.length > 0 || isStripeReturnFlowActive ? renderOrderCheckoutForm() : null}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
 
       <footer className="py-6 border-t border-border bg-background">
         <div className="container mx-auto px-6">

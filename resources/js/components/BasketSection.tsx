@@ -51,7 +51,13 @@ function isProductDateExpired(product, today) {
   return expiryDate < today;
 }
 
-export default function BasketSection({ section, onAddToCart, selectedProducts = [], totalSections = 0 }) {
+export default function BasketSection({
+  section,
+  onAddToCart,
+  onDecreaseCartItem,
+  selectedProducts = [],
+  totalSections = 0,
+}) {
   const getProductKey = (product) => String(product?.selectionKey ?? product?.selection_key ?? product?.id ?? product?.name ?? "");
   const getItemQuantity = (item) => {
     const rawQuantity = Number.parseInt(String(item?.quantity ?? 1), 10);
@@ -112,6 +118,7 @@ export default function BasketSection({ section, onAddToCart, selectedProducts =
                 <BasketCard
                   product={product}
                   onAddToCart={onAddToCart}
+                  onDecreaseCartItem={onDecreaseCartItem}
                   isSelected={isSelected}
                   selectionNumber={isSelected ? selectionNumber : null}
                   isDateExpired={isDateExpired}
