@@ -103,11 +103,12 @@ class ProductPersistService
         $data['product_type'] = $productType;
 
         if ($productType === Product::TYPE_RENT) {
-            $stockQuantity = (int) ($data['stock_quantity'] ?? $product?->stock_quantity ?? 0);
-            if ($stockQuantity < 1) {
-                throw new RuntimeException('Stock quantity is required for rent products.');
-            }
-            $data['stock_quantity'] = $stockQuantity;
+            $stockQuantity = array_key_exists('stock_quantity', $data)
+                ? $data['stock_quantity']
+                : ($product?->stock_quantity ?? null);
+            $data['stock_quantity'] = $stockQuantity === null || $stockQuantity === ''
+                ? null
+                : (int) $stockQuantity;
         } else {
             $data['stock_quantity'] = null;
         }
@@ -149,7 +150,7 @@ class ProductPersistService
 
                         return [
                             'name' => $name,
-                            'price_impact' => (float) $priceImpact,
+                            'price_impact' => (float) ($priceImpact === '' ? 0 : $priceImpact),
                         ];
                     })
                     ->filter()
