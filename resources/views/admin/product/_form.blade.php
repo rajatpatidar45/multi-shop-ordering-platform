@@ -100,9 +100,9 @@
 
                         <div class="col-sm-12 col-lg-6 col-xl-4">
                             <div class="form-group">
-                                <label for="price" class="form-label">Price</label>
+                                <label for="price" class="form-label">Price (optional)</label>
                                 <input type="number" step="0.01" min="0" class="form-control @error('price') is-invalid @enderror" id="price" name="price"
-                                    value="{{ old('price', $product->price ?? '') }}" placeholder="Enter price">
+                                    value="{{ old('price', $product->price ?? '') }}" placeholder="Defaults to 0.00">
                                 @error('price')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
                         </div>
