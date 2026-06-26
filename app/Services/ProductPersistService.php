@@ -113,6 +113,8 @@ class ProductPersistService
         }
 
         $data['name'] = $this->sanitizeText($data['name'] ?? '');
+        $price = array_key_exists('price', $data) ? $data['price'] : ($product?->price ?? 0);
+        $data['price'] = (float) ($price ?? 0);
         $data['short_description'] = $this->sanitizeText($data['short_description'] ?? null);
         $data['content'] = $this->sanitizeRichText($data['content'] ?? null);
         $data['option_groups'] = $this->sanitizeOptionGroups($data['option_groups'] ?? []);

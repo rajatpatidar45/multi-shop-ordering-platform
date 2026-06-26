@@ -29,7 +29,7 @@ class UpdateProductRequest extends FormRequest
             'shop_id' => $shopIdRule,
             'subcategory_id' => 'required|integer|exists:subcategories,id',
             'name' => 'required|string|max:255',
-            'price' => 'required|numeric|min:0',
+            'price' => 'nullable|numeric|min:0',
             'product_type' => 'required|string|in:sale,rent',
             'stock_quantity' => 'nullable|integer|min:1',
             'short_description' => 'nullable|string',
