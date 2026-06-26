@@ -1122,8 +1122,8 @@ const HomePage = () => {
                       }}
                     >
                       {/* Icon */}
-                      <div className={`flex items-center justify-center ${isFullWidth ? 'w-12 h-12 flex-shrink-0' : 'w-12 h-12'}`}>
-                        {tab.icon && (
+                      {tab.icon && (
+                        <div className={`flex items-center justify-center ${isFullWidth ? 'w-12 h-12 flex-shrink-0' : 'w-12 h-12'}`}>
                           <img 
                             src={tab.icon} 
                             alt={tab.label} 
@@ -1136,8 +1136,8 @@ const HomePage = () => {
                                   : 'invert(45%) sepia(9%) saturate(220%) hue-rotate(175deg) brightness(92%) contrast(86%)'
                             }}
                           />
-                        )}
-                      </div>
+                        </div>
+                      )}
                       {isFullWidth ? (
                         <div className="flex flex-col gap-1">
                           <div className="text-sm font-bold">{tab.label}</div>
@@ -1168,8 +1168,7 @@ const HomePage = () => {
               })}
             </div>
             
-            {/* Tablet & Desktop Original Design (sm and above) */}
-            <div className="hidden sm:flex flex-wrap gap-1 rounded-lg border border-border justify-center items-center mb-6 p-1">
+            <div className="hidden sm:flex flex-wrap gap-3 rounded-lg border border-border justify-center items-center mb-6 p-1">
               {orderTabs.map((tab) => {
                 const count = tab.categoryId ? categoryItemCounts[String(tab.categoryId)] || 0 : 0;
                 return (
@@ -1202,26 +1201,23 @@ const HomePage = () => {
                         color: activeTab === tab.key ? buttonFontColor : undefined
                       }}
                     >
-                      {/* Icon */}
-                      <div className="w-5 h-5 flex items-center justify-center flex-shrink-0">
-                        {tab.icon && (
-                          <img 
-                            src={tab.icon} 
-                            alt={tab.label} 
-                            className="w-full h-full object-contain"
-                            style={{
-                              filter: activeTab === tab.key 
-                                ? hexToFilter(buttonFontColor || '#000000')
-                                : hoveredTabKey === tab.key
-                                  ? 'invert(0%) sepia(0%) saturate(0%) hue-rotate(0deg) brightness(0%) contrast(100%)'
-                                  : 'invert(45%) sepia(9%) saturate(220%) hue-rotate(175deg) brightness(92%) contrast(86%)'
-                            }}
-                          />
-                        )}
-                      </div>
-                      {/* Label */}
+                      {tab.icon && (
+                        <div className="w-5 h-5 flex items-center justify-center flex-shrink-0">
+                            <img 
+                              src={tab.icon} 
+                              alt={tab.label} 
+                              className="w-full h-full object-contain"
+                              style={{
+                                filter: activeTab === tab.key 
+                                  ? hexToFilter(buttonFontColor || '#000000')
+                                  : hoveredTabKey === tab.key
+                                    ? 'invert(0%) sepia(0%) saturate(0%) hue-rotate(0deg) brightness(0%) contrast(100%)'
+                                    : 'invert(45%) sepia(9%) saturate(220%) hue-rotate(175deg) brightness(92%) contrast(86%)'
+                              }}
+                            />
+                        </div>
+                      )}
                       {tab.label}
-                      {/* Badge */}
                       {count > 0 && (
                         <span 
                           className="absolute -top-2 -right-2 text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full"
@@ -1349,7 +1345,7 @@ const HomePage = () => {
             </div>
           </div>
         )}
-      </section>
+      </section> 
 
       <footer className="py-6 border-t border-border bg-background">
         <div className="container mx-auto px-6">
