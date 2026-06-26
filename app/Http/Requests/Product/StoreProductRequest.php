@@ -6,7 +6,6 @@ use App\Models\Product;
 use App\Models\Shop;
 use App\Utils\Constants;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class StoreProductRequest extends FormRequest
@@ -26,22 +25,19 @@ class StoreProductRequest extends FormRequest
             'shop_id' => $shopIdRule,
             'subcategory_id' => 'required|integer|exists:subcategories,id',
             'name' => 'required|string|max:255',
-            'price' => 'required|numeric|min:0',
+            'price' => 'nullable|numeric|min:0',
             'product_type' => 'required|string|in:sale,rent',
             'stock_quantity' => 'nullable|integer|min:1',
             'short_description' => 'nullable|string',
             'content' => 'nullable|string',
             'image' => 'required|image|mimes:jpg,jpeg,png,webp|dimensions:ratio=1/1|max:20480|',
             'pickup_start_date' => [
-                Rule::requiredIf(fn () => strtolower((string) $this->input('product_type', Product::TYPE_SALE)) === Product::TYPE_RENT),
                 'nullable',
                 'date',
             ],
             'pickup_end_date' => [
-                Rule::requiredIf(fn () => strtolower((string) $this->input('product_type', Product::TYPE_SALE)) === Product::TYPE_RENT),
                 'nullable',
                 'date',
-                'after_or_equal:pickup_start_date',
             ],
             'is_active' => 'required|boolean',
             'option_groups' => 'nullable|array',
@@ -68,13 +64,6 @@ class StoreProductRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator) {
-            $productType = strtolower((string) $this->input('product_type', Product::TYPE_SALE));
-            $stockQuantity = $this->input('stock_quantity');
-
-            if ($productType === Product::TYPE_RENT && (int) $stockQuantity < 1) {
-                $validator->errors()->add('stock_quantity', 'Stock quantity is required for rent products.');
-            }
-
             foreach ((array) $this->input('option_groups', []) as $groupIndex => $group) {
                 $hasGroupName = filled($group['name'] ?? null);
                 $hasType = filled($group['type'] ?? null);

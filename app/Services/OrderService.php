@@ -1159,11 +1159,6 @@ class OrderService
             throw new RuntimeException('De huurstart- en einddatum zijn verplicht voor huurproducten.');
         }
 
-        $stockQuantity = (int) ($product->stock_quantity ?? 0);
-        if ($stockQuantity < 1) {
-            throw new RuntimeException("De huurvoorraad is niet geconfigureerd voor product '{$product->name}'.");
-        }
-
         // $bookedQuantity = (int) DB::table('order_items')
         //     ->join('orders', 'orders.id', '=', 'order_items.order_id')
         //     ->where('order_items.product_id', $product->id)

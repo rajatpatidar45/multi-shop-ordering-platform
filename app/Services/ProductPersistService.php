@@ -103,16 +103,19 @@ class ProductPersistService
         $data['product_type'] = $productType;
 
         if ($productType === Product::TYPE_RENT) {
-            $stockQuantity = (int) ($data['stock_quantity'] ?? $product?->stock_quantity ?? 0);
-            if ($stockQuantity < 1) {
-                throw new RuntimeException('Stock quantity is required for rent products.');
-            }
-            $data['stock_quantity'] = $stockQuantity;
+            $stockQuantity = array_key_exists('stock_quantity', $data)
+                ? $data['stock_quantity']
+                : ($product?->stock_quantity ?? null);
+            $data['stock_quantity'] = $stockQuantity === null || $stockQuantity === ''
+                ? null
+                : (int) $stockQuantity;
         } else {
             $data['stock_quantity'] = null;
         }
 
         $data['name'] = $this->sanitizeText($data['name'] ?? '');
+        $price = array_key_exists('price', $data) ? $data['price'] : ($product?->price ?? 0);
+        $data['price'] = (float) ($price ?? 0);
         $data['short_description'] = $this->sanitizeText($data['short_description'] ?? null);
         $data['content'] = $this->sanitizeRichText($data['content'] ?? null);
         $data['option_groups'] = $this->sanitizeOptionGroups($data['option_groups'] ?? []);
@@ -147,7 +150,7 @@ class ProductPersistService
 
                         return [
                             'name' => $name,
-                            'price_impact' => (float) $priceImpact,
+                            'price_impact' => (float) ($priceImpact === '' ? 0 : $priceImpact),
                         ];
                     })
                     ->filter()
