@@ -186,6 +186,16 @@ class Shop extends Model
         return in_array(AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE, $this->paymentModes(), true);
     }
 
+    public function isAddToCartEnabled(): bool
+    {
+        $value = strtolower(trim((string) $this->appSettingValue(
+            AppSettingKeys::SHOP_ADD_TO_CART_ENABLED,
+            AppSettingKeys::DEFAULT_SHOP_ADD_TO_CART_ENABLED ? '1' : '0'
+        )));
+
+        return in_array($value, ['1', 'true', 'yes', 'on'], true);
+    }
+
     public function stripePublishableKey(): ?string
     {
         $value = trim((string) $this->appSettingValue(AppSettingKeys::SHOP_STRIPE_PUBLISHABLE_KEY, ''));

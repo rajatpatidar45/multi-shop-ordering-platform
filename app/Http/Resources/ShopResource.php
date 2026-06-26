@@ -30,6 +30,7 @@ class ShopResource extends JsonResource
             'pickup_lead_days' => $this->pickupLeadDays(),
             'accent_color' => $this->accentColor(),
             'button_font_color' => $this->buttonFontColor(),
+            'is_add_to_cart_enabled' => $this->isAddToCartEnabled() == true ? 1:0,
             'payment_modes' => $paymentModes,
             'default_payment_mode' => $defaultPaymentMode,
             'categories' => CategoryResource::collection($this->whenLoaded('categories')),
