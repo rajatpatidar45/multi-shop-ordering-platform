@@ -74,9 +74,9 @@ class UpdateProductRequest extends FormRequest
             $productType = strtolower((string) $this->input('product_type', Product::TYPE_SALE));
             $stockQuantity = $this->input('stock_quantity');
 
-            if ($productType === Product::TYPE_RENT && (int) $stockQuantity < 1) {
-                $validator->errors()->add('stock_quantity', 'Stock quantity is required for rent products.');
-            }
+            // if ($productType === Product::TYPE_RENT && (int) $stockQuantity < 1) {
+            //     $validator->errors()->add('stock_quantity', 'Stock quantity is required for rent products.');
+            // }
 
             foreach ((array) $this->input('option_groups', []) as $groupIndex => $group) {
                 $hasGroupName = filled($group['name'] ?? null);

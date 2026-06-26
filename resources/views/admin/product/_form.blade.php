@@ -444,8 +444,8 @@
 
                 pickupStartDateInput.disabled = !isRentProduct;
                 pickupEndDateInput.disabled = !isRentProduct;
-                pickupStartDateInput.required = isRentProduct;
-                pickupEndDateInput.required = isRentProduct;
+                // pickupStartDateInput.required = isRentProduct;
+                // pickupEndDateInput.required = isRentProduct;
 
                 if (!isRentProduct) {
                     pickupStartDateInput.value = '';
