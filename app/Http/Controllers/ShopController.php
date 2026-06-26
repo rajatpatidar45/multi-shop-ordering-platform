@@ -72,6 +72,7 @@ class ShopController extends Controller
         $pickupLeadDays = $shop->pickupLeadDays();
         $accentColor = $shop->accentColor();
         $buttonFontColor = $shop->buttonFontColor();
+        $orderButtonText = $shop->orderButtonText();
         $isAddToCartEnabled = $shop->isAddToCartEnabled();
         $defaultAccentColor = AppSettingKeys::DEFAULT_ACCENT_COLOR;
         $defaultButtonFontColor = AppSettingKeys::DEFAULT_BUTTON_FONT_COLOR;
@@ -105,7 +106,7 @@ class ShopController extends Controller
         $seoOgImageUrl = $shop->seoOgImageUrl();
         $productPlaceholderImageUrl = $shop->productPlaceholderImageUrl();
 
-        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor', 'buttonFontColor', 'isAddToCartEnabled', 'defaultAccentColor', 'defaultButtonFontColor', 'shopAccessType', 'shopAccessPassValue', 'hasShopAccessPass', 'shopAccessPassNeedsReset', 'paymentModes', 'stripePublishableKey', 'hasStripeSecretKey', 'stripeSecretKeyMasked', 'stripeBackgroundColor', 'stripeButtonColor', 'stripeDisplayName', 'stripeIconUrl', 'stripeLogoUrl', 'stripePreferLogoOverIcon', 'stripeCheckoutExpiresMinutes', 'hasStripeWebhookSecret', 'stripeWebhookSecretMasked', 'defaultStripeBackgroundColor', 'seoMetaTitle', 'seoMetaDescription', 'seoMetaKeywords', 'seoFaviconUrl', 'seoOgImageUrl', 'productPlaceholderImageUrl'));
+        return view('admin.shop.settings', compact('shop', 'currentShop', 'isContextShop', 'formAction', 'pickupLeadDays', 'accentColor', 'buttonFontColor', 'orderButtonText', 'isAddToCartEnabled', 'defaultAccentColor', 'defaultButtonFontColor', 'shopAccessType', 'shopAccessPassValue', 'hasShopAccessPass', 'shopAccessPassNeedsReset', 'paymentModes', 'stripePublishableKey', 'hasStripeSecretKey', 'stripeSecretKeyMasked', 'stripeBackgroundColor', 'stripeButtonColor', 'stripeDisplayName', 'stripeIconUrl', 'stripeLogoUrl', 'stripePreferLogoOverIcon', 'stripeCheckoutExpiresMinutes', 'hasStripeWebhookSecret', 'stripeWebhookSecretMasked', 'defaultStripeBackgroundColor', 'seoMetaTitle', 'seoMetaDescription', 'seoMetaKeywords', 'seoFaviconUrl', 'seoOgImageUrl', 'productPlaceholderImageUrl'));
     }
 
     public function update(UpdateShopRequest $request, Shop $shop): RedirectResponse
@@ -125,6 +126,7 @@ class ShopController extends Controller
         $pickupLeadDays = (int) ($data['pickup_lead_days'] ?? AppSettingKeys::DEFAULT_PICKUP_LEAD_DAYS);
         $accentColor = strtoupper((string) ($data['accent_color'] ?? AppSettingKeys::DEFAULT_ACCENT_COLOR));
         $buttonFontColor = strtoupper((string) ($data['button_font_color'] ?? AppSettingKeys::DEFAULT_BUTTON_FONT_COLOR));
+        $orderButtonText = trim((string) ($data['order_button_text'] ?? ''));
         $isAddToCartEnabled = filter_var($data['shop_add_to_cart_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $shopAccessType = strtolower((string) ($data['shop_access_type'] ?? AppSettingKeys::DEFAULT_SHOP_ACCESS_TYPE));
         $shopAccessPass = trim((string) ($data['shop_access_pass'] ?? ''));
@@ -191,6 +193,7 @@ class ShopController extends Controller
             $data['pickup_lead_days'],
             $data['accent_color'],
             $data['button_font_color'],
+            $data['order_button_text'],
             $data['shop_add_to_cart_enabled'],
             $data['shop_access_type'],
             $data['shop_access_pass'],
@@ -276,6 +279,23 @@ class ShopController extends Controller
                 'value' => $buttonFontColor,
             ]
         );
+
+        if ($orderButtonText !== '') {
+            AppSetting::query()->updateOrCreate(
+                [
+                    'shop_id' => $shop->id,
+                    'key' => AppSettingKeys::ORDER_BUTTON_TEXT,
+                ],
+                [
+                    'value' => $orderButtonText,
+                ]
+            );
+        } else {
+            AppSetting::query()
+                ->where('shop_id', $shop->id)
+                ->where('key', AppSettingKeys::ORDER_BUTTON_TEXT)
+                ->delete();
+        }
 
         AppSetting::query()->updateOrCreate(
             [

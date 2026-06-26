@@ -71,6 +71,14 @@
                                                                 </div>
                                                             </div>
 
+                                                            <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                <div class="form-group">
+                                                                    <label for="order_button_text" class="form-label">Order Button Text</label>
+                                                                    <input type="text" class="form-control" id="order_button_text" name="order_button_text" value="{{ old('order_button_text', $orderButtonText) }}" placeholder="Enter order button text (for example: Place Order)">
+                                                                    @error('order_button_text')<span class="error">{{ $message }}</span>@enderror
+                                                                </div>
+                                                            </div>
+
                                                             <div class="col-12">
                                                                 <div class="form-group mb-0" id="image">
                                                                     <label for="hero_banner" class="form-label">

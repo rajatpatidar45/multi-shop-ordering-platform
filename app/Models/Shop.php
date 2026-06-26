@@ -110,7 +110,7 @@ class Shop extends Model
         return $value;
     }
 
-        public function buttonFontColor(): string
+    public function buttonFontColor(): string
     {
         $value = strtoupper((string) $this->appSettingValue(
             AppSettingKeys::BUTTON_FONT_COLOR,
@@ -122,6 +122,14 @@ class Shop extends Model
         }
 
         return $value;
+    }
+
+    public function orderButtonText(): string
+    {
+        return trim((string) $this->appSettingValue(
+            AppSettingKeys::ORDER_BUTTON_TEXT,
+            ''
+        ));
     }
 
     public function shopAccessType(): string

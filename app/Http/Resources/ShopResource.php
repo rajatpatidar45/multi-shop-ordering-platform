@@ -27,6 +27,7 @@ class ShopResource extends JsonResource
             'hero_heading' => $this->hero_heading,
             'hero_description' => $this->hero_description,
             'hero_button_text' => $this->hero_button_text,
+            'order_button_text' => $this->orderButtonText(),
             'pickup_lead_days' => $this->pickupLeadDays(),
             'accent_color' => $this->accentColor(),
             'button_font_color' => $this->buttonFontColor(),

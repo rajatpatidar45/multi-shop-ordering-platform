@@ -36,6 +36,7 @@ class UpdateShopBannerSettingsRequest extends FormRequest
             'hero_banner' => 'nullable|image|mimes:jpg,jpeg,png,webp|dimensions:min_width=1200,min_height=675,ratio=16/9|max:20480',
             'hero_heading' => 'required|string|max:255',
             'hero_description' => 'required|string',
+            'order_button_text' => 'nullable|string|max:255',
             'email' => 'nullable|email|max:255',
             'phone' => 'nullable|string|max:30',
             'address' => 'nullable|string|max:1000',

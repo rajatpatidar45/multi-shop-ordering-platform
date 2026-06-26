@@ -7,6 +7,7 @@ class AppSettingKeys
     public const PICKUP_LEAD_DAYS = 'pickup_lead_days';
     public const ACCENT_COLOR = 'accent_color';
     public const BUTTON_FONT_COLOR = 'button_font_color';
+    public const ORDER_BUTTON_TEXT = 'order_button_text';
     public const SHOP_ACCESS_TYPE = 'shop_access_type';
     public const SHOP_ACCESS_PASS_HASH = 'shop_access_pass_hash';
     public const SHOP_PAYMENT_MODE = 'shop_payment_mode';
