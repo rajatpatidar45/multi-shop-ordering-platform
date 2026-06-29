@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { ToastContainer } from 'react-toastify';
 import PageRouter from './pages/PageRouter';
+import { CartProvider } from './context/CartContext';
 import { ShopHomeData } from './helper/Constant';
 import { applyAccentTheme } from './helper/theme';
 
@@ -17,10 +18,10 @@ function App() {
     }, [accentColor, buttonFontColor]);
 
     return (
-        <>
+        <CartProvider>
             <PageRouter />
             <ToastContainer />
-        </>
+        </CartProvider>
     );
 }
 export default App;

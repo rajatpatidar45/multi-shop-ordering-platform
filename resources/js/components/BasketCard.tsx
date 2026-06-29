@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { ChevronDownIcon, CloseIcon, MinusIcon, PlusIcon } from "./icons";
+import { ChevronDownIcon, CloseIcon, PlusIcon } from "./icons";
 import { showToast } from "./Toaster";
 
 export default function BasketCard({
   product,
   onAddToCart,
   onDecreaseCartItem,
+  isAddToCartEnabled = false,
   isSelected,
   selectionNumber,
   isDateExpired = false,
@@ -61,20 +62,29 @@ export default function BasketCard({
   };
 
   const handleDecrease = () => {
-    onDecreaseCartItem && onDecreaseCartItem(product);
+    if (!onDecreaseCartItem || isUnavailable || !isSelected) {
+      return;
+    }
+
+    onDecreaseCartItem(product);
   };
+
+  const selectedCardClass = "border-[#f4b400] bg-[#fffaf1] shadow-[0_10px_28px_rgba(0,0,0,0.06)] ring-1 ring-[#f4b400]/20";
+  const unselectedCardClass = "border-border bg-card hover:border-primary/50 hover:shadow-md";
+  const showStepper = isAddToCartEnabled && isSelected;
 
   return (
     <div
-      className={`relative text-left overflow-hidden md:flex-shrink-0 rounded-xl border bg-card transition-all duration-200 flex flex-col h-full shadow-sm ${isSelected ? "border-primary ring-1 ring-primary/30" : "border-border hover:border-primary/50 hover:shadow-md"
-        }`}
+      className={`relative text-left p-5 overflow-hidden md:flex-shrink-0 rounded-2xl border transition-all duration-200 flex flex-col h-full ${
+        isSelected ? selectedCardClass : unselectedCardClass
+      }`}
     >
       {isSelected && selectionNumber && (
-        <div className="absolute top-3 right-3 bg-primary rounded-full min-w-7 h-7 px-2 flex items-center justify-center z-10 shadow-sm">
-          <span className="text-xs font-bold">{selectionNumber}</span>
+        <div className="absolute top-3 right-3 bg-[#f4b400] text-black rounded-full min-w-7 h-7 px-2 flex items-center justify-center z-10 shadow-sm">
+          <span className="text-xs font-extrabold leading-none">{selectionNumber}</span>
         </div>
       )}
-      <div className="relative bg-muted/20 border-b border-border">
+      <div className={`relative  border-border bg-muted/20`}>
         <button
           type="button"
           onClick={() => setIsImagePreviewOpen(true)}
@@ -84,33 +94,33 @@ export default function BasketCard({
           <img
             src={product.image}
             alt={product.name}
-            className="absolute inset-0 w-full h-full object-contain p-4"
+            className="absolute inset-0 w-full h-full object-contain"
             loading="lazy"
           />
-        </button>
+        </button> 
       </div>
-      <div className="flex flex-1 flex-col p-4">
-        <div className="flex flex-wrap gap-1.5 mb-2 min-h-[24px]">
+      <div className="flex flex-1 flex-col">
+        <div className="flex flex-wrap gap-1.5 mb-2">
           {isRentProduct ? (
-            <span className="inline-flex text-xs font-semibold text-primary bg-primary/10 px-2 py-1 rounded-full">
+            <span className="inline-flex text-xs font-semibold text-[#f4b400] bg-[#f4b400]/10 px-2 py-1 rounded-full">
               Verhuur
             </span>
           ) : null}
           {product.pickupWindow ? (
-            <span className="inline-flex text-xs font-semibold text-primary bg-primary/10 px-2 py-1 rounded-full">
+            <span className="inline-flex text-xs font-semibold text-[#f4b400] bg-[#f4b400]/10 px-2 py-1 rounded-full">
               {product.pickupWindow}
             </span>
           ) : null}
         </div>
-        <h3 className="text-base font-bold text-card-foreground leading-snug min-h-[42px] break-words">{product.name}</h3>
-        <p className="text-xl font-extrabold text-secondary mt-1 mb-2 break-words">vanaf {product.priceLabel}</p>
-        <p className="text-muted-foreground text-sm mb-3 break-words line-clamp-3 min-h-[60px]">{product.description}</p>
+        <h3 className="text-[1.05rem] font-extrabold text-black leading-snug min-h-[42px] break-words">{product.name}</h3>
+        <p className="text-[1.1rem] font-extrabold text-[#0f6f45] mt-1 mb-2 break-words">vanaf {product.priceLabel}</p>
+        <p className="text-muted-foreground text-sm mb-3 break-words line-clamp-4 min-h-[72px]">{product.description}</p>
         {hasContents ? (
           <>
             <button
               type="button"
               onClick={() => setShowContents(!showContents)}
-              className="flex items-center gap-1 text-sm font-semibold text-primary cursor-pointer hover:underline w-fit"
+              className="flex items-center gap-1 text-sm font-semibold text-[#f4b400] cursor-pointer hover:underline w-fit"
             >
               Inhoud
               <ChevronDownIcon className={`w-4 h-4 transition-transform duration-300 ${showContents ? "rotate-180" : ""}`} />
@@ -127,21 +137,26 @@ export default function BasketCard({
             )}
           </>
         ) : null}
-        {product.extraOptions ? <p className="text-xs text-muted-foreground mt-2">{product.extraOptions}</p> : null}
+        {product.extraOptions ? (
+          <p className="text-xs text-muted-foreground mt-2">{product.extraOptions}</p>
+        ) : null}
         <div className="flex-1" />
-        {isSelected ? (
-          <div className="mt-4 grid grid-cols-[44px_1fr_44px] items-center rounded-xl border border-border bg-background overflow-hidden">
+        {showStepper ? (
+          <div className="mt-4 flex w-full items-center gap-2 rounded-2xl border-2 border-[#f4b400] bg-white p-1.5 shadow-sm">
             <button
               type="button"
               onClick={handleDecrease}
-              className="h-11 flex items-center justify-center text-foreground hover:bg-muted transition"
-              aria-label="Aantal verlagen"
+              disabled={isUnavailable}
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#f4b400] text-2xl font-semibold leading-none transition ${
+                isUnavailable ? "bg-gray-100 text-gray-400 cursor-not-allowed" : "bg-white text-black hover:bg-[#fff7df]"
+              }`}
+              aria-label="Verwijderen"
             >
-              <MinusIcon className="w-4 h-4" />
+              -
             </button>
-            <div className="h-11 flex items-center justify-center border-x border-border text-sm font-bold">
+            <span className="min-w-5 flex-1 select-none px-1 text-center text-base font-extrabold tabular-nums text-black">
               {selectionNumber}
-            </div>
+            </span>
             <button
               type="button"
               onClick={() => {
@@ -151,12 +166,12 @@ export default function BasketCard({
                 }
               }}
               disabled={isUnavailable}
-              className={`h-11 flex items-center justify-center transition ${
-                isUnavailable ? "text-muted-foreground bg-muted cursor-not-allowed" : "text-foreground hover:bg-muted"
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#f4b400] text-2xl font-semibold leading-none transition ${
+                isUnavailable ? "bg-gray-100 text-gray-400 cursor-not-allowed" : "bg-[#f4b400] text-black hover:brightness-95"
               }`}
-              aria-label="Aantal verhogen"
+              aria-label="Toevoegen"
             >
-              <PlusIcon className="w-4 h-4" />
+              +
             </button>
           </div>
         ) : (
@@ -165,14 +180,15 @@ export default function BasketCard({
             onClick={() => {
               handleAdd();
               if (!isUnavailable) {
-                showToast("Product toegevoegd aan bestelling");
+                showToast(isSelected ? "Aantal bijgewerkt" : "Product toegevoegd aan bestelling");
               }
             }}
             disabled={isUnavailable}
-            className={`mt-4 w-full flex items-center justify-center gap-1.5 h-11 rounded-xl text-sm font-semibold transition ${isUnavailable
-              ? "bg-gray-300 text-gray-600 cursor-not-allowed"
-              : "bg-primary hover:opacity-90"
-              }`}
+            className={`mt-4 w-full flex items-center justify-center gap-1.5 h-11 rounded-xl text-sm font-semibold transition ${
+              isUnavailable
+                ? "bg-gray-300 text-gray-600 cursor-not-allowed"
+                : "bg-[#f4b400] text-black hover:opacity-95"
+            }`}
           >
             {!isDateExpired ? <PlusIcon className="w-4 h-4" /> : null}
             {isDateExpired ? "Verlopen" : isOutOfStock ? "Niet beschikbaar" : isAtStockLimit ? "Vol" : "Toevoegen"}

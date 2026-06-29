@@ -55,6 +55,7 @@ export default function BasketSection({
   section,
   onAddToCart,
   onDecreaseCartItem,
+  isAddToCartEnabled = false,
   selectedProducts = [],
   totalSections = 0,
 }) {
@@ -119,6 +120,7 @@ export default function BasketSection({
                   product={product}
                   onAddToCart={onAddToCart}
                   onDecreaseCartItem={onDecreaseCartItem}
+                  isAddToCartEnabled={isAddToCartEnabled}
                   isSelected={isSelected}
                   selectionNumber={isSelected ? selectionNumber : null}
                   isDateExpired={isDateExpired}
