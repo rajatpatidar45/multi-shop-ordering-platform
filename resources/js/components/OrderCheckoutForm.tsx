@@ -94,6 +94,7 @@ type OrderCheckoutFormProps = {
   formatCurrency: (amount: number) => string;
   getCartItemLineTotal: (item: CartItem) => number;
   getProductExtras: (item: CartItem) => ProductExtraGroup[];
+  submitButtonText?: string;
 };
 
 const PAYMENT_MODE_NORMAL = "normal";
@@ -343,6 +344,7 @@ const OrderCheckoutForm = ({
   formatCurrency,
   getCartItemLineTotal,
   getProductExtras,
+  submitButtonText,
 }: OrderCheckoutFormProps) => {
   const navigate = useNavigate();
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
@@ -804,7 +806,12 @@ const OrderCheckoutForm = ({
     });
   }, [orderFormData.rentEndDate]);
   const showOrderTotalOnSubmitButton = cartTotal > 0;
-  const submitButtonLabel = selectedPaymentMode === PAYMENT_MODE_STRIPE ? "Verder naar betaling" : "Aanvraag plaatsen";
+  const resolvedSubmitButtonText =
+    typeof submitButtonText === "string" && submitButtonText.trim() !== ""
+      ? submitButtonText.trim()
+      : "Aanvraag plaatsen";
+  const submitButtonLabel =
+    selectedPaymentMode === PAYMENT_MODE_STRIPE ? "Verder naar betaling" : resolvedSubmitButtonText;
 
   const selectedRentStartDate = useMemo(
     () => (orderFormData.rentStartDate ? startOfLocalDay(new Date(orderFormData.rentStartDate)) : null),

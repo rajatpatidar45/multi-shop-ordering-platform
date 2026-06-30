@@ -471,10 +471,6 @@ const HomePage = () => {
   const heroHeading = shopData?.hero_heading;
   const heroDescription = shopData?.hero_description;
   const heroButtonText = shopData?.hero_button_text;
-  const addToCartLabel =
-    typeof shopData?.order_button_text === "string" && shopData.order_button_text.trim() !== ""
-      ? shopData.order_button_text.trim()
-      : "Toevoegen";
   const accentColor = shopData?.accent_color;
   const buttonFontColor = shopData?.button_font_color;
   const isAddToCartEnabled = Number(shopData?.is_add_to_cart_enabled ?? 0) === 1;
@@ -1149,6 +1145,7 @@ const HomePage = () => {
       formatCurrency={formatCurrency}
       getCartItemLineTotal={getCartItemLineTotal}
       getProductExtras={getProductExtras}
+      submitButtonText={shopData?.order_button_text}
     />
   );
 
@@ -1386,7 +1383,6 @@ const HomePage = () => {
                           onAddToCart={openOrderSection}
                           onDecreaseCartItem={decreaseProductQuantity}
                           isAddToCartEnabled={isAddToCartEnabled}
-                          addToCartLabel={addToCartLabel}
                           selectedProducts={cartItems}
                           totalSections={basketSections.length}
                         />

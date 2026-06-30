@@ -201,6 +201,7 @@ export default function CardItem() {
             formatCurrency={formatCurrency}
             getCartItemLineTotal={getCartItemLineTotal}
             getProductExtras={getProductExtras}
+            submitButtonText={shopData?.order_button_text}
           />
         </div>
       </div>
