@@ -181,7 +181,7 @@
                                                         </td>
                                                         <td>
                                                             @if($product->normalizedProductType() === \App\Models\Product::TYPE_RENT)
-                                                                {{ (int) ($product->stock_quantity ?? 0) }}
+                                                                {{ $product->always_available ? 'Always available' : (int) ($product->stock_quantity ?? 0) }}
                                                             @else
                                                             @endif
                                                         </td>

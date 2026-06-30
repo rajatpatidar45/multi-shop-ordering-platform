@@ -82,9 +82,17 @@
                                     </div>
                                     <div class="col-md-6 mb-3">
                                         <div class="product-detail-box">
+                                            <div class="product-detail-label">Always Available</div>
+                                            <div class="product-detail-value">
+                                                {{ $product->normalizedProductType() === \App\Models\Product::TYPE_RENT ? ($product->always_available ? 'Yes' : 'No') : '-' }}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <div class="product-detail-box">
                                             <div class="product-detail-label">Stock Quantity</div>
                                             <div class="product-detail-value">
-                                                {{ $product->normalizedProductType() === \App\Models\Product::TYPE_RENT ? (int) ($product->stock_quantity ?? 0) : '-' }}
+                                                {{ $product->normalizedProductType() === \App\Models\Product::TYPE_RENT ? ($product->always_available ? 'Always available' : (int) ($product->stock_quantity ?? 0)) : '-' }}
                                             </div>
                                         </div>
                                     </div>
@@ -254,5 +262,3 @@
         }
     </style>
 @endsection
-
-

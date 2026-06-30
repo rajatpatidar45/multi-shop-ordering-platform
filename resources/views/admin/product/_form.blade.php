@@ -1,5 +1,6 @@
 @php
     $productType = old('product_type', $product->product_type ?? \App\Models\Product::TYPE_SALE);
+    $alwaysAvailable = (bool) old('always_available', $product->always_available ?? false);
     $stockQuantity = old('stock_quantity', $product->stock_quantity ?? '');
     $editing = isset($product) && $product;
     $optionGroups = old('option_groups');
@@ -115,6 +116,24 @@
                                     <option value="{{ \App\Models\Product::TYPE_RENT }}" {{ $productType === \App\Models\Product::TYPE_RENT ? 'selected' : '' }}>Rent</option>
                                 </select>
                                 @error('product_type')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                            </div>
+                        </div>
+
+                        <div class="col-sm-12 col-lg-6 col-xl-4" id="alwaysAvailableField">
+                            <div class="form-group h-100 d-flex flex-column justify-content-center">
+                                <label class="form-label d-block" for="always_available_checkbox">Always Available</label>
+                                <div class="custom-control custom-switch">
+                                    <input type="hidden" name="always_available" value="0">
+                                    <input
+                                        type="checkbox"
+                                        class="custom-control-input @error('always_available') is-invalid @enderror"
+                                        id="always_available_checkbox"
+                                        name="always_available"
+                                        value="1"
+                                        {{ $alwaysAvailable ? 'checked' : '' }}>
+                                    <label class="custom-control-label" for="always_available_checkbox">No fixed stock quantity</label>
+                                </div>
+                                @error('always_available')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
                         </div>
 
@@ -334,6 +353,8 @@
             const imageInput = document.getElementById('image');
             const imagePreviewGrid = document.getElementById('image-preview-grid');
             const productTypeSelect = document.getElementById('product_type');
+            const alwaysAvailableField = document.getElementById('alwaysAvailableField');
+            const alwaysAvailableCheckbox = document.getElementById('always_available_checkbox');
             const stockQuantityField = document.getElementById('stockQuantityField');
             const stockQuantityInput = document.getElementById('stock_quantity');
             const pickupStartDateField = document.getElementById('pickupStartDateField');
@@ -419,15 +440,18 @@
             }
 
             function toggleStockQuantityField() {
-                if (!productTypeSelect || !stockQuantityField || !stockQuantityInput) {
+                if (!productTypeSelect || !stockQuantityField || !stockQuantityInput || !alwaysAvailableField || !alwaysAvailableCheckbox) {
                     return;
                 }
 
                 const isRentProduct = productTypeSelect.value === '{{ \App\Models\Product::TYPE_RENT }}';
-                stockQuantityField.style.display = isRentProduct ? '' : 'none';
-                stockQuantityInput.disabled = !isRentProduct;
+                const isAlwaysAvailable = alwaysAvailableCheckbox.checked;
 
-                if (!isRentProduct) {
+                alwaysAvailableField.style.display = isRentProduct ? '' : 'none';
+                stockQuantityField.style.display = isRentProduct && !isAlwaysAvailable ? '' : 'none';
+                stockQuantityInput.disabled = !isRentProduct || isAlwaysAvailable;
+
+                if (!isRentProduct || isAlwaysAvailable) {
                     stockQuantityInput.value = '';
                 }
             }
@@ -559,6 +583,10 @@
             if (productTypeSelect) {
                 productTypeSelect.addEventListener('change', toggleStockQuantityField);
                 productTypeSelect.addEventListener('change', togglePickupDateFields);
+            }
+
+            if (alwaysAvailableCheckbox) {
+                alwaysAvailableCheckbox.addEventListener('change', toggleStockQuantityField);
             }
 
             if (addGroupButton) {
