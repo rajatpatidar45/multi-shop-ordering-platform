@@ -94,11 +94,10 @@ function OrderCartItemCard({
       };
     })
     .filter(Boolean);
-  const lineTotal = getCartItemLineTotal(item);
   const basePrice = parsePriceToNumber(
     item?.product?.priceLabel ?? item?.product?.price ?? item?.priceLabel ?? item?.price,
   );
-  const displayPrice = basePrice > 0 ? basePrice : lineTotal;
+  const showBasePrice = basePrice > 0;
 
   useEffect(() => {
     if (openDropdownGroupIndex === null) {
@@ -193,7 +192,9 @@ function OrderCartItemCard({
               )}
             </button>
             <span className="flex-1">{value.name}</span>
-            <span className="font-bold text-secondary">+{formatCurrency(value.price)}</span>
+            {value.price > 0 ? (
+              <span className="font-bold text-secondary">+{formatCurrency(value.price)}</span>
+            ) : null}
           </div>
         );
       })}
@@ -232,7 +233,7 @@ function OrderCartItemCard({
           >
             <span className={selectedValue ? "text-black" : "text-muted-foreground"}>
               {selectedValue
-                ? `${selectedValue.name} (+${formatCurrency(selectedValue.price)})`
+                ? `${selectedValue.name}${selectedValue.price > 0 ? ` (+${formatCurrency(selectedValue.price)})` : ""}`
                 : "Selecteer een optie..."}
             </span>
             <ChevronDownIcon className="h-4 w-4 opacity-50" />
@@ -261,7 +262,8 @@ function OrderCartItemCard({
             <option value="-1">Selecteer een optie...</option>
             {group.values.map((value, valueIndex) => (
               <option key={`${group.id ?? groupIndex}-${value.id ?? valueIndex}`} value={valueIndex}>
-                {value.name} (+{formatCurrency(value.price)})
+                {value.name}
+                {value.price > 0 ? ` (+${formatCurrency(value.price)})` : ""}
               </option>
             ))}
           </select>
@@ -304,7 +306,8 @@ function OrderCartItemCard({
                         isSelected ? "bg-accent text-accent-foreground" : "text-popover-foreground hover:bg-accent "
                       }`}
                     >
-                      {value.name} (+{formatCurrency(value.price)})
+                      {value.name}
+                      {value.price > 0 ? ` (+${formatCurrency(value.price)})` : ""}
                     </button>
                   );
                 })}
@@ -329,7 +332,9 @@ function OrderCartItemCard({
           onChange={() => toggleSelection(groupIndex, selectedValue ? -1 : 0)}
           className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
         />
-        {group.values[0] && <p className="text-xs text-muted-foreground">+{formatCurrency(group.values[0].price)}</p>}
+        {group.values[0] && group.values[0].price > 0 ? (
+          <p className="text-xs text-muted-foreground">+{formatCurrency(group.values[0].price)}</p>
+        ) : null}
       </div>
     );
   };
@@ -342,7 +347,7 @@ function OrderCartItemCard({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="font-bold text-secondary text-sm">{formatCurrency(displayPrice)}</span>
+          {showBasePrice ? <span className="font-bold text-secondary text-sm">{formatCurrency(basePrice)}</span> : null}
           <button
             type="button"
             onClick={() => onRemoveCartItem(item.name, itemIndex)}
@@ -415,10 +420,12 @@ export default function CartSummary({
         ))}
       </div>
 
-      <div className="border-t border-border mt-3 pt-3 flex justify-between">
-        <span className="font-bold text-foreground">Totaal</span>
-        <span className="font-extrabold text-secondary text-lg">{formatCurrency(cartTotal)}</span>
-      </div>
+      {cartTotal > 0 ? (
+        <div className="border-t border-border mt-3 pt-3 flex justify-between">
+          <span className="font-bold text-foreground">Totaal</span>
+          <span className="font-extrabold text-secondary text-lg">{formatCurrency(cartTotal)}</span>
+        </div>
+      ) : null}
     </>
   );
 }

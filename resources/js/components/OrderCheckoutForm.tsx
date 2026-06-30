@@ -803,6 +803,8 @@ const OrderCheckoutForm = ({
       year: "numeric",
     });
   }, [orderFormData.rentEndDate]);
+  const showOrderTotalOnSubmitButton = cartTotal > 0;
+  const submitButtonLabel = selectedPaymentMode === PAYMENT_MODE_STRIPE ? "Verder naar betaling" : "Aanvraag plaatsen";
 
   const selectedRentStartDate = useMemo(
     () => (orderFormData.rentStartDate ? startOfLocalDay(new Date(orderFormData.rentStartDate)) : null),
@@ -1781,9 +1783,9 @@ const OrderCheckoutForm = ({
             ? "Betaling controleren..."
             : isPlacingOrder
             ? "Aanvraag plaatsen..."
-            : `${
-                selectedPaymentMode === PAYMENT_MODE_STRIPE ? "Verder naar betaling" : "Aanvraag plaatsen"
-              } - ${formatCurrency(cartTotal)}`}
+            : showOrderTotalOnSubmitButton
+              ? `${submitButtonLabel} - ${formatCurrency(cartTotal)}`
+              : submitButtonLabel}
         </button>
       </form>
     </div>

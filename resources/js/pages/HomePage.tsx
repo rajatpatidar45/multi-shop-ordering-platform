@@ -471,6 +471,10 @@ const HomePage = () => {
   const heroHeading = shopData?.hero_heading;
   const heroDescription = shopData?.hero_description;
   const heroButtonText = shopData?.hero_button_text;
+  const addToCartLabel =
+    typeof shopData?.order_button_text === "string" && shopData.order_button_text.trim() !== ""
+      ? shopData.order_button_text.trim()
+      : "Toevoegen";
   const accentColor = shopData?.accent_color;
   const buttonFontColor = shopData?.button_font_color;
   const isAddToCartEnabled = Number(shopData?.is_add_to_cart_enabled ?? 0) === 1;
@@ -529,6 +533,7 @@ const HomePage = () => {
   }, [orderTabs]);
 
   const [showOrderSection, setShowOrderSection] = useState(false);
+  const [orderSectionScrollTick, setOrderSectionScrollTick] = useState(0);
   const [categoryTooltip, setCategoryTooltip] = useState<{
     html: string;
     left: number;
@@ -569,6 +574,8 @@ const HomePage = () => {
       visible: true,
     });
   };
+
+  const orderSectionRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!categoryTooltip.visible) {
@@ -857,6 +864,23 @@ const HomePage = () => {
   }, [showOrderSection, cartItems.length]);
 
   useEffect(() => {
+    if (orderSectionScrollTick === 0 || !showOrderSection || cartItems.length === 0) {
+      return;
+    }
+
+    const scrollTarget = orderSectionRef.current ?? document.getElementById("order-section");
+    if (!scrollTarget) {
+      return;
+    }
+
+    const frameId = window.requestAnimationFrame(() => {
+      scrollTarget.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    return () => window.cancelAnimationFrame(frameId);
+  }, [cartItems.length, orderSectionScrollTick, showOrderSection]);
+
+  useEffect(() => {
     if (orderTabs.length === 0) {
       if (activeTab !== "") {
         setActiveTab("");
@@ -954,6 +978,11 @@ const HomePage = () => {
       }
     }
     addToCart(product, activeCategoryId ? String(activeCategoryId) : "");
+
+    if (!isAddToCartEnabled) {
+      setShowOrderSection(true);
+      setOrderSectionScrollTick((prev) => prev + 1);
+    }
   };
 
   const removeCartItem = (name, index) => {
@@ -1351,12 +1380,13 @@ const HomePage = () => {
                       } gap-4`}
                     >
                       {basketSections.map((section) => (
-                      <BasketSection
+                        <BasketSection
                           key={section.title}
                           section={section}
                           onAddToCart={openOrderSection}
                           onDecreaseCartItem={decreaseProductQuantity}
                           isAddToCartEnabled={isAddToCartEnabled}
+                          addToCartLabel={addToCartLabel}
                           selectedProducts={cartItems}
                           totalSections={basketSections.length}
                         />
@@ -1391,6 +1421,7 @@ const HomePage = () => {
             {!isAddToCartEnabled && (
               <div className="mt-6 flex justify-center">
                 <aside
+                  ref={orderSectionRef}
                   id="order-section"
                   className="w-full max-w-2xl rounded-xl bg-background p-4 shadow-sm"
                 >

@@ -2,11 +2,14 @@ import { useEffect, useState } from "react";
 import { ChevronDownIcon, CloseIcon, PlusIcon } from "./icons";
 import { showToast } from "./Toaster";
 
+const DEFAULT_ADD_TO_CART_LABEL = "Toevoegen";
+
 export default function BasketCard({
   product,
   onAddToCart,
   onDecreaseCartItem,
   isAddToCartEnabled = false,
+  addToCartLabel = DEFAULT_ADD_TO_CART_LABEL,
   isSelected,
   selectionNumber,
   isDateExpired = false,
@@ -20,7 +23,12 @@ export default function BasketCard({
   const isAtStockLimit = isRentProduct && stockQuantity > 0 && selectedCount >= stockQuantity;
   const isUnavailable = isOutOfStock || isAtStockLimit || isDateExpired;
   const hasContents = Array.isArray(product.contents) && product.contents.length > 0;
-
+  const basePriceValue = Number(product?.basePrice ?? 0);
+  const resolvedAddToCartLabel =
+    typeof addToCartLabel === "string" && addToCartLabel.trim() !== ""
+      ? addToCartLabel.trim()
+      : DEFAULT_ADD_TO_CART_LABEL;
+  const hasPrice = basePriceValue > 0;
   useEffect(() => {
     if (!isImagePreviewOpen) {
       return undefined;
@@ -112,8 +120,18 @@ export default function BasketCard({
             </span>
           ) : null}
         </div>
-        <h3 className="text-[1.05rem] font-extrabold text-black leading-snug min-h-[42px] break-words">{product.name}</h3>
-        <p className="text-[1.1rem] font-extrabold text-[#0f6f45] mt-1 mb-2 break-words">vanaf {product.priceLabel}</p>
+        <h3
+          className={`text-[1.05rem] font-extrabold text-black leading-snug break-words ${
+            hasPrice ? "min-h-[42px]" : "min-h-[30px]"
+          }`}
+        >
+          {product.name}
+        </h3>
+        {hasPrice ? (
+          <p className="text-[1.1rem] font-extrabold text-[#0f6f45] mt-1 mb-2 break-words">
+            vanaf {product.priceLabel}
+          </p>
+        ) : null}
         <p className="text-muted-foreground text-sm mb-3 break-words line-clamp-4 min-h-[72px]">{product.description}</p>
         {hasContents ? (
           <>
@@ -169,7 +187,7 @@ export default function BasketCard({
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#f4b400] text-2xl font-semibold leading-none transition ${
                 isUnavailable ? "bg-gray-100 text-gray-400 cursor-not-allowed" : "bg-[#f4b400] text-black hover:brightness-95"
               }`}
-              aria-label="Toevoegen"
+              aria-label={resolvedAddToCartLabel}
             >
               +
             </button>
@@ -191,7 +209,7 @@ export default function BasketCard({
             }`}
           >
             {!isDateExpired ? <PlusIcon className="w-4 h-4" /> : null}
-            {isDateExpired ? "Verlopen" : isOutOfStock ? "Niet beschikbaar" : isAtStockLimit ? "Vol" : "Toevoegen"}
+            {isDateExpired ? "Verlopen" : isOutOfStock ? "Niet beschikbaar" : isAtStockLimit ? "Vol" : resolvedAddToCartLabel}
           </button>
         )}
       </div>
