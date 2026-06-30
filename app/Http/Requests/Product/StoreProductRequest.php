@@ -27,6 +27,7 @@ class StoreProductRequest extends FormRequest
             'name' => 'required|string|max:255',
             'price' => 'nullable|numeric|min:0',
             'product_type' => 'required|string|in:sale,rent',
+            'always_available' => 'nullable|boolean',
             'stock_quantity' => 'nullable|integer|min:1',
             'short_description' => 'nullable|string',
             'content' => 'nullable|string',
@@ -59,11 +60,25 @@ class StoreProductRequest extends FormRequest
                 'shop_id' => $routeShop->id,
             ]);
         }
+
+        if (! $this->has('always_available')) {
+            $this->merge([
+                'always_available' => false,
+            ]);
+        }
     }
 
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator) {
+            $productType = strtolower(trim((string) $this->input('product_type', Product::TYPE_SALE)));
+            $isAlwaysAvailable = filter_var($this->input('always_available', false), FILTER_VALIDATE_BOOLEAN);
+            $stockQuantity = $this->input('stock_quantity');
+
+            if ($productType === Product::TYPE_RENT && ! $isAlwaysAvailable && ($stockQuantity === null || $stockQuantity === '')) {
+                $validator->errors()->add('stock_quantity', 'Stock quantity is required unless the product is always available.');
+            }
+
             foreach ((array) $this->input('option_groups', []) as $groupIndex => $group) {
                 $hasGroupName = filled($group['name'] ?? null);
                 $hasType = filled($group['type'] ?? null);

@@ -101,14 +101,20 @@ class ProductPersistService
             $productType = Product::TYPE_SALE;
         }
         $data['product_type'] = $productType;
+        $isAlwaysAvailable = filter_var($data['always_available'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $data['always_available'] = $productType === Product::TYPE_RENT && $isAlwaysAvailable;
 
         if ($productType === Product::TYPE_RENT) {
-            $stockQuantity = array_key_exists('stock_quantity', $data)
-                ? $data['stock_quantity']
-                : ($product?->stock_quantity ?? null);
-            $data['stock_quantity'] = $stockQuantity === null || $stockQuantity === ''
-                ? null
-                : (int) $stockQuantity;
+            if ($isAlwaysAvailable) {
+                $data['stock_quantity'] = null;
+            } else {
+                $stockQuantity = array_key_exists('stock_quantity', $data)
+                    ? $data['stock_quantity']
+                    : ($product?->stock_quantity ?? null);
+                $data['stock_quantity'] = $stockQuantity === null || $stockQuantity === ''
+                    ? null
+                    : (int) $stockQuantity;
+            }
         } else {
             $data['stock_quantity'] = null;
         }

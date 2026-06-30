@@ -20,6 +20,7 @@ class Product extends Model
         'price',
         'product_type',
         'stock_quantity',
+        'always_available',
         'short_description',
         'content',
         'image',
@@ -31,6 +32,7 @@ class Product extends Model
 
     protected $casts = [
         'stock_quantity' => 'integer',
+        'always_available' => 'boolean',
         'is_active' => 'boolean',
     ];
 

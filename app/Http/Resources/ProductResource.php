@@ -16,14 +16,17 @@ class ProductResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $normalizedProductType = in_array(strtolower((string) $this->product_type), [Product::TYPE_SALE, Product::TYPE_RENT], true)
+            ? strtolower((string) $this->product_type)
+            : Product::TYPE_SALE;
+
         return [
             'id' => ApiId::encode($this->id),
             'name' => $this->name,
             'price' => 'EUR ' . $this->price,
             // 'base_price' => (float) $this->price,
-            'product_type' => in_array(strtolower((string) $this->product_type), [Product::TYPE_SALE, Product::TYPE_RENT], true)
-                ? strtolower((string) $this->product_type)
-                : Product::TYPE_SALE,
+            'product_type' => $normalizedProductType,
+            'always_available' => $normalizedProductType === Product::TYPE_RENT && (bool) $this->always_available ? 1 : 0,
             'stock_quantity' => $this->stock_quantity === null ? null : (int) $this->stock_quantity,
             'short_description' => $this->short_description,
             'content' => $this->content,
