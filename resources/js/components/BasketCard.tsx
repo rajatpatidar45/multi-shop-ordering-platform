@@ -70,18 +70,32 @@ export default function BasketCard({
     onDecreaseCartItem(product);
   };
 
-  const selectedCardClass = "border-[#f4b400] bg-[#fffaf1] shadow-[0_10px_28px_rgba(0,0,0,0.06)] ring-1 ring-[#f4b400]/20";
+  const selectedCardClass = "bg-card shadow-[0_10px_28px_rgba(0,0,0,0.06)]";
   const unselectedCardClass = "border-border bg-card hover:border-primary/50 hover:shadow-md";
   const showStepper = isAddToCartEnabled && isSelected;
+  const selectedCardStyle = isSelected
+    ? {
+        borderColor: "var(--color-primary)",
+        backgroundColor: "color-mix(in srgb, var(--color-primary) 8%, white)",
+        boxShadow: "0 10px 28px rgba(0,0,0,0.06), 0 0 0 1px color-mix(in srgb, var(--color-primary) 20%, transparent)",
+      }
+    : undefined;
 
   return (
     <div
       className={`relative text-left p-5 overflow-hidden md:flex-shrink-0 rounded-2xl border transition-all duration-200 flex flex-col h-full ${
         isSelected ? selectedCardClass : unselectedCardClass
       }`}
+      style={selectedCardStyle}
     >
       {isSelected && selectionNumber && (
-        <div className="absolute top-3 right-3 bg-[#f4b400] text-black rounded-full min-w-7 h-7 px-2 flex items-center justify-center z-10 shadow-sm">
+        <div
+          className="absolute top-3 right-3 rounded-full min-w-7 h-7 px-2 flex items-center justify-center z-10 shadow-sm"
+          style={{
+            backgroundColor: "var(--color-primary)",
+            color: "var(--btn-text-color)",
+          }}
+        >
           <span className="text-xs font-extrabold leading-none">{selectionNumber}</span>
         </div>
       )}
@@ -103,12 +117,24 @@ export default function BasketCard({
       <div className="flex flex-1 flex-col">
         <div className="flex flex-wrap gap-1.5 mb-2">
           {isRentProduct ? (
-            <span className="inline-flex text-xs font-semibold text-[#f4b400] bg-[#f4b400]/10 px-2 py-1 rounded-full">
+            <span
+              className="inline-flex text-xs font-semibold px-2 py-1 rounded-full"
+              style={{
+                color: "var(--color-primary)",
+                backgroundColor: "color-mix(in srgb, var(--color-primary) 10%, transparent)",
+              }}
+            >
               Verhuur
             </span>
           ) : null}
           {product.pickupWindow ? (
-            <span className="inline-flex text-xs font-semibold text-[#f4b400] bg-[#f4b400]/10 px-2 py-1 rounded-full">
+            <span
+              className="inline-flex text-xs font-semibold px-2 py-1 rounded-full"
+              style={{
+                color: "var(--color-primary)",
+                backgroundColor: "color-mix(in srgb, var(--color-primary) 10%, transparent)",
+              }}
+            >
               {product.pickupWindow}
             </span>
           ) : null}
@@ -131,7 +157,8 @@ export default function BasketCard({
             <button
               type="button"
               onClick={() => setShowContents(!showContents)}
-              className="flex items-center gap-1 text-sm font-semibold text-[#f4b400] cursor-pointer hover:underline w-fit"
+              className="flex items-center gap-1 text-sm font-semibold cursor-pointer hover:underline w-fit"
+              style={{ color: "var(--color-primary)" }}
             >
               Inhoud
               <ChevronDownIcon className={`w-4 h-4 transition-transform duration-300 ${showContents ? "rotate-180" : ""}`} />
@@ -153,14 +180,24 @@ export default function BasketCard({
         ) : null}
         <div className="flex-1" />
         {showStepper ? (
-          <div className="mt-4 flex w-full items-center gap-2 rounded-2xl border-2 border-[#f4b400] bg-white p-1.5 shadow-sm">
+          <div
+            className="mt-4 flex w-full items-center gap-2 rounded-2xl border-2 bg-white p-1.5 shadow-sm"
+            style={{ borderColor: "var(--color-primary)" }}
+          >
             <button
               type="button"
               onClick={handleDecrease}
               disabled={isUnavailable}
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#f4b400] text-2xl font-semibold leading-none transition ${
-                isUnavailable ? "bg-gray-100 text-gray-400 cursor-not-allowed" : "bg-white text-black hover:bg-[#fff7df]"
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-2xl font-semibold leading-none transition ${
+                isUnavailable ? "bg-gray-100 text-gray-400 cursor-not-allowed" : "bg-white text-black hover:opacity-90"
               }`}
+              style={
+                isUnavailable
+                  ? undefined
+                  : {
+                      borderColor: "var(--color-primary)",
+                    }
+              }
               aria-label="Verwijderen"
             >
               -
@@ -177,9 +214,18 @@ export default function BasketCard({
                 }
               }}
               disabled={isUnavailable}
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#f4b400] text-2xl font-semibold leading-none transition ${
-                isUnavailable ? "bg-gray-100 text-gray-400 cursor-not-allowed" : "bg-[#f4b400] text-black hover:brightness-95"
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-2xl font-semibold leading-none transition ${
+                isUnavailable ? "bg-gray-100 text-gray-400 cursor-not-allowed" : "hover:brightness-95"
               }`}
+              style={
+                isUnavailable
+                  ? undefined
+                  : {
+                      borderColor: "var(--color-primary)",
+                      backgroundColor: "var(--color-primary)",
+                      color: "var(--btn-text-color)",
+                    }
+              }
               aria-label="Toevoegen"
             >
               +
@@ -198,8 +244,16 @@ export default function BasketCard({
             className={`mt-4 w-full flex items-center justify-center gap-1.5 h-11 rounded-xl text-sm font-semibold transition ${
               isUnavailable
                 ? "bg-gray-300 text-gray-600 cursor-not-allowed"
-                : "bg-[#f4b400] text-black hover:opacity-95"
+                : "hover:opacity-95"
             }`}
+            style={
+              isUnavailable
+                ? undefined
+                : {
+                    backgroundColor: "var(--color-primary)",
+                    color: "var(--btn-text-color)",
+                  }
+            }
           >
             {!isDateExpired ? <PlusIcon className="w-4 h-4" /> : null}
             {isDateExpired ? "Verlopen" : isOutOfStock ? "Niet beschikbaar" : isAtStockLimit ? "Vol" : "Toevoegen"}
