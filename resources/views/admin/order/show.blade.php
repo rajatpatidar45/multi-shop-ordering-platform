@@ -5,6 +5,7 @@
         $shopRouteValue = $currentShop ? \App\AdminShopRouteId::encode($currentShop, auth()->user()) : null;
         $backRoute = $currentShop ? route('admin.shop.order.index', $shopRouteValue) : route('order.index');
         $formatCurrency = static fn ($amount) => '€ ' . number_format((float) $amount, 2, ',', '.');
+        $hasPositivePrice = static fn ($amount) => (float) $amount > 0;
         $status = strtolower((string) $order->status);
         $statusTone = match ($status) {
             'pending', 'confirmed', 'ready' => 'warning',
@@ -91,9 +92,11 @@
                             </div>
                         </div>
 
-                        <div class="order-header-right mt-2 mt-lg-0">
-                            <div class="order-grand-total">Total: {{ $formatCurrency($order->total_price) }}</div>
-                        </div>
+                        @if($hasPositivePrice($order->total_price))
+                            <div class="order-header-right mt-2 mt-lg-0">
+                                <div class="order-grand-total">Total: {{ $formatCurrency($order->total_price) }}</div>
+                            </div>
+                        @endif
                     </div>
                 </div>
 
@@ -118,7 +121,9 @@
 
                                 <div class="item-card {{ $loop->last ? 'mb-0' : '' }}">
                                     <h4 class="item-title mb-2">{{ $item->product_name_snapshot }}</h4>
-                                    <div class="item-text-line">Base price: {{ $formatCurrency($basePrice) }}</div>
+                                    @if($hasPositivePrice($basePrice))
+                                        <div class="item-text-line">Base price: {{ $formatCurrency($basePrice) }}</div>
+                                    @endif
                                     <div class="item-text-line">Quantity: {{ $quantity }}</div>
                                     <div class="item-text-line">Type: {{ $item->is_rental ? 'Rent' : 'Sale' }}</div>
                                     @if($item->is_rental)
@@ -137,17 +142,21 @@
                                                 <span class="item-plus">+</span>
                                                 {{ $option->option_value_name_snapshot ?: ($option->text_value ?: ' ') }}
                                             </div>
-                                            <strong class="item-extra-price">{{ $formatCurrency($option->price_impact) }}</strong>
+                                            @if($hasPositivePrice($option->price_impact))
+                                                <strong class="item-extra-price">{{ $formatCurrency($option->price_impact) }}</strong>
+                                            @endif
                                         </div>
                                     @empty
                                         <div class="item-extra-line text-muted">No extras selected</div>
                                     @endforelse
 
-                                    <div class="item-divider"></div>
-                                    <div class="summary-row item-extra-subtotal-row">
-                                        <span>Extras subtotal (per item): {{ $formatCurrency($extrasPerItem) }}</span>
-                                        <strong>{{ $formatCurrency($extrasPerItem) }}</strong>
-                                    </div>
+                                    @if($hasPositivePrice($extrasPerItem))
+                                        <div class="item-divider"></div>
+                                        <div class="summary-row item-extra-subtotal-row">
+                                            <span>Extras subtotal (per item): {{ $formatCurrency($extrasPerItem) }}</span>
+                                            <strong>{{ $formatCurrency($extrasPerItem) }}</strong>
+                                        </div>
+                                    @endif
                                 </div>
                             @empty
                                 <p class="text-muted mb-0">No items found for this order.</p>
@@ -256,39 +265,53 @@
                                         </div>
                                     @endif
 
-                                    <div class="order-summary-row">
-                                        <span>Base price</span>
-                                        <strong>{{ $formatCurrency($basePrice) }}</strong>
-                                    </div>
+                                    @if($hasPositivePrice($basePrice))
+                                        <div class="order-summary-row">
+                                            <span>Base price</span>
+                                            <strong>{{ $formatCurrency($basePrice) }}</strong>
+                                        </div>
+                                    @endif
 
                                     @foreach($item->options as $option)
                                         <div class="order-summary-row order-summary-row-extra">
                                             <span><span class="item-plus">+</span>{{ $option->option_value_name_snapshot ?: ($option->text_value ?: ' ') }}</span>
-                                            <strong>{{ $formatCurrency($option->price_impact) }}</strong>
+                                            @if($hasPositivePrice($option->price_impact))
+                                                <strong>{{ $formatCurrency($option->price_impact) }}</strong>
+                                            @endif
                                         </div>
                                     @endforeach
 
-                                    <div class="order-summary-row order-summary-row-emphasis">
-                                        <span>Extras per item</span>
-                                        <strong>{{ $formatCurrency($extrasPerItem) }}</strong>
-                                    </div>
-
-                                    <div class="order-sep"></div>
-
-                                    <div class="order-summary-calc-box">
-                                        <div class="order-summary-row">
-                                            <span>Base total ({{ $quantity }} x {{ $formatCurrency($basePrice) }})</span>
-                                            <strong>{{ $formatCurrency($baseLineTotal) }}</strong>
-                                        </div>
-                                        <div class="order-summary-row">
-                                            <span>Extras total ({{ $quantity }} x {{ $formatCurrency($extrasPerItem) }})</span>
-                                            <strong>{{ $formatCurrency($extrasLineTotal) }}</strong>
-                                        </div>
+                                    @if($hasPositivePrice($extrasPerItem))
                                         <div class="order-summary-row order-summary-row-emphasis">
-                                            <span>Item total</span>
-                                            <strong>{{ $formatCurrency($itemLineTotal) }}</strong>
+                                            <span>Extras per item</span>
+                                            <strong>{{ $formatCurrency($extrasPerItem) }}</strong>
                                         </div>
-                                    </div>
+                                    @endif
+
+                                    @if($hasPositivePrice($baseLineTotal) || $hasPositivePrice($extrasLineTotal) || $hasPositivePrice($itemLineTotal))
+                                        <div class="order-sep"></div>
+
+                                        <div class="order-summary-calc-box">
+                                            @if($hasPositivePrice($baseLineTotal))
+                                                <div class="order-summary-row">
+                                                    <span>Base total ({{ $quantity }} x {{ $formatCurrency($basePrice) }})</span>
+                                                    <strong>{{ $formatCurrency($baseLineTotal) }}</strong>
+                                                </div>
+                                            @endif
+                                            @if($hasPositivePrice($extrasLineTotal))
+                                                <div class="order-summary-row">
+                                                    <span>Extras total ({{ $quantity }} x {{ $formatCurrency($extrasPerItem) }})</span>
+                                                    <strong>{{ $formatCurrency($extrasLineTotal) }}</strong>
+                                                </div>
+                                            @endif
+                                            @if($hasPositivePrice($itemLineTotal))
+                                                <div class="order-summary-row order-summary-row-emphasis">
+                                                    <span>Item total</span>
+                                                    <strong>{{ $formatCurrency($itemLineTotal) }}</strong>
+                                                </div>
+                                            @endif
+                                        </div>
+                                    @endif
                                 </div>
                             @empty
                                 <p class="text-muted mb-0">No items found for this order.</p>
@@ -309,14 +332,16 @@
 
                             <div class="order-sep"></div>
 
-                            <div class="order-summary-formula">
-                                <span>{{ $itemTotalsFormula ?: $formatCurrency(0) }}</span>
-                            </div>
+                            @if($hasPositivePrice($calculatedGrandTotal))
+                                <div class="order-summary-formula">
+                                    <span>{{ $itemTotalsFormula }}</span>
+                                </div>
 
-                            <div class="order-summary-total">
-                                <span>Total</span>
-                                <strong>{{ $formatCurrency($calculatedGrandTotal) }}</strong>
-                            </div>
+                                <div class="order-summary-total">
+                                    <span>Total</span>
+                                    <strong>{{ $formatCurrency($calculatedGrandTotal) }}</strong>
+                                </div>
+                            @endif
                         </div>
                     </div>
                 </div>

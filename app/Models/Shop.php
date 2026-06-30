@@ -110,7 +110,7 @@ class Shop extends Model
         return $value;
     }
 
-        public function buttonFontColor(): string
+    public function buttonFontColor(): string
     {
         $value = strtoupper((string) $this->appSettingValue(
             AppSettingKeys::BUTTON_FONT_COLOR,
@@ -122,6 +122,14 @@ class Shop extends Model
         }
 
         return $value;
+    }
+
+    public function orderButtonText(): string
+    {
+        return trim((string) $this->appSettingValue(
+            AppSettingKeys::ORDER_BUTTON_TEXT,
+            ''
+        ));
     }
 
     public function shopAccessType(): string
@@ -184,6 +192,16 @@ class Shop extends Model
     public function isStripePaymentEnabled(): bool
     {
         return in_array(AppSettingKeys::SHOP_PAYMENT_MODE_STRIPE, $this->paymentModes(), true);
+    }
+
+    public function isAddToCartEnabled(): bool
+    {
+        $value = strtolower(trim((string) $this->appSettingValue(
+            AppSettingKeys::SHOP_ADD_TO_CART_ENABLED,
+            AppSettingKeys::DEFAULT_SHOP_ADD_TO_CART_ENABLED ? '1' : '0'
+        )));
+
+        return in_array($value, ['1', 'true', 'yes', 'on'], true);
     }
 
     public function stripePublishableKey(): ?string

@@ -7,6 +7,7 @@ class AppSettingKeys
     public const PICKUP_LEAD_DAYS = 'pickup_lead_days';
     public const ACCENT_COLOR = 'accent_color';
     public const BUTTON_FONT_COLOR = 'button_font_color';
+    public const ORDER_BUTTON_TEXT = 'order_button_text';
     public const SHOP_ACCESS_TYPE = 'shop_access_type';
     public const SHOP_ACCESS_PASS_HASH = 'shop_access_pass_hash';
     public const SHOP_PAYMENT_MODE = 'shop_payment_mode';
@@ -26,6 +27,7 @@ class AppSettingKeys
     public const SHOP_SEO_FAVICON_PATH = 'shop_seo_favicon_path';
     public const SHOP_SEO_OG_IMAGE_PATH = 'shop_seo_og_image_path';
     public const SHOP_PRODUCT_PLACEHOLDER_IMAGE_PATH = 'shop_product_placeholder_image_path';
+    public const SHOP_ADD_TO_CART_ENABLED = 'shop_add_to_cart_enabled';
     public const EMAIL_VERIFICATION_DISPOSABLE_MESSAGE = 'email_verification_disposable_message';
     public const EMAIL_VERIFICATION_INVALID_FORMAT_MESSAGE = 'email_verification_invalid_format_message';
     public const EMAIL_VERIFICATION_RISKY_MESSAGE = 'email_verification_risky_message';
@@ -41,6 +43,7 @@ class AppSettingKeys
     public const SHOP_PAYMENT_MODE_BOTH = 'both';
     public const DEFAULT_SHOP_PAYMENT_MODE = self::SHOP_PAYMENT_MODE_NORMAL;
     public const DEFAULT_STRIPE_BACKGROUND_COLOR = '#FFFFFF';
+    public const DEFAULT_SHOP_ADD_TO_CART_ENABLED = true;
     public const DEFAULT_SHOP_STRIPE_PREFER_LOGO_OVER_ICON = true;
     public const DEFAULT_STRIPE_CHECKOUT_EXPIRES_MINUTES = 30;
     public const DEFAULT_EMAIL_VERIFICATION_DISPOSABLE_MESSAGE = 'Temporary or disposable email addresses are not allowed.';

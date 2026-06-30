@@ -71,6 +71,14 @@
                                                                 </div>
                                                             </div>
 
+                                                            <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                <div class="form-group">
+                                                                    <label for="order_button_text" class="form-label">Order Button Text</label>
+                                                                    <input type="text" class="form-control" id="order_button_text" name="order_button_text" value="{{ old('order_button_text', $orderButtonText) }}" placeholder="Enter order button text (for example: Place Order)">
+                                                                    @error('order_button_text')<span class="error">{{ $message }}</span>@enderror
+                                                                </div>
+                                                            </div>
+
                                                             <div class="col-12">
                                                                 <div class="form-group mb-0" id="image">
                                                                     <label for="hero_banner" class="form-label">
@@ -239,6 +247,26 @@
                                                                     </div>
                                                                     <small class="form-text text-muted">This color will be used as the shop primary font color on customer pages. Default: {{ $defaultButtonFontColor }}</small>
                                                                     @error('button_font_color')<span class="error">{{ $message }}</span>@enderror
+                                                                </div>
+                                                            </div>
+                                                            <div class="col-sm-12 col-lg-6 col-md-6">
+                                                                <div class="shop-setting-toggle-card">
+                                                                    <div>
+                                                                        <label for="shop_add_to_cart_enabled" class="form-label mb-1">Add to Cart Functionality</label>
+                                                                        <small class="form-text text-muted mb-0">Enable this to show add buttons, cart, and checkout on the customer shop.</small>
+                                                                    </div>
+                                                                    <input type="hidden" name="shop_add_to_cart_enabled" value="0">
+                                                                    <label class="shop-setting-switch mb-0" for="shop_add_to_cart_enabled">
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            id="shop_add_to_cart_enabled"
+                                                                            name="shop_add_to_cart_enabled"
+                                                                            value="1"
+                                                                            {{ old('shop_add_to_cart_enabled', $isAddToCartEnabled ? '1' : '0') ? 'checked' : '' }}>
+                                                                        <span class="shop-setting-switch__slider"></span>
+                                                                        <span class="sr-only">Enable add to cart functionality</span>
+                                                                    </label>
+                                                                    @error('shop_add_to_cart_enabled')<span class="error d-block w-100">{{ $message }}</span>@enderror
                                                                 </div>
                                                             </div>
                                                             <div class="col-sm-12 col-lg-6 col-md-6">
@@ -730,6 +758,63 @@
         .payment-mode-group .form-check-label {
             margin-bottom: 0;
             line-height: 1.35;
+        }
+
+        .shop-setting-toggle-card {
+            min-height: 116px;
+            border: 1px solid #dbe3ee;
+            border-radius: 10px;
+            background: #ffffff;
+            padding: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .shop-setting-switch {
+            position: relative;
+            display: inline-block;
+            width: 58px;
+            height: 32px;
+            flex-shrink: 0;
+        }
+
+        .shop-setting-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .shop-setting-switch__slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background-color: #cbd5e1;
+            border-radius: 999px;
+            transition: background-color 0.2s ease;
+        }
+
+        .shop-setting-switch__slider::before {
+            content: "";
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            left: 4px;
+            top: 4px;
+            background-color: #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.24);
+            transition: transform 0.2s ease;
+        }
+
+        .shop-setting-switch input:checked + .shop-setting-switch__slider {
+            background-color: #16a34a;
+        }
+
+        .shop-setting-switch input:checked + .shop-setting-switch__slider::before {
+            transform: translateX(26px);
         }
 
         .settings-tabs {
