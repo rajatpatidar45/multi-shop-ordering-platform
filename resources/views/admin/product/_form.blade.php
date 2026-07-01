@@ -119,9 +119,29 @@
                             </div>
                         </div>
 
+
+
+                        <div class="col-sm-12 col-lg-6 col-xl-4" id="pickupStartDateField">
+                            <div class="form-group">
+                                <label for="pickup_start_date" class="form-label">Pickup Start Date</label>
+                                <input type="date" class="form-control @error('pickup_start_date') is-invalid @enderror" id="pickup_start_date" name="pickup_start_date"
+                                    value="{{ old('pickup_start_date', $product->pickup_start_date ?? '') }}">
+                                @error('pickup_start_date')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                            </div>
+                        </div>
+
+                        <div class="col-sm-12 col-lg-6 col-xl-4" id="pickupEndDateField">
+                            <div class="form-group">
+                                <label for="pickup_end_date" class="form-label">Pickup End Date</label>
+                                <input type="date" class="form-control @error('pickup_end_date') is-invalid @enderror" id="pickup_end_date" name="pickup_end_date"
+                                    value="{{ old('pickup_end_date', $product->pickup_end_date ?? '') }}">
+                                @error('pickup_end_date')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                            </div>
+                        </div>
+
                         <div class="col-sm-12 col-lg-6 col-xl-4" id="alwaysAvailableField">
                             <div class="form-group h-100 d-flex flex-column justify-content-center">
-                                <label class="form-label d-block" for="always_available_checkbox">Always Available</label>
+                                <label class="form-label d-block" for="always_available_checkbox">Stock Always Available</label>
                                 <div class="custom-control custom-switch">
                                     <input type="hidden" name="always_available" value="0">
                                     <input
@@ -131,7 +151,7 @@
                                         name="always_available"
                                         value="1"
                                         {{ $alwaysAvailable ? 'checked' : '' }}>
-                                    <label class="custom-control-label" for="always_available_checkbox">No fixed stock quantity</label>
+                                    <label class="custom-control-label" for="always_available_checkbox"></label>
                                 </div>
                                 @error('always_available')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
@@ -150,24 +170,6 @@
                                     value="{{ $stockQuantity }}"
                                     placeholder="Enter stock quantity">
                                 @error('stock_quantity')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
-                            </div>
-                        </div>
-
-                        <div class="col-sm-12 col-lg-6 col-xl-4" id="pickupStartDateField">
-                            <div class="form-group">
-                                <label for="pickup_start_date" class="form-label">Pickup Start Date</label>
-                                <input type="date" class="form-control @error('pickup_start_date') is-invalid @enderror" id="pickup_start_date" name="pickup_start_date"
-                                    value="{{ old('pickup_start_date', $product->pickup_start_date ?? '') }}">
-                                @error('pickup_start_date')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
-                            </div>
-                        </div>
-
-                        <div class="col-sm-12 col-lg-6 col-xl-4" id="pickupEndDateField">
-                            <div class="form-group">
-                                <label for="pickup_end_date" class="form-label">Pickup End Date</label>
-                                <input type="date" class="form-control @error('pickup_end_date') is-invalid @enderror" id="pickup_end_date" name="pickup_end_date"
-                                    value="{{ old('pickup_end_date', $product->pickup_end_date ?? '') }}">
-                                @error('pickup_end_date')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
                         </div>
 
