@@ -8,6 +8,7 @@ import {
 import APIClient from "../api/ApiClient";
 import CartSummary from "./CartSummary";
 import { getSelectedProductOptionSelections } from "../data.js";
+import { useCart } from "../context/CartContext";
 
 type OrderFormData = {
   name: string;
@@ -347,6 +348,7 @@ const OrderCheckoutForm = ({
   submitButtonText,
 }: OrderCheckoutFormProps) => {
   const navigate = useNavigate();
+  const { clearCart } = useCart();
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [calendarPlacement, setCalendarPlacement] = useState<"top" | "bottom">("bottom");
   const [calendarMonth, setCalendarMonth] = useState(() => getMonthStartDate(todayDate));
@@ -1079,6 +1081,7 @@ const OrderCheckoutForm = ({
       }
 
       keepButtonDisabled = true;
+      clearCart();
       const thankYouPath = orderNumber
         ? `/thank-you?order=${encodeURIComponent(orderNumber)}`
         : "/thank-you";

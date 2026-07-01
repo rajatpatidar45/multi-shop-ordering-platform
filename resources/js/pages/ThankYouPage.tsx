@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import APIClient from "../api/ApiClient";
+import { useCart } from "../context/CartContext";
 import { ShopHomeData } from "../helper/Constant";
 import { ArrowLeftIcon } from "../components/icons";
 
@@ -85,6 +86,7 @@ function normalizePaymentStatus(value: string): PaymentUiStatus {
 }
 
 function ThankYouPage() {
+  const { clearCart } = useCart();
   const location = useLocation();
   const state = (location.state as ThankYouLocationState | null) ?? null;
   const stateOrderNumber = typeof state?.orderNumber === "string" ? state.orderNumber.trim() : "";
@@ -252,6 +254,16 @@ function ThankYouPage() {
       paymentVerificationStatus === "cancelled" ||
       paymentVerificationStatus === "expired");
   const isConfirmedPayment = !isStripeReturnFlow || paymentVerificationStatus === "paid";
+
+  useEffect(() => {
+    if (!orderNumber) {
+      return;
+    }
+
+    if (isConfirmedPayment) {
+      clearCart();
+    }
+  }, [clearCart, isConfirmedPayment, orderNumber]);
 
   return (
     <main className="min-h-screen bg-background">

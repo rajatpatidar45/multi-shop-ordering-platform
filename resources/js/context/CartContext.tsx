@@ -20,6 +20,7 @@ interface CartContextType {
   increaseQuantity: (index: number) => void;
   decreaseQuantity: (index: number) => void;
   toggleExtra: (name: string, groupIndex: number, valueIndex: number, itemIndex: number) => void;
+  clearCart: () => void;
   formatCurrency: (amountInEuros: number) => string;
   getCartItemLineTotal: (item: CartItem) => number; // In euros
   getProductExtras: (product: any) => any[];
@@ -247,6 +248,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const clearCart = () => {
+    setCartItems([]);
+  };
+
   const getProductExtras = (product: any) => {
     return getProductExtrasFromGroups(product?.option_groups ?? product?.optionGroups);
   };
@@ -262,6 +267,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         increaseQuantity,
         decreaseQuantity,
         toggleExtra,
+        clearCart,
         formatCurrency,
         getCartItemLineTotal,
         getProductExtras,
