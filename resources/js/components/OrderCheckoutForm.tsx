@@ -8,6 +8,7 @@ import {
 import APIClient from "../api/ApiClient";
 import CartSummary from "./CartSummary";
 import { getSelectedProductOptionSelections } from "../data.js";
+import { API_ENCRYPT_IDS } from "../helper/Constant";
 import { useCart } from "../context/CartContext";
 
 type OrderFormData = {
@@ -319,6 +320,21 @@ function buildCalendarCells(monthDate: Date) {
 
 function getMonthStartDate(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+function resolveApiId(entity: any): string | number | null {
+  if (!entity || typeof entity !== "object") {
+    return null;
+  }
+
+  const rawId = entity.rawId ?? entity.raw_id ?? entity.rawProductId ?? entity.raw_product_id ?? entity.productId ?? entity.product_id;
+  const encodedId = entity.id ?? entity.value_id ?? entity.option_group_id;
+
+  if (API_ENCRYPT_IDS) {
+    return encodedId ?? rawId ?? null;
+  }
+
+  return rawId ?? encodedId ?? null;
 }
 
 const OrderCheckoutForm = ({
@@ -996,13 +1012,13 @@ const OrderCheckoutForm = ({
         const extraGroup = extras[selection.groupIndex];
         const extraValue = extraGroup.values[selection.valueIndex];
         return {
-          option_group_id: extraGroup.id,
-          option_value_id: extraValue.id
+          option_group_id: resolveApiId(extraGroup),
+          option_value_id: resolveApiId(extraValue)
         };
       });
 
       return {
-        product_id: item.id, // Assuming item has an id field
+        product_id: resolveApiId(item),
         quantity: item.quantity,
         options: options
       };

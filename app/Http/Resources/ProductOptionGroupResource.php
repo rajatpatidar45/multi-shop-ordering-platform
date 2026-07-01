@@ -17,6 +17,7 @@ class ProductOptionGroupResource extends JsonResource
     {
         return [
             'id' => ApiId::encode($this->id),
+            'raw_id' => $this->id,
             'name' => $this->name,
             'type' => $this->type,
             'sort_order' => $this->sort_order,

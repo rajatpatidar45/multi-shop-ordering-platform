@@ -29,3 +29,4 @@ export const APP_NAME = import.meta.env.VITE_APP_NAME;
 export const LOCAL_SHOP_ID = parseInt(import.meta.env.VITE_LOCAL_SHOP_ID, 10) || 1;
 
 export const ShopHomeData = (window as any)?.shop_data;
+export const API_ENCRYPT_IDS = Boolean((window as any)?.api_encrypt_ids);

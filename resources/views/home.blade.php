@@ -31,6 +31,7 @@
     <body>
         <script>
             window.shop_data = @json($shop);
+            window.api_encrypt_ids = @json(config('api.encrypt_ids'));
             window.shop_accent_color = @json($accentColor);
             window.shop_button_font_color = @json($buttonFontColor);
             window.turnstile_site_key = @json($turnstileSiteKey ?? '');

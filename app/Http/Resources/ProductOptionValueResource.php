@@ -17,6 +17,7 @@ class ProductOptionValueResource extends JsonResource
     {
         return [
             'id' => ApiId::encode($this->id),
+            'raw_id' => $this->id,
             'name' => $this->name,
             'price' => 'EUR ' . $this->price_impact,
             'sort_order' => $this->sort_order,

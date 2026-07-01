@@ -83,6 +83,7 @@ function getItemSelectedOptionsPrice(item: any): number {
 function normalizeCartItem(item: any): CartItem {
   return {
     ...item,
+    rawProductId: item?.rawProductId ?? item?.raw_product_id ?? item?.productId ?? item?.product_id ?? item?.id,
     quantity: Math.max(Number.parseInt(String(item?.quantity ?? 1), 10) || 1, 1),
     categoryId: item?.categoryId ?? item?.category_id ?? null,
     extraSelections: Array.isArray(item?.extraSelections) ? item.extraSelections : [],
@@ -158,6 +159,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           id: productKey,
           name: product?.name,
           product: product,
+          rawProductId: product?.rawProductId ?? product?.raw_product_id ?? product?.productId ?? product?.product_id ?? product?.id,
           quantity: 1,
           categoryId:
             activeCategoryId || product?.categoryId || product?.category_id || product?.category?.id || null,

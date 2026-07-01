@@ -196,11 +196,13 @@ function getProductExtrasFromGroups(optionGroups) {
   const groups = Array.isArray(optionGroups) ? optionGroups : [];
   return groups.map((group) => ({
     id: group?.id,
+    rawId: group?.raw_id ?? group?.rawId ?? group?.id,
     name: group?.name,
     type: group?.type,
     sortOrder: group?.sort_order,
     values: Array.isArray(group?.values) ? group.values.map((value) => ({
       id: value?.id,
+      rawId: value?.raw_id ?? value?.rawId ?? value?.id,
       name: value?.name,
       price: parsePriceToNumber(value?.price),
       sortOrder: value?.sort_order,
@@ -242,6 +244,7 @@ function mapSubcategoriesToSections(subcategories) {
 
           return {
             id: product?.id,
+            rawProductId: product?.raw_id ?? product?.rawId ?? product?.id,
             selectionKey: buildProductSelectionKey(product, optionGroups, subcategory?.name),
             name: product?.name,
             priceLabel: formatCurrency(basePrice),
