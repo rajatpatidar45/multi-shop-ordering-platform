@@ -123,6 +123,13 @@ function getNumericStockQuantity(product) {
   return Math.max(Math.trunc(rawStock), 0);
 }
 
+function isAlwaysAvailableRentProduct(product) {
+  const isRentProduct = getProductType(product) === "rent";
+  const alwaysAvailable = Boolean(product?.alwaysAvailable ?? product?.always_available);
+
+  return isRentProduct && alwaysAvailable;
+}
+
 function toCents(value) {
   return Math.round(Number(value ?? 0) * 100);
 }
@@ -234,30 +241,31 @@ function mapSubcategoriesToSections(subcategories) {
           const contents = splitProductContent(product?.content);
 
           return {
-             id: product?.id,
-             selectionKey: buildProductSelectionKey(product, optionGroups, subcategory?.name),
-             name: product?.name,
-             priceLabel: formatCurrency(basePrice),
-             basePrice,
-             productType: getProductType(product),
-             stockQuantity:
-               product?.stock_quantity === null || product?.stock_quantity === undefined
-                 ? null
-                 : Number(product.stock_quantity),
-             description: product?.short_description,
-             extraOptions:
-               totalOptions > 0
-                 ? `+ ${totalOptions} extra opties${totalOptions > 1 ? "s" : ""} beschikbaar`
-                 : "",
-             image: product?.image,
-             contents,
-             optionGroups,
-             pickupStartDate: product?.pickup_start_date,
-             pickupEndDate: product?.pickup_end_date,
-             rentStartDate: product?.rent_start_date ?? product?.pickup_start_date,
-             rentEndDate: product?.rent_end_date ?? product?.pickup_end_date,
-             pickupWindow: createPickupWindow(product?.pickup_start_date, product?.pickup_end_date),
-           };
+            id: product?.id,
+            selectionKey: buildProductSelectionKey(product, optionGroups, subcategory?.name),
+            name: product?.name,
+            priceLabel: formatCurrency(basePrice),
+            basePrice,
+            productType: getProductType(product),
+            alwaysAvailable: Boolean(product?.always_available ?? product?.alwaysAvailable),
+            stockQuantity:
+              product?.stock_quantity === null || product?.stock_quantity === undefined
+                ? null
+                : Number(product.stock_quantity),
+            description: product?.short_description,
+            extraOptions:
+              totalOptions > 0
+                ? `+ ${totalOptions} extra opties${totalOptions > 1 ? "s" : ""} beschikbaar`
+                : "",
+            image: product?.image,
+            contents,
+            optionGroups,
+            pickupStartDate: product?.pickup_start_date,
+            pickupEndDate: product?.pickup_end_date,
+            rentStartDate: product?.rent_start_date ?? product?.pickup_start_date,
+            rentEndDate: product?.rent_end_date ?? product?.pickup_end_date,
+            pickupWindow: createPickupWindow(product?.pickup_start_date, product?.pickup_end_date),
+          };
          });
 
       return {
@@ -952,10 +960,15 @@ const HomePage = () => {
 
   const canIncreaseCartItem = (items, item) => {
     const isRentProduct = getProductType(item) === "rent";
+    const isAlwaysAvailable = isAlwaysAvailableRentProduct(item);
     const maxStockQuantity = getNumericStockQuantity(item);
 
-    if (!isRentProduct || maxStockQuantity <= 0) {
+    if (!isRentProduct || isAlwaysAvailable) {
       return true;
+    }
+
+    if (maxStockQuantity <= 0) {
+      return false;
     }
 
     return getQuantityForProduct(items, item) < maxStockQuantity;
@@ -963,9 +976,16 @@ const HomePage = () => {
 
   const openOrderSection = (product) => {
     const isRentProduct = getProductType(product) === "rent";
+    const isAlwaysAvailable = isAlwaysAvailableRentProduct(product);
     const maxStockQuantity = getNumericStockQuantity(product);
 
-    if (isRentProduct && maxStockQuantity > 0) {
+    if (isRentProduct && !isAlwaysAvailable && maxStockQuantity <= 0) {
+      showToast("Niet beschikbaar: geen verhuurvoorraad", "error");
+      navigate("/cart");
+      return;
+    }
+
+    if (isRentProduct && !isAlwaysAvailable && maxStockQuantity > 0) {
       const existingQuantity = getQuantityForProduct(cartItems, product);
       if (existingQuantity >= maxStockQuantity) {
         showToast(`Max voorraad bereikt (${maxStockQuantity})`, "error");

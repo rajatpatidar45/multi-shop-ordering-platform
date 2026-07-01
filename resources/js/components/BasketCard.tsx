@@ -14,10 +14,11 @@ export default function BasketCard({
   const [showContents, setShowContents] = useState(false);
   const [isImagePreviewOpen, setIsImagePreviewOpen] = useState(false);
   const isRentProduct = String(product?.productType ?? product?.product_type ?? "sale").toLowerCase() === "rent";
+  const isAlwaysAvailable = isRentProduct && Boolean(product?.alwaysAvailable ?? product?.always_available);
   const stockQuantity = Number(product?.stockQuantity ?? product?.stock_quantity ?? 0);
   const selectedCount = Number.isFinite(Number(selectionNumber)) ? Number(selectionNumber) : 0;
-  const isOutOfStock = isRentProduct && (!Number.isFinite(stockQuantity) || stockQuantity < 1);
-  const isAtStockLimit = isRentProduct && stockQuantity > 0 && selectedCount >= stockQuantity;
+  const isOutOfStock = isRentProduct && !isAlwaysAvailable && (!Number.isFinite(stockQuantity) || stockQuantity < 1);
+  const isAtStockLimit = isRentProduct && !isAlwaysAvailable && stockQuantity > 0 && selectedCount >= stockQuantity;
   const isUnavailable = isOutOfStock || isAtStockLimit || isDateExpired;
   const hasContents = Array.isArray(product.contents) && product.contents.length > 0;
   const basePriceValue = Number(product?.basePrice ?? 0);
