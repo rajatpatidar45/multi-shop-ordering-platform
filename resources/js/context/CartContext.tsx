@@ -9,13 +9,17 @@ export interface CartItem {
   product: any;
   quantity: number;
   extraSelections: any[];
+  categoryId?: string | number | null;
+  rawProductId?: string | number | null;
+  [key: string]: unknown;
 }
 
 interface CartContextType {
   cartItems: CartItem[];
   cartTotal: number; // In euros
   totalCartQuantity: number;
-  addToCart: (product: any, activeCategoryId: string) => void;
+  addToCart: (product: any, activeCategoryId: string, extraSelections?: any[]) => void;
+  updateCartItemConfiguration: (index: number, extraSelections?: any[]) => void;
   removeFromCart: (name: string, index: number) => void;
   increaseQuantity: (index: number) => void;
   decreaseQuantity: (index: number) => void;
@@ -80,32 +84,78 @@ function getItemSelectedOptionsPrice(item: any): number {
   }, 0);
 }
 
+function normalizeExtraSelections(extraSelections: any[], optionGroups: any[]) {
+  return optionGroups.map((group, groupIndex) => {
+    const rawSelection = Array.isArray(extraSelections) ? extraSelections[groupIndex] : null;
+    const selectedValues = Array.isArray(rawSelection?.selectedValues)
+      ? rawSelection.selectedValues
+          .filter((valueIndex) => Number.isInteger(valueIndex) && valueIndex >= 0)
+          .sort((a, b) => a - b)
+      : [];
+
+    return {
+      ...group,
+      selectedValues,
+    };
+  });
+}
+
+function getCartItemConfigurationKey(item: any): string {
+  const productSource = item?.product && typeof item.product === "object" ? item.product : item;
+  const productKey = String(
+    productSource?.selectionKey ??
+      productSource?.selection_key ??
+      item?.rawProductId ??
+      item?.raw_product_id ??
+      productSource?.id ??
+      productSource?.name ??
+      item?.id ??
+      item?.name ??
+      "",
+  );
+  const optionGroups = getItemOptionGroups(item);
+  const extraSelections = normalizeExtraSelections(item?.extraSelections ?? [], optionGroups);
+  const selectionKey = extraSelections
+    .map((selection, groupIndex) => `${groupIndex}:${selection.selectedValues.join(",")}`)
+    .join("|");
+
+  return `${productKey}::${selectionKey}`;
+}
+
 function normalizeCartItem(item: any): CartItem {
+  const optionGroups = getItemOptionGroups(item);
+
   return {
     ...item,
     rawProductId: item?.rawProductId ?? item?.raw_product_id ?? item?.productId ?? item?.product_id ?? item?.id,
     quantity: Math.max(Number.parseInt(String(item?.quantity ?? 1), 10) || 1, 1),
     categoryId: item?.categoryId ?? item?.category_id ?? null,
-    extraSelections: Array.isArray(item?.extraSelections) ? item.extraSelections : [],
+    extraSelections: normalizeExtraSelections(item?.extraSelections ?? [], optionGroups),
   };
 }
 
-function expandStoredCartItems(items: any[]): CartItem[] {
-  const expandedItems: CartItem[] = [];
+function mergeCartItems(items: any[]): CartItem[] {
+  const mergedItems: CartItem[] = [];
+  const keyToIndex = new Map<string, number>();
 
   items.forEach((item) => {
     const normalizedItem = normalizeCartItem(item);
-    const quantity = Math.max(Number.parseInt(String(normalizedItem.quantity ?? 1), 10) || 1, 1);
+    const itemKey = getCartItemConfigurationKey(normalizedItem);
+    const existingIndex = keyToIndex.get(itemKey);
 
-    for (let index = 0; index < quantity; index += 1) {
-      expandedItems.push({
-        ...normalizedItem,
-        quantity: 1,
-      });
+    if (existingIndex === undefined) {
+      keyToIndex.set(itemKey, mergedItems.length);
+      mergedItems.push(normalizedItem);
+      return;
     }
+
+    mergedItems[existingIndex] = {
+      ...mergedItems[existingIndex],
+      quantity: mergedItems[existingIndex].quantity + normalizedItem.quantity,
+    };
   });
 
-  return expandedItems;
+  return mergedItems;
 }
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
@@ -114,7 +164,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     try {
       const stored = localStorage.getItem(CART_STORAGE_KEY);
       const parsed = stored ? JSON.parse(stored) : [];
-      return Array.isArray(parsed) ? expandStoredCartItems(parsed) : [];
+      return Array.isArray(parsed) ? mergeCartItems(parsed) : [];
     } catch {
       return [];
     }
@@ -144,28 +194,44 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     return cartItems.reduce((sum, item) => sum + (item?.quantity ?? 0), 0);
   }, [cartItems]);
 
-  const addToCart = (product: any, activeCategoryId: string) => {
+  const addToCart = (product: any, activeCategoryId: string, configuredExtraSelections?: any[]) => {
     setCartItems((prevItems) => {
       const productKey = String(product?.selectionKey ?? product?.selection_key ?? product?.id ?? product?.name);
       const extraGroups = getProductExtrasFromGroups(product?.option_groups ?? product?.optionGroups);
-      const extraSelections = extraGroups.map((group) => ({
-        ...group,
-        selectedValues: [],
-      }));
+      const extraSelections = normalizeExtraSelections(configuredExtraSelections ?? [], extraGroups);
+      const nextItem = {
+        id: productKey,
+        name: product?.name,
+        product: product,
+        rawProductId: product?.rawProductId ?? product?.raw_product_id ?? product?.productId ?? product?.product_id ?? product?.id,
+        quantity: 1,
+        categoryId:
+          activeCategoryId || product?.categoryId || product?.category_id || product?.category?.id || null,
+        extraSelections,
+      };
 
-      return [
-        ...prevItems,
-        {
-          id: productKey,
-          name: product?.name,
-          product: product,
-          rawProductId: product?.rawProductId ?? product?.raw_product_id ?? product?.productId ?? product?.product_id ?? product?.id,
-          quantity: 1,
-          categoryId:
-            activeCategoryId || product?.categoryId || product?.category_id || product?.category?.id || null,
-          extraSelections,
-        },
-      ];
+      return mergeCartItems([...prevItems, nextItem]);
+    });
+  };
+
+  const updateCartItemConfiguration = (index: number, configuredExtraSelections?: any[]) => {
+    setCartItems((prevItems) => {
+      const newItems = [...prevItems];
+      const currentItem = newItems[index];
+      if (!currentItem) {
+        return prevItems;
+      }
+
+      const extraGroups = getProductExtrasFromGroups(
+        currentItem?.product?.option_groups ?? currentItem?.product?.optionGroups,
+      );
+
+      newItems[index] = {
+        ...currentItem,
+        extraSelections: normalizeExtraSelections(configuredExtraSelections ?? [], extraGroups),
+      };
+
+      return mergeCartItems(newItems);
     });
   };
 
@@ -246,7 +312,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         extraSelections: newExtraSelections,
       };
 
-      return newItems;
+      return mergeCartItems(newItems);
     });
   };
 
@@ -265,6 +331,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         cartTotal,
         totalCartQuantity,
         addToCart,
+        updateCartItemConfiguration,
         removeFromCart,
         increaseQuantity,
         decreaseQuantity,

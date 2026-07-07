@@ -41,6 +41,26 @@ function getProductType(product) {
   return rawType === "rent" ? "rent" : "sale";
 }
 
+function getProductSelectionKey(product) {
+  return String(product?.selectionKey ?? product?.selection_key ?? product?.id ?? product?.name ?? "");
+}
+
+function getNumericStockQuantity(product) {
+  const rawStock = Number(product?.stockQuantity ?? product?.stock_quantity ?? 0);
+  if (!Number.isFinite(rawStock)) {
+    return 0;
+  }
+
+  return Math.max(Math.trunc(rawStock), 0);
+}
+
+function isAlwaysAvailableRentProduct(product) {
+  const isRentProduct = getProductType(product) === "rent";
+  const alwaysAvailable = Boolean(product?.alwaysAvailable ?? product?.always_available);
+
+  return isRentProduct && alwaysAvailable;
+}
+
 function normalizePickupWindow(startDateStr, endDateStr) {
   const startDate = parseYmd(startDateStr);
   const endDate = parseYmd(endDateStr);
@@ -113,7 +133,40 @@ export default function CardItem() {
     removeFromCart(_name, index);
   };
 
+  const getQuantityForProduct = (items, product) => {
+    const productKey = getProductSelectionKey(product);
+
+    return items.reduce((sum, item) => {
+      const itemKey = getProductSelectionKey(item.product ?? item);
+      if (itemKey !== productKey) {
+        return sum;
+      }
+
+      return sum + Math.max(Number.parseInt(String(item?.quantity ?? 1), 10) || 1, 1);
+    }, 0);
+  };
+
+  const canIncreaseCartItem = (items, item) => {
+    const product = item?.product ?? item;
+    const isRentProduct = getProductType(product) === "rent";
+    const isAlwaysAvailable = isAlwaysAvailableRentProduct(product);
+    const maxStockQuantity = getNumericStockQuantity(product);
+
+    if (!isRentProduct || isAlwaysAvailable) {
+      return true;
+    }
+
+    if (maxStockQuantity <= 0) {
+      return false;
+    }
+
+    return getQuantityForProduct(items, product) < maxStockQuantity;
+  };
+
   const increaseCartItemQuantity = (index) => {
+    if (!canIncreaseCartItem(cartItems, cartItems[index])) {
+      return;
+    }
     increaseQuantity(index);
   };
 

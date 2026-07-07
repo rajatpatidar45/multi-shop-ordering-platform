@@ -962,9 +962,10 @@ const HomePage = () => {
   };
 
   const canIncreaseCartItem = (items, item) => {
-    const isRentProduct = getProductType(item) === "rent";
-    const isAlwaysAvailable = isAlwaysAvailableRentProduct(item);
-    const maxStockQuantity = getNumericStockQuantity(item);
+    const product = item?.product ?? item;
+    const isRentProduct = getProductType(product) === "rent";
+    const isAlwaysAvailable = isAlwaysAvailableRentProduct(product);
+    const maxStockQuantity = getNumericStockQuantity(product);
 
     if (!isRentProduct || isAlwaysAvailable) {
       return true;
@@ -977,7 +978,7 @@ const HomePage = () => {
     return getQuantityForProduct(items, item) < maxStockQuantity;
   };
 
-  const openOrderSection = (product) => {
+  const addConfiguredProductToCart = (product, extraSelections = []) => {
     const isRentProduct = getProductType(product) === "rent";
     const isAlwaysAvailable = isAlwaysAvailableRentProduct(product);
     const maxStockQuantity = getNumericStockQuantity(product);
@@ -996,12 +997,35 @@ const HomePage = () => {
         return;
       }
     }
-    addToCart(product, activeCategoryId ? String(activeCategoryId) : "");
+    addToCart(product, activeCategoryId ? String(activeCategoryId) : "", extraSelections);
 
     if (!isAddToCartEnabled) {
       setShowOrderSection(true);
       setOrderSectionScrollTick((prev) => prev + 1);
     }
+  };
+
+  const openOrderSection = (product) => {
+    if (isAddToCartEnabled && Array.isArray(product?.optionGroups) && product.optionGroups.length > 0) {
+      const existingCartMatch = [...cartItems]
+        .map((item, index) => ({ item, index }))
+        .reverse()
+        .find(({ item }) => getProductSelectionKey(item) === getProductSelectionKey(product));
+
+      navigate("/product-config", {
+        state: {
+          product,
+          activeCategoryId: activeCategoryId ? String(activeCategoryId) : "",
+          cartItemIndex: existingCartMatch?.index ?? null,
+          initialSelections: Array.isArray(existingCartMatch?.item?.extraSelections)
+            ? existingCartMatch.item.extraSelections
+            : [],
+        },
+      });
+      return;
+    }
+
+    addConfiguredProductToCart(product);
   };
 
   const removeCartItem = (name, index) => {
@@ -1015,7 +1039,7 @@ const HomePage = () => {
     }
 
     if (!canIncreaseCartItem(cartItems, item)) {
-      const maxStockQuantity = getNumericStockQuantity(item);
+      const maxStockQuantity = getNumericStockQuantity(item?.product ?? item);
       showToast(`Max voorraad bereikt (${maxStockQuantity})`, "error");
       return;
     }

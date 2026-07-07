@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { ChevronDownIcon, ShoppingBagIcon, TrashIcon } from "./icons";
 import { getSelectedProductOptionSelections, parsePriceToNumber } from "../data.js";
 
@@ -73,31 +74,19 @@ function OrderCartItemCard({
   getCartItemLineTotal,
   getProductExtras,
 }: OrderCartItemCardProps) {
+  const navigate = useNavigate();
   const [openDropdownGroupIndex, setOpenDropdownGroupIndex] = useState<number | null>(null);
   const dropdownContainerRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const optionGroups = getProductExtras(item);
   const selectedOptionSelections = getSelectedProductOptionSelections(item);
-  const selectedOptionRows = selectedOptionSelections
-    .map((selection) => {
-      const group = optionGroups[selection.groupIndex];
-      const value = group?.values?.[selection.valueIndex];
-
-      if (!group || !value) {
-        return null;
-      }
-
-      return {
-        groupName: group.name,
-        id: `${group.id ?? selection.groupIndex}-${value.id ?? selection.valueIndex}`,
-        name: value.name,
-        price: value.price,
-      };
-    })
-    .filter(Boolean);
+  const itemProduct = item?.product as Record<string, unknown> | undefined;
+  const itemData = item as Record<string, unknown>;
   const basePrice = parsePriceToNumber(
-    item?.product?.priceLabel ?? item?.product?.price ?? item?.priceLabel ?? item?.price,
+    itemProduct?.priceLabel ?? itemProduct?.price ?? itemData?.priceLabel ?? itemData?.price,
   );
   const showBasePrice = basePrice > 0;
+  const lineTotal = getCartItemLineTotal(item);
+  const showLineTotal = lineTotal > 0;
 
   useEffect(() => {
     if (openDropdownGroupIndex === null) {
@@ -344,6 +333,23 @@ function OrderCartItemCard({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-foreground text-sm">{item.name}</p>
+          <button
+            type="button"
+            onClick={() =>
+              navigate("/product-config", {
+                state: {
+                  product: item?.product ?? item,
+                  activeCategoryId: String(item?.categoryId ?? ""),
+                  cartItemIndex: itemIndex,
+                  initialSelections: Array.isArray(item?.extraSelections) ? item.extraSelections : [],
+                },
+              })
+            }
+            className="mt-1 text-xs font-semibold transition hover:opacity-80"
+            style={{ color: "var(--color-primary)" }}
+          >
+            Bekijk productinfo
+          </button>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -375,6 +381,30 @@ function OrderCartItemCard({
           })}
         </div>
       )}
+      <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
+        <div className="inline-flex items-center rounded-xl border border-border bg-background p-1">
+          <button
+            type="button"
+            onClick={() => onDecreaseCartItemQuantity(itemIndex)}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-base font-bold text-foreground transition hover:bg-muted/60"
+            aria-label="Aantal verlagen"
+          >
+            -
+          </button>
+          <span className="min-w-10 px-2 text-center text-sm font-extrabold text-foreground">
+            {item.quantity}
+          </span>
+          <button
+            type="button"
+            onClick={() => onIncreaseCartItemQuantity(itemIndex)}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-base font-bold text-foreground transition hover:bg-muted/60"
+            aria-label="Aantal verhogen"
+          >
+            +
+          </button>
+        </div>
+        {showLineTotal ? <p className="text-sm font-extrabold text-foreground">{formatCurrency(lineTotal)}</p> : null}
+      </div>
     </div>
   );
 }

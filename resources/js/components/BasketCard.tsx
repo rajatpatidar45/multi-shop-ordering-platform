@@ -23,6 +23,7 @@ export default function BasketCard({
   const hasContents = Array.isArray(product.contents) && product.contents.length > 0;
   const basePriceValue = Number(product?.basePrice ?? 0);
   const hasPrice = basePriceValue > 0;
+  const hasConfigurableOptions = Array.isArray(product?.optionGroups) && product.optionGroups.length > 0;
   useEffect(() => {
     if (!isImagePreviewOpen) {
       return undefined;
@@ -73,7 +74,7 @@ export default function BasketCard({
 
   const selectedCardClass = "bg-card shadow-[0_10px_28px_rgba(0,0,0,0.06)]";
   const unselectedCardClass = "border-border bg-card hover:border-primary/50 hover:shadow-md";
-  const showStepper = isAddToCartEnabled && isSelected;
+  const showStepper = isAddToCartEnabled && isSelected && !hasConfigurableOptions;
   const selectedCardStyle = isSelected
     ? {
         borderColor: "var(--color-primary)",
@@ -257,7 +258,15 @@ export default function BasketCard({
             }
           >
             {!isDateExpired ? <PlusIcon className="w-4 h-4" /> : null}
-            {isDateExpired ? "Verlopen" : isOutOfStock ? "Niet beschikbaar" : isAtStockLimit ? "Vol" : "Toevoegen"}
+            {isDateExpired
+              ? "Verlopen"
+              : isOutOfStock
+                ? "Niet beschikbaar"
+                : isAtStockLimit
+                  ? "Vol"
+                  : hasConfigurableOptions
+                    ? "Kies opties"
+                    : "Toevoegen"}
           </button>
         )}
       </div>
