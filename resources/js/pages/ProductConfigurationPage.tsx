@@ -19,23 +19,63 @@ function normalizeSelections(optionGroups, initialSelections) {
   });
 }
 
+function decodeHtmlEntities(str) {
+  if (typeof str !== "string") return str;
+  try {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(str, "text/html");
+    return doc.documentElement.textContent ?? str;
+  } catch (e) {
+    return str;
+  }
+}
+function splitSpecContent(content) {
+  if (Array.isArray(content)) {
+    content = content.map((c) => String(c).trim()).filter(Boolean).join("\n");
+  }
+  if (typeof content !== "string") return [];
+  const trimmed = content.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith("<") && /<li/i.test(trimmed)) {
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(trimmed, "text/html");
+      const items = Array.from(doc.querySelectorAll("li")).map((li) => li.textContent?.trim() ?? "").filter(Boolean);
+      if (items.length) return items.map(decodeHtmlEntities);
+    } catch (e) {
+    }
+  }
+  if (/<br|<p/i.test(trimmed)) {
+    const stripped = trimmed
+      .replace(/<\/p>/gi, "\n")
+      .replace(/<br\s*\/?/gi, "\n")
+      .replace(/<[^>]+>/g, "");
+    return stripped.split(/\r?\n/).map((s) => decodeHtmlEntities(s.trim())).filter(Boolean);
+  }
+  if (trimmed.includes("\n")) return trimmed.split(/\r?\n/).map((s) => decodeHtmlEntities(s.trim())).filter(Boolean);
+  const commaCount = (trimmed.match(/,/g) || []).length;
+  if (commaCount > 0) return trimmed.split(/,\s*/).map((s) => decodeHtmlEntities(s.trim())).filter(Boolean);
+  if (trimmed.includes(";") || trimmed.includes("•")) return trimmed.split(/[;•]+/).map((s) => decodeHtmlEntities(s.trim())).filter(Boolean);
+  return [decodeHtmlEntities(trimmed)];
+}
 function getProductSpecs(product) {
   const specs = [];
-
   if (product?.productType === "rent") {
-    specs.push({ label: "Type", value: "Verhuurproduct" });
   }
-
   if (product?.pickupWindow) {
-    specs.push({ label: "Beschikbaar", value: product.pickupWindow });
   }
-
-  if (Array.isArray(product?.contents)) {
-    product.contents.slice(0, 5).forEach((item, index) => {
-      specs.push({ label: index === 0 ? "Specificaties" : " ", value: item });
-    });
+  const items = splitSpecContent(product?.contents);
+  let finalItems = items;
+  if (finalItems.length === 1) {
+    const s = finalItems[0];
+    const byNumber = s.split(/(?=\b\d+[xX]?\s)|(?=\b\d+\.)/).map((p) => p.trim()).filter(Boolean);
+    if (byNumber.length > 1) {
+      finalItems = byNumber;
+    }
   }
-
+  if (finalItems.length > 0) {
+    specs.push({ label: "Specificaties", value: finalItems.slice(0, 20) });
+  }
   return specs;
 }
 
@@ -78,6 +118,7 @@ export default function ProductConfigurationPage() {
   );
 
   const specs = useMemo(() => getProductSpecs(product), [product]);
+  const specsGridColsClass = specs.length === 1 ? "sm:grid-cols-1" : "sm:grid-cols-2";
   const basePrice = Number(product?.basePrice ?? 0);
   const showBasePrice = basePrice > 0;
   const totalPerUnit = basePrice + extrasTotal;
@@ -203,6 +244,44 @@ export default function ProductConfigurationPage() {
       </div>
     );
   };
+  const renderSpecValue = (value) => {
+    if (Array.isArray(value)) {
+      const flat = value.flatMap((v) => splitSpecContent(v));
+      return (
+        <ul className="space-y-2 mt-1">
+          {flat.map((v, i) => (
+            <li key={i} className="flex gap-2 items-start">
+              <span className="w-1.5 h-1.5 mt-[6px] rounded-full bg-primary shrink-0"></span>
+              <span>{v}</span>
+            </li>
+          ))}
+        </ul>
+      );
+    }
+
+    if (typeof value === "string" && /<li|<ul/i.test(value)) {
+      try {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(value, "text/html");
+        const items = Array.from(doc.querySelectorAll("li")).map((li) => decodeHtmlEntities(li.textContent?.trim() ?? "")).filter(Boolean);
+        if (items.length > 0) {
+          return (
+            <ul className="space-y-2 mt-1">
+              {items.map((v, i) => (
+                <li key={i} className="flex gap-2 items-start">
+                  <span className="w-1.5 h-1.5 mt-[6px] rounded-full bg-primary shrink-0"></span>
+                  <span>{v}</span>
+                </li>
+              ))}
+            </ul>
+          );
+        }
+      } catch (e) {
+      }
+    }
+
+    return <p className="mt-1 text-sm font-medium text-foreground">{value}</p>;
+  };
 
   return (
     <main className="min-h-screen bg-background">
@@ -252,11 +331,11 @@ export default function ProductConfigurationPage() {
               <h1 className="mt-4 text-3xl font-extrabold text-foreground">{product.name}</h1>
               {product.description ? <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">{product.description}</p> : null}
 
-              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              <div className={`mt-6 grid gap-2 ${specsGridColsClass}`}>
                 {specs.map((spec, index) => (
                   <div key={`${spec.label}-${index}`} className="rounded-2xl border border-border bg-card px-4 py-3">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{spec.label}</p>
-                    <p className="mt-1 text-sm font-medium text-foreground">{spec.value}</p>
+                    {renderSpecValue(spec.value)}
                   </div>
                 ))}
               </div>
