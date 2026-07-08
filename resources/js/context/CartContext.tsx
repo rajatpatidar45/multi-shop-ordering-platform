@@ -11,6 +11,7 @@ export interface CartItem {
   extraSelections: any[];
   categoryId?: string | number | null;
   rawProductId?: string | number | null;
+  lineItemId?: string | null;
   [key: string]: unknown;
 }
 
@@ -18,7 +19,12 @@ interface CartContextType {
   cartItems: CartItem[];
   cartTotal: number; // In euros
   totalCartQuantity: number;
-  addToCart: (product: any, activeCategoryId: string, extraSelections?: any[]) => void;
+  addToCart: (
+    product: any,
+    activeCategoryId: string,
+    extraSelections?: any[],
+    options?: { mergeSameConfiguration?: boolean },
+  ) => void;
   updateCartItemConfiguration: (index: number, extraSelections?: any[]) => void;
   removeFromCart: (name: string, index: number) => void;
   increaseQuantity: (index: number) => void;
@@ -101,6 +107,10 @@ function normalizeExtraSelections(extraSelections: any[], optionGroups: any[]) {
 }
 
 function getCartItemConfigurationKey(item: any): string {
+  if (item?.lineItemId) {
+    return `line-item::${String(item.lineItemId)}`;
+  }
+
   const productSource = item?.product && typeof item.product === "object" ? item.product : item;
   const productKey = String(
     productSource?.selectionKey ??
@@ -128,10 +138,15 @@ function normalizeCartItem(item: any): CartItem {
   return {
     ...item,
     rawProductId: item?.rawProductId ?? item?.raw_product_id ?? item?.productId ?? item?.product_id ?? item?.id,
+    lineItemId: item?.lineItemId ?? item?.line_item_id ?? null,
     quantity: Math.max(Number.parseInt(String(item?.quantity ?? 1), 10) || 1, 1),
     categoryId: item?.categoryId ?? item?.category_id ?? null,
     extraSelections: normalizeExtraSelections(item?.extraSelections ?? [], optionGroups),
   };
+}
+
+function createLineItemId(): string {
+  return `line-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 function mergeCartItems(items: any[]): CartItem[] {
@@ -194,23 +209,30 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     return cartItems.reduce((sum, item) => sum + (item?.quantity ?? 0), 0);
   }, [cartItems]);
 
-  const addToCart = (product: any, activeCategoryId: string, configuredExtraSelections?: any[]) => {
+  const addToCart = (
+    product: any,
+    activeCategoryId: string,
+    configuredExtraSelections?: any[],
+    options?: { mergeSameConfiguration?: boolean },
+  ) => {
     setCartItems((prevItems) => {
       const productKey = String(product?.selectionKey ?? product?.selection_key ?? product?.id ?? product?.name);
       const extraGroups = getProductExtrasFromGroups(product?.option_groups ?? product?.optionGroups);
       const extraSelections = normalizeExtraSelections(configuredExtraSelections ?? [], extraGroups);
+      const shouldMergeSameConfiguration = options?.mergeSameConfiguration !== false;
       const nextItem = {
         id: productKey,
         name: product?.name,
         product: product,
         rawProductId: product?.rawProductId ?? product?.raw_product_id ?? product?.productId ?? product?.product_id ?? product?.id,
+        lineItemId: shouldMergeSameConfiguration ? null : createLineItemId(),
         quantity: 1,
         categoryId:
           activeCategoryId || product?.categoryId || product?.category_id || product?.category?.id || null,
         extraSelections,
       };
 
-      return mergeCartItems([...prevItems, nextItem]);
+      return shouldMergeSameConfiguration ? mergeCartItems([...prevItems, nextItem]) : [...prevItems, nextItem];
     });
   };
 

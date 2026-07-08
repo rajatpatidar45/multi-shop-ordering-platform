@@ -24,6 +24,7 @@ export default function BasketCard({
   const basePriceValue = Number(product?.basePrice ?? 0);
   const hasPrice = basePriceValue > 0;
   const hasConfigurableOptions = Array.isArray(product?.optionGroups) && product.optionGroups.length > 0;
+  const shouldUseConfigurationFlow = isAddToCartEnabled && hasConfigurableOptions;
   useEffect(() => {
     if (!isImagePreviewOpen) {
       return undefined;
@@ -265,7 +266,9 @@ export default function BasketCard({
                 : isAtStockLimit
                   ? "Vol"
                   : hasConfigurableOptions
-                    ? "Kies opties"
+                    ? shouldUseConfigurationFlow
+                      ? "Kies opties"
+                      : "Toevoegen"
                     : "Toevoegen"}
           </button>
         )}

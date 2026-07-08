@@ -69,6 +69,7 @@ type CalendarCell = {
 
 type OrderCheckoutFormProps = {
   cartItems: CartItem[];
+  isAddToCartEnabled?: boolean;
   orderFormData: OrderFormData;
   onFieldChange: (field: keyof OrderFormData, value: string) => void;
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
@@ -339,6 +340,7 @@ function resolveApiId(entity: any): string | number | null {
 
 const OrderCheckoutForm = ({
   cartItems,
+  isAddToCartEnabled = true,
   orderFormData,
   onFieldChange,
   onSubmit,
@@ -1168,6 +1170,7 @@ const OrderCheckoutForm = ({
       <CartSummary
         cartItems={cartItems}
         cartTotal={cartTotal}
+        isAddToCartEnabled={isAddToCartEnabled}
         onRemoveCartItem={onRemoveCartItem}
         onIncreaseCartItemQuantity={onIncreaseCartItemQuantity}
         onDecreaseCartItemQuantity={onDecreaseCartItemQuantity}

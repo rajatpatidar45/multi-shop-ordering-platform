@@ -32,6 +32,7 @@ type CartItem = {
 type CartSummaryProps = {
   cartItems: CartItem[];
   cartTotal: number;
+  isAddToCartEnabled?: boolean;
   onRemoveCartItem: (itemName: string, itemIndex: number) => void;
   onIncreaseCartItemQuantity: (itemIndex: number) => void;
   onDecreaseCartItemQuantity: (itemIndex: number) => void;
@@ -49,6 +50,7 @@ type CartSummaryProps = {
 type OrderCartItemCardProps = {
   item: CartItem;
   itemIndex: number;
+  isAddToCartEnabled?: boolean;
   onRemoveCartItem: (itemName: string, itemIndex: number) => void;
   onIncreaseCartItemQuantity: (itemIndex: number) => void;
   onDecreaseCartItemQuantity: (itemIndex: number) => void;
@@ -66,6 +68,7 @@ type OrderCartItemCardProps = {
 function OrderCartItemCard({
   item,
   itemIndex,
+  isAddToCartEnabled = true,
   onRemoveCartItem,
   onIncreaseCartItemQuantity,
   onDecreaseCartItemQuantity,
@@ -333,23 +336,25 @@ function OrderCartItemCard({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-foreground text-sm">{item.name}</p>
-          <button
-            type="button"
-            onClick={() =>
-              navigate("/product-config", {
-                state: {
-                  product: item?.product ?? item,
-                  activeCategoryId: String(item?.categoryId ?? ""),
-                  cartItemIndex: itemIndex,
-                  initialSelections: Array.isArray(item?.extraSelections) ? item.extraSelections : [],
-                },
-              })
-            }
-            className="mt-1 text-xs font-semibold transition hover:opacity-80"
-            style={{ color: "var(--color-primary)" }}
-          >
-            Bekijk productinfo
-          </button>
+          {isAddToCartEnabled ? (
+            <button
+              type="button"
+              onClick={() =>
+                navigate("/product-config", {
+                  state: {
+                    product: item?.product ?? item,
+                    activeCategoryId: String(item?.categoryId ?? ""),
+                    cartItemIndex: itemIndex,
+                    initialSelections: Array.isArray(item?.extraSelections) ? item.extraSelections : [],
+                  },
+                })
+              }
+              className="mt-1 text-xs font-semibold transition hover:opacity-80"
+              style={{ color: "var(--color-primary)" }}
+            >
+              Bekijk productinfo
+            </button>
+          ) : null}
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -382,27 +387,29 @@ function OrderCartItemCard({
         </div>
       )}
       <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
-        <div className="inline-flex items-center rounded-xl border border-border bg-background p-1">
-          <button
-            type="button"
-            onClick={() => onDecreaseCartItemQuantity(itemIndex)}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-base font-bold text-foreground transition hover:bg-muted/60"
-            aria-label="Aantal verlagen"
-          >
-            -
-          </button>
-          <span className="min-w-10 px-2 text-center text-sm font-extrabold text-foreground">
-            {item.quantity}
-          </span>
-          <button
-            type="button"
-            onClick={() => onIncreaseCartItemQuantity(itemIndex)}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-base font-bold text-foreground transition hover:bg-muted/60"
-            aria-label="Aantal verhogen"
-          >
-            +
-          </button>
-        </div>
+        {isAddToCartEnabled ? (
+          <div className="inline-flex items-center rounded-xl border border-border bg-background p-1">
+            <button
+              type="button"
+              onClick={() => onDecreaseCartItemQuantity(itemIndex)}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-base font-bold text-foreground transition hover:bg-muted/60"
+              aria-label="Aantal verlagen"
+            >
+              -
+            </button>
+            <span className="min-w-10 px-2 text-center text-sm font-extrabold text-foreground">
+              {item.quantity}
+            </span>
+            <button
+              type="button"
+              onClick={() => onIncreaseCartItemQuantity(itemIndex)}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-base font-bold text-foreground transition hover:bg-muted/60"
+              aria-label="Aantal verhogen"
+            >
+              +
+            </button>
+          </div>
+        ) : null}
         {showLineTotal ? <p className="text-sm font-extrabold text-foreground">{formatCurrency(lineTotal)}</p> : null}
       </div>
     </div>
@@ -412,6 +419,7 @@ function OrderCartItemCard({
 export default function CartSummary({
   cartItems,
   cartTotal,
+  isAddToCartEnabled = true,
   onRemoveCartItem,
   onIncreaseCartItemQuantity,
   onDecreaseCartItemQuantity,
@@ -439,6 +447,7 @@ export default function CartSummary({
             key={`${item.name}-${index}`}
             item={item}
             itemIndex={index}
+            isAddToCartEnabled={isAddToCartEnabled}
             onRemoveCartItem={onRemoveCartItem}
             onIncreaseCartItemQuantity={onIncreaseCartItemQuantity}
             onDecreaseCartItemQuantity={onDecreaseCartItemQuantity}

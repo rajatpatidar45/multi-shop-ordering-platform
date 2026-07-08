@@ -997,7 +997,9 @@ const HomePage = () => {
         return;
       }
     }
-    addToCart(product, activeCategoryId ? String(activeCategoryId) : "", extraSelections);
+    addToCart(product, activeCategoryId ? String(activeCategoryId) : "", extraSelections, {
+      mergeSameConfiguration: isAddToCartEnabled,
+    });
 
     if (!isAddToCartEnabled) {
       setShowOrderSection(true);
@@ -1170,6 +1172,7 @@ const HomePage = () => {
   const renderOrderCheckoutForm = () => (
     <OrderCheckoutForm
       cartItems={cartItems}
+      isAddToCartEnabled={isAddToCartEnabled}
       orderFormData={orderForm}
       onFieldChange={updateOrderFormField}
       onSubmit={handleOrderSubmit}
