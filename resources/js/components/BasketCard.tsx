@@ -165,8 +165,8 @@ export default function BasketCard({
           </p>
         ) : null}
         <p className="text-muted-foreground text-sm mb-3 break-words line-clamp-4">
-          {product.description && product.description.length > 40
-            ? `${product.description.slice(0, 40)}...`
+          {product.description && product.description.length > 100  
+            ? `${product.description.slice(0, 100)}...`
             : product.description}
         </p>
         {hasContents ? (
