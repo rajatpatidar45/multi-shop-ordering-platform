@@ -11,6 +11,7 @@ export default function BasketCard({
   isSelected,
   selectionNumber,
   isDateExpired = false,
+  hasAnyDescriptionInSection = false,
 }) {
   const navigate = useNavigate();
   const [showContents, setShowContents] = useState(false);
@@ -94,7 +95,7 @@ export default function BasketCard({
 
   return (
     <div
-      className={`relative text-left p-5 overflow-hidden md:flex-shrink-0 rounded-2xl border transition-all duration-200 flex flex-col min-h-[520px] ${
+      className={`relative text-left p-5 overflow-hidden md:flex-shrink-0 rounded-2xl border transition-all duration-200 flex flex-col ${hasAnyDescriptionInSection ? 'min-h-[520px]' : 'h-full'} ${
         isSelected ? selectedCardClass : unselectedCardClass
       }`}
       style={selectedCardStyle}
@@ -176,6 +177,7 @@ export default function BasketCard({
               style={{ color: "var(--color-primary)" }}
             >
               Inhoud
+              <ChevronDownIcon className={`w-4 h-4 transition-transform duration-300 rotate-270`} />
               {/* <ChevronDownIcon className={`w-4 h-4 transition-transform duration-300 ${showContents ? "rotate-180" : ""}`} /> */}
             </button>
             {/* {showContents && (

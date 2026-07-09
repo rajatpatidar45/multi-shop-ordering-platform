@@ -69,17 +69,20 @@ export default function BasketSection({
   const productCount = section.products.length;
   const isSectionExpired =
     productCount > 0 && section.products.every((product) => isProductDateExpired(product, today));
+  const hasAnyDescription = section.products.some(product => product.description);
 
   const desktopColumnsClass =
     productCount === 1
       ? "grid-cols-1"
-      : totalSections === 3
-        ? "grid-cols-1"
-        : totalSections >= 3
-          ? "grid-cols-1 sm:grid-cols-2"
-          : section.forceThreeColumns || productCount > 2
-            ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-2"
-            : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-2";
+      : totalSections === 1
+        ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+        : totalSections === 3
+          ? "grid-cols-1"
+          : totalSections >= 3
+            ? "grid-cols-1 sm:grid-cols-2"
+            : section.forceThreeColumns || productCount > 2
+              ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-2"
+              : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-2";
   const gridClass = `grid gap-3 items-stretch ${desktopColumnsClass}`;
 
   return (
@@ -115,9 +118,9 @@ export default function BasketSection({
 
             return (
               <div
-                key={productKey}
-                className={`w-full flex flex-col ${productCount === 3 ? "" : "h-full"}`}
-              >
+                        key={productKey}
+                        className="w-full flex flex-col"
+                      >
                 <BasketCard
                   product={product}
                   onAddToCart={onAddToCart}
@@ -126,6 +129,7 @@ export default function BasketSection({
                   isSelected={isSelected}
                   selectionNumber={isSelected ? selectionNumber : null}
                   isDateExpired={isDateExpired}
+                  hasAnyDescriptionInSection={hasAnyDescription}
                 />
               </div>
             );
