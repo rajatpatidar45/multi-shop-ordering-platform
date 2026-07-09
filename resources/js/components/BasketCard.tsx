@@ -95,7 +95,7 @@ export default function BasketCard({
 
   return (
     <div
-      className={`relative text-left p-5 overflow-hidden md:flex-shrink-0 rounded-2xl border transition-all duration-200 flex flex-col ${hasAnyDescriptionInSection ? 'min-h-[520px]' : 'min-h-[450px]'} ${
+      className={`relative text-left p-5 overflow-hidden md:flex-shrink-0 rounded-2xl border transition-all duration-200 flex flex-col ${hasAnyDescriptionInSection ? 'min-h-[510px]' : 'min-h-[430px]'} ${
         isSelected ? selectedCardClass : unselectedCardClass
       }`}
       style={selectedCardStyle}
