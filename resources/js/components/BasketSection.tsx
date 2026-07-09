@@ -73,11 +73,13 @@ export default function BasketSection({
   const desktopColumnsClass =
     productCount === 1
       ? "grid-cols-1"
-      : totalSections >= 3
-        ? "grid-cols-1 sm:grid-cols-2"
-        : section.forceThreeColumns || productCount > 2
-          ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
-          : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3";
+      : totalSections === 3
+        ? "grid-cols-1"
+        : totalSections >= 3
+          ? "grid-cols-1 sm:grid-cols-2"
+          : section.forceThreeColumns || productCount > 2
+            ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-2"
+            : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-2";
   const gridClass = `grid gap-3 items-stretch ${desktopColumnsClass}`;
 
   return (

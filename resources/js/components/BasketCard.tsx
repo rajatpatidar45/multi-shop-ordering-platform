@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { ChevronDownIcon, CloseIcon, PlusIcon } from "./icons";
 import { showToast } from "./Toaster";
 
@@ -11,6 +12,7 @@ export default function BasketCard({
   selectionNumber,
   isDateExpired = false,
 }) {
+  const navigate = useNavigate();
   const [showContents, setShowContents] = useState(false);
   const [isImagePreviewOpen, setIsImagePreviewOpen] = useState(false);
   const isRentProduct = String(product?.productType ?? product?.product_type ?? "sale").toLowerCase() === "rent";
@@ -73,6 +75,12 @@ export default function BasketCard({
     onDecreaseCartItem(product);
   };
 
+  const handleNavigateToProductConfig = () => {
+    navigate("/product-config", {
+      state: { product },
+    });
+  };
+
   const selectedCardClass = "bg-card shadow-[0_10px_28px_rgba(0,0,0,0.06)]";
   const unselectedCardClass = "border-border bg-card hover:border-primary/50 hover:shadow-md";
   const showStepper = isAddToCartEnabled && isSelected && !hasConfigurableOptions;
@@ -86,7 +94,7 @@ export default function BasketCard({
 
   return (
     <div
-      className={`relative text-left p-5 overflow-hidden md:flex-shrink-0 rounded-2xl border transition-all duration-200 flex flex-col h-full ${
+      className={`relative text-left p-5 overflow-hidden md:flex-shrink-0 rounded-2xl border transition-all duration-200 flex flex-col min-h-[520px] ${
         isSelected ? selectedCardClass : unselectedCardClass
       }`}
       style={selectedCardStyle}
@@ -102,7 +110,7 @@ export default function BasketCard({
           <span className="text-xs font-extrabold leading-none">{selectionNumber}</span>
         </div>
       )}
-      <div className={`relative  border-border bg-muted/20`}>
+      <div className={`relative border-border bg-muted/20 flex-shrink-0`}>
         <button
           type="button"
           onClick={() => setIsImagePreviewOpen(true)}
@@ -147,26 +155,30 @@ export default function BasketCard({
             hasPrice ? "min-h-[42px]" : "min-h-[30px]"
           }`}
         >
-          {product.name}
+          {product.name && product.name.length > 40 ? `${product.name.slice(0, 40)}...` : product.name}
         </h3>
         {hasPrice ? (
           <p className="text-[1.1rem] font-extrabold text-[#0f6f45] mt-1 mb-2 break-words">
             vanaf {product.priceLabel}
           </p>
         ) : null}
-        <p className="text-muted-foreground text-sm mb-3 break-words line-clamp-4 min-h-[72px]">{product.description}</p>
+        <p className="text-muted-foreground text-sm mb-3 break-words line-clamp-4">
+          {product.description && product.description.length > 100
+            ? `${product.description.slice(0, 100)}...`
+            : product.description}
+        </p>
         {hasContents ? (
           <>
             <button
               type="button"
-              onClick={() => setShowContents(!showContents)}
+              onClick={() => handleNavigateToProductConfig()}
               className="flex items-center gap-1 text-sm font-semibold cursor-pointer hover:underline w-fit"
               style={{ color: "var(--color-primary)" }}
             >
               Inhoud
-              <ChevronDownIcon className={`w-4 h-4 transition-transform duration-300 ${showContents ? "rotate-180" : ""}`} />
+              {/* <ChevronDownIcon className={`w-4 h-4 transition-transform duration-300 ${showContents ? "rotate-180" : ""}`} /> */}
             </button>
-            {showContents && (
+            {/* {showContents && (
               <ul className="space-y-1 mt-2">
                 {product.contents.map((item, index) => (
                   <li key={index} className="flex gap-2 text-sm text-card-foreground items-start">
@@ -175,7 +187,7 @@ export default function BasketCard({
                   </li>
                 ))}
               </ul>
-            )}
+            )} */}
           </>
         ) : null}
         {product.extraOptions ? (
@@ -238,9 +250,13 @@ export default function BasketCard({
           <button
             type="button"
             onClick={() => {
-              handleAdd();
-              if (!isUnavailable) {
-                showToast(isSelected ? "Aantal bijgewerkt" : "Product toegevoegd aan bestelling");
+              if (hasConfigurableOptions) {
+                handleNavigateToProductConfig();
+              } else {
+                handleAdd();
+                if (!isUnavailable) {
+                  showToast(isSelected ? "Aantal bijgewerkt" : "Product toegevoegd aan bestelling");
+                }
               }
             }}
             disabled={isUnavailable}
@@ -258,7 +274,7 @@ export default function BasketCard({
                   }
             }
           >
-            {!isDateExpired ? <PlusIcon className="w-4 h-4" /> : null}
+            {!isDateExpired && !hasConfigurableOptions ? <PlusIcon className="w-4 h-4" /> : null}
             {isDateExpired
               ? "Verlopen"
               : isOutOfStock
@@ -266,9 +282,7 @@ export default function BasketCard({
                 : isAtStockLimit
                   ? "Vol"
                   : hasConfigurableOptions
-                    ? shouldUseConfigurationFlow
-                      ? "Kies opties"
-                      : "Toevoegen"
+                    ? "Kies opties"
                     : "Toevoegen"}
           </button>
         )}
