@@ -95,7 +95,7 @@ export default function BasketCard({
 
   return (
     <div
-      className={`relative text-left p-5 overflow-hidden md:flex-shrink-0 rounded-2xl border transition-all duration-200 flex flex-col ${hasAnyDescriptionInSection ? 'min-h-[520px]' : 'h-full'} ${
+      className={`relative text-left p-5 overflow-hidden md:flex-shrink-0 rounded-2xl border transition-all duration-200 flex flex-col ${hasAnyDescriptionInSection ? 'min-h-[520px]' : 'min-h-[450px]'} ${
         isSelected ? selectedCardClass : unselectedCardClass
       }`}
       style={selectedCardStyle}
@@ -153,10 +153,10 @@ export default function BasketCard({
         </div>
         <h3
           className={`text-[1.05rem] font-extrabold text-black leading-snug break-words ${
-            hasPrice ? "min-h-[42px]" : "min-h-[30px]"
+            hasPrice ? "" : "min-h-[78px]"
           }`}
         >
-          {product.name && product.name.length > 40 ? `${product.name.slice(0, 40)}...` : product.name}
+          {product.name && product.name.length > 25 ? `${product.name.slice(0, 25)}...` : product.name} 
         </h3>
         {hasPrice ? (
           <p className="text-[1.1rem] font-extrabold text-[#0f6f45] mt-1 mb-2 break-words">

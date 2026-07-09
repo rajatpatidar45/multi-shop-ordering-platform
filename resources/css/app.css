@@ -59,6 +59,9 @@ body {
 .rotate-270{
   transform: rotate(270deg) !important;
 }
+.min-h-[78px] {
+    min-height: 78px;
+}
 
 .hover\:bg-primary:hover {
     background-color: var(--color-primary);
