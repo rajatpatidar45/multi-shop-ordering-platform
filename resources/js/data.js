@@ -25,20 +25,39 @@ export function parsePriceToNumber(priceText) {
 
 export function getProductExtrasFromGroups(optionGroups) {
   const groups = Array.isArray(optionGroups) ? optionGroups : [];
-  return groups.map((group) => ({
-    id: group?.id,
-    rawId: group?.raw_id ?? group?.rawId ?? group?.id,
-    name: group?.name,
-    type: group?.type,
-    sortOrder: group?.sort_order,
-    values: Array.isArray(group?.values) ? group.values.map((value) => ({
-      id: value?.id,
-      rawId: value?.raw_id ?? value?.rawId ?? value?.id,
-      name: value?.name,
-      price: parsePriceToNumber(value?.price),
-      sortOrder: value?.sort_order,
-      })) : [],
-  }));
+  return groups
+    .map((group) => {
+      const values = Array.isArray(group?.values)
+        ? group.values
+            .map((value) => ({
+              id: value?.id,
+              rawId: value?.raw_id ?? value?.rawId ?? value?.id,
+              name: value?.name,
+              price: parsePriceToNumber(value?.price),
+              sortOrder: value?.sort_order,
+            }))
+            .filter((value) => String(value?.name ?? "").trim() !== "")
+        : [];
+
+      const name = String(group?.name ?? "").trim();
+      const type = String(group?.type ?? "").trim().toLowerCase();
+      const hasMeaningfulValues = values.length > 0;
+      const isTextGroup = type === "text";
+
+      if (!name || !type || (!isTextGroup && !hasMeaningfulValues)) {
+        return null;
+      }
+
+      return {
+        id: group?.id,
+        rawId: group?.raw_id ?? group?.rawId ?? group?.id,
+        name,
+        type,
+        sortOrder: group?.sort_order,
+        values,
+      };
+    })
+    .filter(Boolean);
 }
 
 export function getSelectedProductOptionSelections(item) {

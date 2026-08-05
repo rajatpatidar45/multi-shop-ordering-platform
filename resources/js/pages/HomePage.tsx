@@ -1008,7 +1008,7 @@ const HomePage = () => {
   };
 
   const openOrderSection = (product) => {
-    if (isAddToCartEnabled && Array.isArray(product?.optionGroups) && product.optionGroups.length > 0) {
+    if (isAddToCartEnabled && getProductExtras(product).length > 0) {
       const existingCartMatch = [...cartItems]
         .map((item, index) => ({ item, index }))
         .reverse()

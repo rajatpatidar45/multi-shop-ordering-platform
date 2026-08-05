@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext";
-import { formatCurrency } from "../data";
+import { formatCurrency, getProductExtrasFromGroups } from "../data";
 
 function normalizeSelections(optionGroups, initialSelections) {
   return optionGroups.map((group, groupIndex) => {
@@ -87,7 +87,7 @@ export default function ProductConfigurationPage() {
   const activeCategoryId = location.state?.activeCategoryId ?? "";
   const cartItemIndex = typeof location.state?.cartItemIndex === "number" ? location.state.cartItemIndex : null;
   const initialSelections = Array.isArray(location.state?.initialSelections) ? location.state.initialSelections : [];
-  const optionGroups = Array.isArray(product?.optionGroups) ? product.optionGroups : [];
+  const optionGroups = getProductExtrasFromGroups(product?.optionGroups);
   const hasConfigurableOptions = optionGroups.length > 0;
   const [extraSelections, setExtraSelections] = useState(() => normalizeSelections(optionGroups, initialSelections));
 

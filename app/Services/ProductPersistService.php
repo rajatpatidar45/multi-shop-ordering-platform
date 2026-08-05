@@ -163,7 +163,7 @@ class ProductPersistService
                     ->values()
                     ->all();
 
-                if ($name === '' && empty($type) && empty($values)) {
+                if ($name === '' || empty($type) || ($type !== 'text' && empty($values))) {
                     return null;
                 }
 

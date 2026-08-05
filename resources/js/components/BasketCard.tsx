@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronDownIcon, CloseIcon, PlusIcon } from "./icons";
 import { showToast } from "./Toaster";
+import { getProductExtrasFromGroups } from "../data.js";
 
 export default function BasketCard({
   product,
@@ -26,7 +27,7 @@ export default function BasketCard({
   const hasContents = Array.isArray(product.contents) && product.contents.length > 0;
   const basePriceValue = Number(product?.basePrice ?? 0);
   const hasPrice = basePriceValue > 0;
-  const hasConfigurableOptions = Array.isArray(product?.optionGroups) && product.optionGroups.length > 0;
+  const hasConfigurableOptions = getProductExtrasFromGroups(product?.optionGroups).length > 0;
   const shouldUseConfigurationFlow = isAddToCartEnabled && hasConfigurableOptions;
   useEffect(() => {
     if (!isImagePreviewOpen) {

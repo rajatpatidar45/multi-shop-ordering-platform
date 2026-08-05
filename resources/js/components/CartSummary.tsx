@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronDownIcon, ShoppingBagIcon, TrashIcon } from "./icons";
-import { getSelectedProductOptionSelections, parsePriceToNumber } from "../data.js";
+import { getProductExtrasFromGroups, getSelectedProductOptionSelections, parsePriceToNumber } from "../data.js";
 
 type ExtraSelection = {
   groupIndex: number;
@@ -90,7 +90,7 @@ function OrderCartItemCard({
   const showBasePrice = basePrice > 0;
   const lineTotal = getCartItemLineTotal(item);
   const showLineTotal = lineTotal > 0;
-  const hasConfigurableOptions = optionGroups.length > 0;
+  const hasConfigurableOptions = getProductExtrasFromGroups(item?.product?.option_groups ?? item?.product?.optionGroups).length > 0;
 
   useEffect(() => {
     if (openDropdownGroupIndex === null) {
