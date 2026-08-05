@@ -77,6 +77,10 @@ export default function BasketCard({
   };
 
   const handleNavigateToProductConfig = () => {
+    if (!shouldUseConfigurationFlow) {
+      return;
+    }
+
     navigate("/product-config", {
       state: { product },
     });
@@ -153,9 +157,9 @@ export default function BasketCard({
         </div>
         <h3
           className={`text-[1.05rem] font-extrabold text-black leading-snug break-words ${
-            isAddToCartEnabled ? "cursor-pointer hover:underline" : ""
+            shouldUseConfigurationFlow ? "cursor-pointer hover:underline" : ""
           } ${hasPrice ? "" : "min-h-[78px]"}`}
-          onClick={isAddToCartEnabled ? handleNavigateToProductConfig : undefined}
+          onClick={shouldUseConfigurationFlow ? handleNavigateToProductConfig : undefined}
         >
           {product.name && product.name.length > 25 ? `${product.name.slice(0, 25)}...` : product.name} 
         </h3>
@@ -252,7 +256,7 @@ export default function BasketCard({
           <button
             type="button"
             onClick={() => {
-              if (hasConfigurableOptions && isAddToCartEnabled) {
+              if (shouldUseConfigurationFlow) {
                 handleNavigateToProductConfig();
               } else {
                 handleAdd();

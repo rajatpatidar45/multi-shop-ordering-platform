@@ -90,6 +90,7 @@ function OrderCartItemCard({
   const showBasePrice = basePrice > 0;
   const lineTotal = getCartItemLineTotal(item);
   const showLineTotal = lineTotal > 0;
+  const hasConfigurableOptions = optionGroups.length > 0;
 
   useEffect(() => {
     if (openDropdownGroupIndex === null) {
@@ -336,7 +337,7 @@ function OrderCartItemCard({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-foreground text-sm">{item.name}</p>
-          {isAddToCartEnabled ? (
+          {isAddToCartEnabled && hasConfigurableOptions ? (
             <button
               type="button"
               onClick={() =>
@@ -353,7 +354,7 @@ function OrderCartItemCard({
               style={{ color: "var(--color-primary)" }}
             >
               Bekijk productinfo
-            </button>
+              </button>
           ) : null}
         </div>
 

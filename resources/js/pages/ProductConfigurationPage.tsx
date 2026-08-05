@@ -88,13 +88,14 @@ export default function ProductConfigurationPage() {
   const cartItemIndex = typeof location.state?.cartItemIndex === "number" ? location.state.cartItemIndex : null;
   const initialSelections = Array.isArray(location.state?.initialSelections) ? location.state.initialSelections : [];
   const optionGroups = Array.isArray(product?.optionGroups) ? product.optionGroups : [];
+  const hasConfigurableOptions = optionGroups.length > 0;
   const [extraSelections, setExtraSelections] = useState(() => normalizeSelections(optionGroups, initialSelections));
 
   useEffect(() => {
-    if (!product) {
+    if (!product || !hasConfigurableOptions) {
       navigate("/", { replace: true });
     }
-  }, [navigate, product]);
+  }, [hasConfigurableOptions, navigate, product]);
 
   useEffect(() => {
     setExtraSelections(normalizeSelections(optionGroups, initialSelections));
@@ -125,6 +126,10 @@ export default function ProductConfigurationPage() {
   const showTotalPerUnit = totalPerUnit > 0;
 
   if (!product) {
+    return null;
+  }
+
+  if (!hasConfigurableOptions) {
     return null;
   }
 
