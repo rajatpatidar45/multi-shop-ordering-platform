@@ -98,7 +98,7 @@ export default function BasketSection({
       {/* {isSectionExpired ? (
         <p className="mb-3 text-xs font-semibold text-red-600">Niet beschikbaar: datum is verlopen.</p>
       ) : null} */}
-      <div className={`flex-1 ${productCount === 1 ? "flex justify-center" : ""}`}>
+      <div className={`flex-1 ${productCount === 1 ? "flex justify-start" : ""}`}>
         <div
           className={`${gridClass} ${productCount === 3 ? "" : "h-full"} ${
             productCount === 1 ? "w-full max-w-md" : ""
